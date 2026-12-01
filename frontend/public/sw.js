@@ -1,6 +1,6 @@
 /*
- * Service worker de ChefChek. Alcance deliberadamente pequeño: solo hace que
- * la pantalla de fichaje (/fichar) abra sin conexión.
+ * Service worker de ChefChek. Alcance deliberadamente pequeño: que la pantalla
+ * de fichaje (/fichar) abra sin conexión y los avisos en el móvil (al final).
  *
  *  - Navegación a /fichar: red primero; si no hay red, la última copia.
  *  - Ficheros estáticos con huella en el nombre (/_next/static, fuentes,
@@ -75,4 +75,55 @@ self.addEventListener("fetch", (event) => {
   if (STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith(cacheFirstStatic(request));
   }
+});
+
+/*
+ * Avisos en el móvil. El contenido lo manda el servidor ya redactado. Hay que
+ * mostrar siempre una notificación: si llega un push y no se enseña nada, el
+ * navegador retira el permiso.
+ */
+self.addEventListener("push", (event) => {
+  let message = {};
+  try {
+    message = event.data?.json() ?? {};
+  } catch {
+    // Contenido ilegible: se enseña el aviso genérico.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title || "ChefChek", {
+      body: message.body || "Tienes un aviso nuevo.",
+      icon: "/icons/icon-192.png",
+      data: { url: message.url },
+    }),
+  );
+});
+
+/** Solo se abren pantallas de la propia app. */
+function internalUrl(value) {
+  const fallback = new URL("/dashboard/check-in", self.location.origin);
+  try {
+    const url = new URL(value || fallback, self.location.origin);
+    return url.origin === self.location.origin ? url.href : fallback.href;
+  } catch {
+    return fallback.href;
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = internalUrl(event.notification.data?.url);
+  event.waitUntil(
+    (async () => {
+      const [client] = await self.clients.matchAll({ type: "window" });
+      if (client) {
+        try {
+          await client.focus();
+          if (await client.navigate(url)) return;
+        } catch {
+          // No se pudo reutilizar la ventana abierta: se abre otra.
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
 });

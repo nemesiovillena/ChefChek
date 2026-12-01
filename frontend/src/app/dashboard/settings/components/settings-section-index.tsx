@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth.context';
+import { usePushState } from '@/hooks/use-push-alerts';
 import { useModules } from '@/features/modules/hooks/use-modules';
 
 interface SettingsSectionLink {
@@ -10,6 +11,8 @@ interface SettingsSectionLink {
   moduleId?: string;
   /** Solo visible para OWNER/ADMIN (misma regla que RoleAccessPanel). */
   managerOnly?: boolean;
+  /** Solo visible para quien está autorizado a recibir avisos. */
+  pushOnly?: boolean;
 }
 
 /**
@@ -36,6 +39,7 @@ export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'claves-api', label: 'Claves API' },
   { id: 'modulos', label: 'Módulos' },
   { id: 'check-in', label: 'Check-in', moduleId: 'check-in', managerOnly: true },
+  { id: 'avisos', label: 'Avisos', moduleId: 'check-in', pushOnly: true },
   { id: 'permisos', label: 'Permisos por rol', managerOnly: true },
   { id: 'pantallas', label: 'Pantallas de inicio', managerOnly: true },
 ];
@@ -46,9 +50,10 @@ const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 export function SettingsSectionIndex() {
   const { user } = useAuth();
   const { isEnabled } = useModules();
+  const { data: push } = usePushState();
   const isManager = MANAGER_ROLES.includes(user?.role ?? '');
   const visible = SETTINGS_SECTIONS.filter(
-    (s) => (!s.moduleId || isEnabled(s.moduleId)) && (!s.managerOnly || isManager),
+    (s) => (!s.moduleId || isEnabled(s.moduleId)) && (!s.managerOnly || isManager) && (!s.pushOnly || push?.allowed),
   );
 
   return (

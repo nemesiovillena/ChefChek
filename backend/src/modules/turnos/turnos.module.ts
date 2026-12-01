@@ -38,6 +38,11 @@ import { LeaveBalanceService } from "./services/leave-balance.service";
     UnpublishedScheduleService,
     CheckInManagerGuard,
   ],
-  exports: [AbsencesService, HolidaysService, AttendanceIncidentsService],
+  exports: [
+    AbsencesService,
+    HolidaysService,
+    AttendanceIncidentsService,
+    TeamIncidentsService,
+  ],
 })
 export class TurnosModule {}
