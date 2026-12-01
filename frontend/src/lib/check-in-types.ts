@@ -478,11 +478,22 @@ export interface TeamIncident {
   pendingCorrection: boolean;
 }
 
+/** Semana de un centro sin turnos publicados o con borradores por publicar. */
+export interface UnpublishedWeek {
+  locationId: string;
+  locationName: string;
+  weekStart: string;
+  isCurrentWeek: boolean;
+  publishedShifts: number;
+  draftShifts: number;
+}
+
 export interface TeamIncidentCounts {
   missingEntry: number;
   missingExit: number;
   other: number;
   toApprove: number;
+  unpublishedWeeks: number;
   /** Informan, pero no suman en el total. */
   late: number;
   total: number;
@@ -493,5 +504,6 @@ export interface TeamIncidents {
   toFix: TeamIncident[];
   requests: Adjustment[];
   reviewPunches: ReviewPunch[];
+  unpublishedWeeks: UnpublishedWeek[];
   counts: TeamIncidentCounts;
 }
