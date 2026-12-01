@@ -41,7 +41,7 @@ Abrir <http://localhost:3000>. El login pide el identificador del restaurante (*
 
 | Archivo | Claves principales |
 |---|---|
-| `backend/.env` (desde `.env.example`) | `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`, `CONFIG_ENCRYPTION_KEY`; opcionales: `BUNNY_*` (imágenes y copias), `PEXELS_API_KEY`, `GOOGLE_CLOUD_VISION_API_KEY` |
+| `backend/.env` (desde `.env.example`) | `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`, `CONFIG_ENCRYPTION_KEY`; opcionales: `BUNNY_*` (imágenes y copias), `PEXELS_API_KEY`, `VAPID_*` y `PUSH_ALERTS_ENABLED` (avisos en el móvil), `GOOGLE_CLOUD_VISION_API_KEY` |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_URL` (si falta, usa `http://localhost:3001/api`) |
 | `backend/ocr-microservice/.env` (desde `.env.example`) | `PORT`, `OCR_LANGUAGE`, claves del proveedor de IA |
 

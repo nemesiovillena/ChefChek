@@ -14,6 +14,7 @@ const REMINDER_MINUTE = 12 * 60;
 export interface UnpublishedWeek {
   locationId: string;
   locationName: string;
+  timezone: string;
   /** Lunes de la semana (AAAA-MM-DD). */
   weekStart: string;
   isCurrentWeek: boolean;
@@ -82,6 +83,7 @@ export class UnpublishedScheduleService {
         ...week,
         locationId: location.id,
         locationName: location.name,
+        timezone: location.timezone,
       })),
     );
     const starts = candidates.map((week) => week.weekStart).sort();
