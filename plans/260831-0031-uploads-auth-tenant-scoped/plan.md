@@ -127,6 +127,6 @@ Helper compartido `uploadImageToBunny(file, category)` (DRY: hoy 4 copias de `fs
 
 ## Preguntas abiertas
 
-- Password real de la Storage Zone `chefchek` (el pasado, `04744284-3619-4204-b57acae1be6b-4940-4e1b`, no es GUID válido).
+- Password de la Storage Zone `chefchek`: solo en Bunny y en Dokploy, nunca en el repositorio.
 - Nombre + password de la Storage Zone `chefchek-backups` una vez creada.
 - ¿Se activa Token Authentication (fotos de incidencia) más adelante, o público indefinidamente?
