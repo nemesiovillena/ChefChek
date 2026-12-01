@@ -25,6 +25,7 @@ import {
 } from "../../guards/section-access.guard";
 import { Roles } from "../../decorators/roles.decorator";
 import { BackupService } from "./backup.service";
+import { ServerBackupMonitorService } from "./server-backup-monitor.service";
 import { CreateBackupDto, RestoreExistingDto } from "./dto/backup.dto";
 
 const RESTORE_MAX_BYTES = 200 * 1024 * 1024; // 200 MB
@@ -37,7 +38,17 @@ const RESTORE_MAX_BYTES = 200 * 1024 * 1024; // 200 MB
 @UseGuards(AuthGuard, TenantGuard, RolesGuard, SectionAccessGuard)
 @RequireSection("backups")
 export class BackupController {
-  constructor(private readonly backupService: BackupService) {}
+  constructor(
+    private readonly backupService: BackupService,
+    private readonly serverBackups: ServerBackupMonitorService,
+  ) {}
+
+  /** Estado de la copia diaria del servidor, común a todos los restaurantes. */
+  @Get("server-status")
+  @Roles("ADMIN", "OWNER")
+  async serverStatus() {
+    return { success: true, data: await this.serverBackups.getSummary() };
+  }
 
   @Get()
   @Roles("ADMIN", "OWNER")

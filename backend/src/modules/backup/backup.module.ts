@@ -8,6 +8,7 @@ import { BackupExportService } from "./backup-export.service";
 import { BackupRestoreService } from "./backup-restore.service";
 import { BackupIntrospectionService } from "./backup-introspection.service";
 import { BackupProgressRegistry } from "./backup-progress.registry";
+import { ServerBackupMonitorService } from "./server-backup-monitor.service";
 
 @Module({
   imports: [PrismaModule, AuthModule],
@@ -18,6 +19,7 @@ import { BackupProgressRegistry } from "./backup-progress.registry";
     BackupRestoreService,
     BackupIntrospectionService,
     BackupProgressRegistry,
+    ServerBackupMonitorService,
   ],
   exports: [BackupService],
 })

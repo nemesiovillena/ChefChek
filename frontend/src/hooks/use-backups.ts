@@ -42,6 +42,22 @@ export function backupBaseUrl(isSuperadmin: boolean): string {
   return isSuperadmin ? SUPERADMIN_BASE : TENANT_BASE;
 }
 
+export interface ServerBackupStatus {
+  state: 'OK' | 'MISSING' | 'STALE' | 'SMALL' | 'UNAVAILABLE' | 'DISABLED';
+  checkedAt: string;
+  lastGoodAt: string | null;
+  /** Historial: solo lo recibe SUPERADMIN. */
+  copies?: { createdAt: string; sizeBytes: number; normalSize: boolean }[];
+}
+
+/** Estado de la copia diaria del servidor (OWNER/ADMIN; con historial, SUPERADMIN). */
+export function useServerBackupStatus(baseUrl: string, enabled: boolean) {
+  return useApiQuery<ServerBackupStatus>(['server-backup-status', baseUrl], `${baseUrl}/server-status`, {
+    enabled,
+    refetchInterval: 5 * 60 * 1000,
+  });
+}
+
 /** Lista las copias EXPORT (manuales + auto-pre-restore). */
 export function useBackups(baseUrl: string) {
   return useApiQuery<BackupFileMeta[]>(['backups', baseUrl], baseUrl);

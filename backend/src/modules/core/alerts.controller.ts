@@ -8,7 +8,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
-import { NotificationsService } from "./notifications.service";
+import {
+  NotificationsService,
+  canSeeManagerAlerts,
+} from "./notifications.service";
 import { RoleAccessService } from "../role-access/role-access.service";
 import { PurchaseListScopeService } from "../role-access/purchase-list-scope.service";
 import { PrismaService } from "../../common/services/prisma.service";
@@ -78,6 +81,7 @@ export class AlertsController {
       undefined,
       limit ? parseInt(limit, 10) : 50,
       !canViewCosts,
+      canSeeManagerAlerts(req.user?.role),
     );
 
     const hidden = await this.hiddenOrderIds(req, result.data);

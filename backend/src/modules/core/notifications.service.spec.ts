@@ -1,5 +1,8 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { NotificationsService } from "./notifications.service";
+import {
+  NotificationsService,
+  canSeeManagerAlerts,
+} from "./notifications.service";
 import { PrismaService } from "../../common/services/prisma.service";
 import { WebSocketService } from "../../websocket/websocket.service";
 
@@ -32,6 +35,7 @@ describe("NotificationsService", () => {
           provide: WebSocketService,
           useValue: {
             broadcastNotification: jest.fn(),
+            sendNotificationToUser: jest.fn(),
           },
         },
       ],
@@ -237,7 +241,7 @@ describe("NotificationsService", () => {
         message: "Notifications retrieved successfully",
       });
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-        where: { tenantId: "tenant-1" },
+        where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
         orderBy: { createdAt: "desc" },
         take: 50,
       });
@@ -256,7 +260,11 @@ describe("NotificationsService", () => {
         message: "Notifications retrieved successfully",
       });
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-        where: { tenantId: "tenant-1", userId: "user-1" },
+        where: {
+          tenantId: "tenant-1",
+          type: { notIn: ["SERVER_BACKUP"] },
+          userId: "user-1",
+        },
         orderBy: { createdAt: "desc" },
         take: 50,
       });
@@ -268,7 +276,7 @@ describe("NotificationsService", () => {
       await service.getUserNotifications("tenant-1", undefined, 10);
 
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-        where: { tenantId: "tenant-1" },
+        where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
         orderBy: { createdAt: "desc" },
         take: 10,
       });
@@ -290,6 +298,7 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
+          type: { notIn: ["SERVER_BACKUP"] },
           NOT: {
             OR: [
               { type: { in: ["PRICE_CHANGE", "PRICE_AGREEMENT_DEVIATION"] } },
@@ -301,6 +310,83 @@ describe("NotificationsService", () => {
         orderBy: { createdAt: "desc" },
         take: 50,
       });
+    });
+  });
+
+  describe("avisos reservados a OWNER/ADMIN", () => {
+    const backupAlert = {
+      type: "SERVER_BACKUP",
+      title: "Falta la copia diaria",
+      message: "Aviso",
+      severity: "ERROR",
+    };
+
+    beforeEach(() => {
+      mockPrismaService.alert.create.mockResolvedValue({
+        id: "alert-1",
+        ...backupAlert,
+        createdAt: new Date(),
+      });
+    });
+
+    it("se emiten solo a los usuarios de gerencia, nunca a todo el restaurante", async () => {
+      mockPrismaService.user.findMany.mockResolvedValue([
+        { id: "owner" },
+        { id: "admin" },
+      ]);
+
+      await service.createNotification("tenant-1", backupAlert);
+
+      expect(websocketService.broadcastNotification).not.toHaveBeenCalled();
+      expect(
+        websocketService.sendNotificationToUser.mock.calls.map(([id]) => id),
+      ).toEqual(["owner", "admin"]);
+      expect(mockPrismaService.user.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: "tenant-1",
+          isActive: true,
+          deletedAt: null,
+          role: { in: ["OWNER", "ADMIN"] },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("no recurren a la sala común si no se puede saber quién es gerencia", async () => {
+      mockPrismaService.user.findMany.mockRejectedValue(new Error("BD"));
+
+      const result = await service.createNotification("tenant-1", backupAlert);
+
+      expect(result.success).toBe(true);
+      expect(websocketService.broadcastNotification).not.toHaveBeenCalled();
+    });
+
+    it("solo aparecen en la lista si se piden expresamente", async () => {
+      mockPrismaService.alert.findMany.mockResolvedValue([]);
+
+      await service.getUserNotifications(
+        "tenant-1",
+        undefined,
+        50,
+        false,
+        true,
+      );
+
+      expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId: "tenant-1" } }),
+      );
+    });
+
+    it.each([
+      ["OWNER", true],
+      ["ADMIN", true],
+      ["USER", false],
+      ["USER_CUINER", false],
+      ["GESTION", false],
+      ["VIEWER", false],
+      [undefined, false],
+    ])("rol %s: puede verlos = %s", (role, expected) => {
+      expect(canSeeManagerAlerts(role)).toBe(expected);
     });
   });
 
@@ -500,7 +586,7 @@ describe("NotificationsService", () => {
         await service.getUserNotifications("tenant-1");
 
         expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-          where: { tenantId: "tenant-1" },
+          where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
           orderBy: { createdAt: "desc" },
           take: 50,
         });

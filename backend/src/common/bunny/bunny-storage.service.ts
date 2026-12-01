@@ -6,6 +6,8 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 /** Host por defecto de la Storage API de Bunny (zona "principal"/global). */
 const DEFAULT_STORAGE_HOST = "storage.bunnycdn.com";
 
+const LIST_TIMEOUT_MS = 15_000;
+
 interface ZoneConfig {
   host: string;
   /** Nombre de la Storage Zone. */
@@ -136,6 +138,38 @@ export class BunnyStorageService implements OnModuleInit {
       throw new Error(`Bunny GET ${key} → ${res.status}`);
     }
     return Readable.fromWeb(res.body as WebReadableStream);
+  }
+
+  /** Archivos de una carpeta de la zona privada, sin subcarpetas. */
+  async listBackupFolder(
+    folder: string,
+  ): Promise<{ name: string; sizeBytes: number }[]> {
+    const zone = this.requireZone(this.backupZone, "backups");
+    // La barra final es la que pide un listado a Bunny; `url()` la quitaría.
+    const res = await fetch(`${this.url(zone, folder)}/`, {
+      headers: { AccessKey: zone.password, Accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      throw new Error(`Bunny LIST ${folder} → ${res.status}`);
+    }
+    const items: unknown = await res.json();
+    // Una respuesta inesperada no puede pasar por «carpeta vacía».
+    if (!Array.isArray(items)) {
+      throw new Error(`Bunny LIST ${folder} → respuesta no válida`);
+    }
+    return items
+      .filter((item) => !item.IsDirectory)
+      .map((item) => {
+        if (
+          typeof item.ObjectName !== "string" ||
+          typeof item.Length !== "number"
+        ) {
+          throw new Error(`Bunny LIST ${folder} → respuesta no válida`);
+        }
+        return { name: item.ObjectName, sizeBytes: item.Length };
+      });
   }
 
   async deleteBackup(key: string): Promise<void> {

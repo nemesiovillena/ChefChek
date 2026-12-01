@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { UserRole } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import { WebSocketService } from "../../websocket/websocket.service";
 import { NotificationEvent } from "../../websocket/types/events";
@@ -11,6 +12,22 @@ export const COST_ALERT_TYPES: ReadonlySet<string> = new Set([
   "PRICE_CHANGE",
   "PRICE_AGREEMENT_DEVIATION",
 ]);
+
+export const SERVER_BACKUP_ALERT_TYPE = "SERVER_BACKUP";
+
+/**
+ * Tipos de `Alert` reservados a OWNER/ADMIN. `Alert` es común a todo el
+ * restaurante, así que todo lector de la tabla debe excluirlos para los demás.
+ */
+export const MANAGER_ONLY_ALERT_TYPES: readonly string[] = [
+  SERVER_BACKUP_ALERT_TYPE,
+];
+
+const MANAGER_ROLES: UserRole[] = [UserRole.OWNER, UserRole.ADMIN];
+
+export function canSeeManagerAlerts(role: string | undefined): boolean {
+  return MANAGER_ROLES.some((managerRole) => managerRole === role);
+}
 
 @Injectable()
 export class NotificationsService {
@@ -55,16 +72,19 @@ export class NotificationsService {
     // (la fila en BD ya es la fuente de verdad; la campana la recogerá igual
     // en el próximo GET /alerts).
     try {
-      this.websocketService.broadcastNotification({
-        id: notification.id,
-        type: (data.severity || "INFO") as NotificationEvent["type"],
-        title: notification.title ?? data.type,
-        message: notification.message,
-        createdAt: notification.createdAt,
-        tenantId,
-        entityType: notification.entityType ?? undefined,
-        entityId: notification.entityId ?? undefined,
-      });
+      await this.emitLive(
+        {
+          id: notification.id,
+          type: (data.severity || "INFO") as NotificationEvent["type"],
+          title: notification.title ?? data.type,
+          message: notification.message,
+          createdAt: notification.createdAt,
+          tenantId,
+          entityType: notification.entityType ?? undefined,
+          entityId: notification.entityId ?? undefined,
+        },
+        data.type,
+      );
     } catch (err) {
       this.logger.warn(
         `Error emitiendo notificación por WebSocket: ${err.message}`,
@@ -76,6 +96,26 @@ export class NotificationsService {
       data: notification,
       message: "Notification created successfully",
     };
+  }
+
+  /** Los avisos reservados van usuario a usuario, nunca a la sala común. */
+  private async emitLive(event: NotificationEvent, type: string) {
+    if (!MANAGER_ONLY_ALERT_TYPES.includes(type)) {
+      this.websocketService.broadcastNotification(event);
+      return;
+    }
+    const managers = await this.prisma.user.findMany({
+      where: {
+        tenantId: event.tenantId,
+        isActive: true,
+        deletedAt: null,
+        role: { in: MANAGER_ROLES },
+      },
+      select: { id: true },
+    });
+    for (const { id } of managers) {
+      this.websocketService.sendNotificationToUser(id, event);
+    }
   }
 
   /** Notificación compartida de cambio de precio (albaranes, albarán manual, edición manual en Artículos). */
@@ -125,8 +165,13 @@ export class NotificationsService {
     userId?: string,
     limit: number = 50,
     excludeCostAlerts = false,
+    includeManagerAlerts = false,
   ) {
     const where: any = { tenantId };
+
+    if (!includeManagerAlerts) {
+      where.type = { notIn: [...MANAGER_ONLY_ALERT_TYPES] };
+    }
 
     if (userId) {
       where.userId = userId;
