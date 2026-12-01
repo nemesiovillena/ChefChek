@@ -127,7 +127,7 @@ function RoleAccessMatrix({ config }: { config: RoleAccessConfig }) {
     <td className="px-3 py-2 text-center">
       <input
         type="checkbox"
-        className="h-4 w-4 cursor-pointer accent-[var(--primary)] [color-scheme:light_dark] disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
         checked={draft[col][sectionKey] ?? true}
         disabled={disabled}
         onChange={() => toggle(col, sectionKey)}

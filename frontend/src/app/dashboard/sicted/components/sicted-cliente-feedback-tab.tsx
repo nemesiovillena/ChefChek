@@ -69,7 +69,6 @@ function FeedbackForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: ()
           value={form.kind}
           onChange={(e) => setForm((p) => ({ ...p, kind: e.target.value as FeedbackKind }))}
           className={inputCls}
-          style={{ colorScheme: 'light dark' }}
         >
           {FEEDBACK_KINDS.map((k) => (
             <option key={k} value={k}>
@@ -81,7 +80,6 @@ function FeedbackForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: ()
           value={form.channel}
           onChange={(e) => setForm((p) => ({ ...p, channel: e.target.value as FeedbackChannel }))}
           className={inputCls}
-          style={{ colorScheme: 'light dark' }}
         >
           {FEEDBACK_CHANNELS.map((c) => (
             <option key={c} value={c}>

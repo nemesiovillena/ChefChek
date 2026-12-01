@@ -207,7 +207,6 @@ export function ZebraPrinterStatus() {
             </span>
             <select
               className="mt-1 rounded-md border border-line px-3 py-2 text-base dark:bg-zinc-800"
-              style={{ colorScheme: 'light dark' }}
               value={selectedUid}
               onChange={(e) => setSelectedDraft(e.target.value)}
             >

@@ -102,7 +102,7 @@ function RacionesSettingsForm({ saved }: { saved: PortionSettings }) {
                 <input
                   type="radio"
                   name="raciones-load-source"
-                  className="mt-1 h-4 w-4 accent-[var(--primary)] [color-scheme:light_dark]"
+                  className="mt-1 h-4 w-4 accent-[var(--primary)]"
                   checked={source === o.value}
                   disabled={disabled}
                   onChange={() => setSource(o.value)}

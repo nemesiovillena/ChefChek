@@ -177,7 +177,7 @@ function PreferencesForm({ preferences }: { preferences: PushPreferences }) {
             <label className="flex min-h-[44px] cursor-pointer items-start gap-3 px-3 py-3">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 cursor-pointer accent-[var(--primary)] [color-scheme:light_dark]"
+                className="mt-1 h-4 w-4 cursor-pointer accent-[var(--primary)]"
                 checked={shown[key]}
                 onChange={() => handleToggle(key)}
               />

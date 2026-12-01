@@ -168,7 +168,6 @@ export default function EditLabelForm({
         <input
           type="datetime-local"
           className={fieldClass}
-          style={{ colorScheme: 'light dark' }}
           value={preparedAt}
           onChange={(e) => {
             setPreparedAt(e.target.value);
@@ -235,7 +234,6 @@ export default function EditLabelForm({
           <input
             type="datetime-local"
             className={fieldClass}
-            style={{ colorScheme: 'light dark' }}
             value={frozenAt}
             onChange={(e) => setFrozenAt(e.target.value)}
           />
@@ -256,7 +254,6 @@ export default function EditLabelForm({
           <input
             type="date"
             className={fieldClass}
-            style={{ colorScheme: 'light dark' }}
             value={useByDate}
             onChange={(e) => setUseByDate(e.target.value)}
           />
@@ -269,7 +266,6 @@ export default function EditLabelForm({
           <input
             type="date"
             className={fieldClass}
-            style={{ colorScheme: 'light dark' }}
             value={manufacturerExpiry}
             onChange={(e) => setManufacturerExpiry(e.target.value)}
           />

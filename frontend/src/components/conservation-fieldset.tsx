@@ -107,7 +107,6 @@ export default function ConservationFieldset({
             value={value.storageCondition}
             onChange={(e) => handleConditionChange(e.target.value)}
             className={fieldClass}
-            style={{ colorScheme: 'light dark' }}
           >
             {STORAGE_CONDITION_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
