@@ -2865,7 +2865,7 @@ model Albaran {
   warehouseId         String? // Almacén seleccionado para la entrada de stock
   purchaseOrderId     String? // Pedido de compra que este albarán recibe (conciliación, módulo Compras)
   notes               String?
-  applyDiscountToCost Boolean       @default(false) // Opt-in: al confirmar, el coste/escandallos usa el precio neto (con descuento) en vez del bruto
+  applyDiscountToCost Boolean       @default(true) // Al confirmar, el coste usa el neto del papel en las líneas con descuento; desmarcable por albarán
   createdBy           String?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt

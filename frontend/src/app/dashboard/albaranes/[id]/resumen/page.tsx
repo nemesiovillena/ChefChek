@@ -53,11 +53,8 @@ export default function AlbaranResumenPage() {
   const queryClient = useQueryClient();
   const invalidateOrders = useInvalidateOrders();
 
-  // Mutex de doble descuento: si algún producto vinculado tiene descuento
-  // fijo (discountPercentage), deshabilitamos "aplicar descuento al coste".
-  // Razón: Fase 2 hornearía el neto del papel en purchasePrice al confirmar y
-  // el motor de coste volvería a aplicar discountPercentage → descuento x2.
-  // El usuario elige uno u otro, no ambos (decisión de producto: mutex en UI).
+  // Solo para el texto de la opción: las líneas de artículos con descuento
+  // fijo se quedan en el precio unitario, para no descontar dos veces.
   const hasStandingDiscount = (albaran?.lines ?? []).some(
     (l) => (l.matchedProduct?.discountPercentage ?? 0) > 0,
   );
@@ -78,7 +75,7 @@ export default function AlbaranResumenPage() {
     refetch();
   };
 
-  // Opt-in "aplicar descuento al coste": solo visible si alguna línea trae un
+  // "Usar el neto como coste" (marcado por defecto): solo visible si alguna línea trae un
   // neto del papel inferior al bruto (descuento real). Persiste el flag en la
   // cabecera; el stock service lo lee al confirmar para usar el precio neto.
   const handleToggleDiscount = async (checked: boolean) => {
@@ -457,39 +454,20 @@ export default function AlbaranResumenPage() {
                 albaran.status !== 'CONFIRMADO' &&
                 albaran.status !== 'ARCHIVADO' && (
                   <label
-                    className={`flex items-start gap-2 pt-2 text-xs text-text-soft ${
-                      hasStandingDiscount
-                        ? "cursor-not-allowed opacity-60"
-                        : "cursor-pointer"
-                    }`}
-                    title={
-                      hasStandingDiscount
-                        ? "Uno o más artículos tienen descuento fijo: aplicarlo al coste duplicaría el descuento. Quítalo de esos artículos para usar esta opción."
-                        : undefined
-                    }
+                    className="flex items-start gap-2 pt-2 text-xs text-text-soft cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       className="mt-0.5 h-4 w-4 rounded border-line"
                       checked={!!albaran.applyDiscountToCost}
-                      disabled={updating || hasStandingDiscount}
+                      disabled={updating}
                       onChange={(e) => handleToggleDiscount(e.target.checked)}
                     />
                     <span>
-                      {hasStandingDiscount ? (
-                        <>
-                          No se puede aplicar el descuento al{" "}
-                          <strong>coste</strong>: uno o más artículos tienen
-                          descuento fijo y se duplicaría. Quítalo de esos
-                          artículos para usar esta opción.
-                        </>
-                      ) : (
-                        <>
-                          Aplicar el descuento al <strong>coste</strong> al
-                          confirmar: el precio de compra y los escandallos usarán
-                          el neto del papel en vez del bruto.
-                        </>
-                      )}
+                      Usar el precio con descuento del papel como{" "}
+                      <strong>coste</strong> al confirmar.
+                      {hasStandingDiscount &&
+                        " Los artículos con descuento fijo mantienen el suyo, para no descontar dos veces."}
                     </span>
                   </label>
                 )}

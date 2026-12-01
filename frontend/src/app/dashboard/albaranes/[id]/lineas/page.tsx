@@ -12,6 +12,7 @@ import { confirmLine, rejectLine, updateStatus, updateAlbaran, matchLine as assi
 import { AlbaranReturnsPanel, returnLineIds } from '@/components/albaranes/returns/albaran-returns-panel';
 import { useAlbaranReturns } from '@/hooks/use-albaran-returns';
 import { LineMatchBadge } from '@/components/albaranes/line-match-badge';
+import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
 import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
@@ -84,12 +85,9 @@ export default function AlbaranLineasPage() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
 
-  // Mismo toggle "aplicar descuento al coste" que la pestaña Resumen, pero
-  // aquí también: si el usuario confirma desde el CTA de Líneas (el camino
-  // más natural tras revisar las líneas) sin haber pasado por Resumen, nunca
-  // veía la opción y el descuento del papel no se aplicaba al coste sin que
-  // lo decidiera. Mismo mutex: deshabilitado si algún producto ya vinculado
-  // tiene descuento fijo propio (se duplicaría).
+  // Misma opción que la pestaña Resumen, también aquí porque el camino más
+  // natural es confirmar desde Líneas. Los artículos con descuento fijo no
+  // bloquean el resto: su línea se queda en el precio unitario.
   const hasStandingDiscount = (albaran?.lines ?? []).some(
     (l) => (l.matchedProduct?.discountPercentage ?? 0) > 0,
   );
@@ -959,10 +957,15 @@ export default function AlbaranLineasPage() {
                           {(() => {
                             if (!line.matchedProduct) return null;
                             const lineQuantity = Number(line.quantity);
-                            const effectivePrice =
-                              albaran?.applyDiscountToCost && line.totalPrice !== null && lineQuantity > 0
-                                ? line.totalPrice / lineQuantity
-                                : line.unitPrice;
+                            const effectivePrice = resolveAlbaranLineCost({
+                              applyDiscountToCost: !!albaran?.applyDiscountToCost,
+                              quantity: lineQuantity,
+                              unitPrice: line.unitPrice,
+                              totalPrice: line.totalPrice,
+                              discountPercentage: line.matchedProduct.discountPercentage,
+                            });
+                            // Regalo o abono: no cambia el precio del artículo.
+                            if (effectivePrice <= 0) return null;
                             return (
                               <LinePriceChangeBadge
                                 effectivePrice={effectivePrice}
@@ -1026,28 +1029,19 @@ export default function AlbaranLineasPage() {
               <div className="mt-4 flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
                 {hasLineDiscount && (
                   <label
-                    className={`flex items-start gap-2 text-xs text-green-800 ${
-                      hasStandingDiscount ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                    }`}
-                    title={
-                      hasStandingDiscount
-                        ? 'Uno o más artículos tienen descuento fijo: aplicarlo al coste duplicaría el descuento. Quítalo de esos artículos para usar esta opción.'
-                        : undefined
-                    }
+                    className="flex items-start gap-2 text-xs text-green-800 cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       className="mt-0.5 h-4 w-4 rounded border-green-300"
                       checked={!!albaran.applyDiscountToCost}
-                      disabled={statusUpdating || hasStandingDiscount}
+                      disabled={statusUpdating}
                       onChange={(e) => handleToggleDiscount(e.target.checked)}
                     />
                     <span>
-                      {hasStandingDiscount ? (
-                        <>No se puede aplicar el descuento al <strong>coste</strong>: uno o más artículos tienen descuento fijo y se duplicaría.</>
-                      ) : (
-                        <>Aplicar el descuento del papel al <strong>coste</strong> al confirmar: el precio de compra y los escandallos usarán el neto en vez del bruto.</>
-                      )}
+                      Usar el precio con descuento del papel como <strong>coste</strong> al confirmar.
+                      {hasStandingDiscount &&
+                        ' Los artículos con descuento fijo mantienen el suyo, para no descontar dos veces.'}
                     </span>
                   </label>
                 )}

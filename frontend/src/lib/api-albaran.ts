@@ -49,7 +49,7 @@ export interface Albaran {
   base: number;
   vatTotal: number;
   total: number;
-  /** Opt-in: al confirmar, aplicar el descuento de línea al precio de compra/escandallos. */
+  /** Al confirmar, usar el neto del papel como coste en las líneas con descuento (por defecto, sí). */
   applyDiscountToCost?: boolean;
   status: AlbaranStatus;
   warehouseId: string | null;
