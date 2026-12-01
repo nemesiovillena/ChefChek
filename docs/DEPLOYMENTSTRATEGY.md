@@ -299,15 +299,24 @@ Workflows reales implementados en `.github/workflows/` con **bun** (versión `1.
 
 ### 1. Backend CI (`backend-ci.yml`)
 
-Dispara en push/PR a `main` y `develop`.
+Dispara en PR a `main` y `develop` y en push a `develop`, solo si cambia `backend/` o el propio workflow. No se repite en el push a `main` (ya lo prueba el PR de release). Un commit nuevo en un PR cancela la ejecución anterior.
 
 ```yaml
 name: Backend CI
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 defaults:
   run:
     working-directory: backend
@@ -338,15 +347,24 @@ Adicionalmente, el job `e2e` (no-bloqueante, `continue-on-error`) levanta un ser
 
 ### 2. Frontend CI (`frontend-ci.yml`)
 
-Dispara en push/PR a `main` y `develop`.
+Dispara en PR a `main` y `develop` y en push a `develop`, solo si cambia `frontend/` o el propio workflow. No se repite en el push a `main` (ya lo prueba el PR de release). Un commit nuevo en un PR cancela la ejecución anterior.
 
 ```yaml
 name: Frontend CI
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 defaults:
   run:
     working-directory: frontend
