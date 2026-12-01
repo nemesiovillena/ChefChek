@@ -179,7 +179,11 @@ export class EmployeeDocumentsService {
     return {
       name: document.fileName,
       mime: document.mimeType,
-      buffer: await readPrivateAttachment(this.bunny, document.fileKey),
+      buffer: await readPrivateAttachment(
+        this.bunny,
+        tenantId,
+        document.fileKey,
+      ),
     };
   }
 

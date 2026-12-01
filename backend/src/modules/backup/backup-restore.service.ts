@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import {
@@ -8,12 +8,17 @@ import {
 import { BackupProgressRegistry } from "./backup-progress.registry";
 import { buildScopeClause } from "./backup-scope.util";
 import { quoteSqlIdent } from "./backup-sql-identifier.util";
-import { deserializeRow } from "./backup.serializer";
+import { assertTenantIsolation } from "./backup-tenant-isolation.util";
+import { deserializeRow, deserializeValue } from "./backup.serializer";
 import { BackupPayload, BackupScope } from "./dto/backup.dto";
-import { isEvidenceTable } from "./backup.constants";
+import { BACKUP_TX_OPTIONS, isEvidenceTable } from "./backup.constants";
+import {
+  findTablesLosingData,
+  getExposedTables,
+} from "./backup-restore-guard.util";
 
-/** Límite de parámetros por sentencia (PostgreSQL admite 65535; usamos margen). */
-const MAX_PARAMS_PER_STMT = 1000;
+/** Límite de parámetros por sentencia (Prisma admite 32767; usamos margen). */
+const MAX_PARAMS_PER_STMT = 10_000;
 
 @Injectable()
 export class BackupRestoreService {
@@ -31,8 +36,9 @@ export class BackupRestoreService {
    * para respetar `Restrict`) y reinserta las del payload (en orden topológico,
    * padres antes que hijos). Las auto-referencias se insertan en dos fases.
    *
-   * Sólo se tocan las tablas presentes en `payload.data`: una tabla nueva (que
-   * el snapshot no capturó) se deja intacta para no perder datos desconocidos.
+   * Sólo se tocan las tablas presentes en `payload.data`. Si una tabla que no
+   * está en la copia tiene filas que dependen de lo que se va a borrar, se
+   * cancela todo: la FK las borraría (o soltaría el enlace) sin poder reponerlas.
    *
    * Las tablas de evidencia inalterable (`checklist_*`/`sicted_*`, ver
    * {@link isEvidenceTable}) se excluyen SIEMPRE por defecto, aunque estén
@@ -47,17 +53,14 @@ export class BackupRestoreService {
     tenantId: string | null,
     includeEvidenceTables = false,
   ): Promise<{ insertedRows: number }> {
-    const order = await this.introspection.getInsertOrder();
-    const tablesInBackup = Object.keys(payload.data);
-    let tablesToTouch = order.filter((t) => tablesInBackup.includes(t));
-    if (!includeEvidenceTables) {
-      const skipped = tablesToTouch.filter(isEvidenceTable);
-      if (skipped.length > 0) {
-        this.logger.warn(
-          `Restore: omitiendo ${skipped.length} tabla(s) de evidencia por defecto: ${skipped.join(", ")}`,
-        );
-      }
-      tablesToTouch = tablesToTouch.filter((t) => !isEvidenceTable(t));
+    const { tablesToTouch, skippedEvidence } = await this.planTables(
+      payload,
+      includeEvidenceTables,
+    );
+    if (skippedEvidence.length > 0) {
+      this.logger.warn(
+        `Restore: omitiendo ${skippedEvidence.length} tabla(s) de evidencia por defecto: ${skippedEvidence.join(", ")}`,
+      );
     }
     const totalSteps = tablesToTouch.length * 2; // delete + insert
     let step = 0;
@@ -73,6 +76,13 @@ export class BackupRestoreService {
           `SET LOCAL chefchek.allow_evidence_purge = 'on'`,
         );
       }
+
+      // Sin escrituras de otros usuarios mientras se reemplazan los datos:
+      // sin este bloqueo, lo que guardasen entre la comprobación de abajo y el
+      // borrado se perdería en cascada. Las lecturas siguen funcionando.
+      const exposed = await getExposedTables(this.introspection, tablesToTouch);
+      await this.lockTables(tx, [...tablesToTouch, ...exposed]);
+      await this.assertNoDataLoss(tx, tablesToTouch, scope, tenantId);
 
       // 1) DELETE en orden topológico inverso (hijos antes que padres).
       for (const table of [...tablesToTouch].reverse()) {
@@ -96,7 +106,7 @@ export class BackupRestoreService {
 
       // 2) INSERT en orden topológico (padres antes que hijos).
       for (const table of tablesToTouch) {
-        const rows = (payload.data[table] ?? []).map(deserializeRow);
+        const rows = payload.data[table] ?? [];
         if (rows.length > 0) {
           const n = await this.insertRows(tx, table, rows);
           insertedRows += n;
@@ -108,9 +118,89 @@ export class BackupRestoreService {
           step: `Restaurando ${table} (${rows.length})`,
         });
       }
-    });
+
+      // 3) Una copia de restaurante no puede escribir fuera de él.
+      if (scope === "TENANT") {
+        await assertTenantIsolation(
+          tx,
+          this.introspection,
+          payload,
+          tablesToTouch,
+          tenantId,
+        );
+      }
+    }, BACKUP_TX_OPTIONS);
 
     return { insertedRows };
+  }
+
+  /**
+   * Comprueba, sin modificar nada, que restaurar `payload` no destruiría datos
+   * que la copia no puede reponer. Lanza un error legible si los hay.
+   */
+  async assertRestorable(
+    payload: BackupPayload,
+    scope: BackupScope,
+    tenantId: string | null,
+    includeEvidenceTables = false,
+  ): Promise<void> {
+    const { tablesToTouch } = await this.planTables(
+      payload,
+      includeEvidenceTables,
+    );
+    await this.assertNoDataLoss(this.prisma, tablesToTouch, scope, tenantId);
+  }
+
+  /** Tablas que se reemplazan (padres antes que hijos) y evidencia omitida. */
+  private async planTables(
+    payload: BackupPayload,
+    includeEvidenceTables: boolean,
+  ): Promise<{ tablesToTouch: string[]; skippedEvidence: string[] }> {
+    const inBackup = new Set(Object.keys(payload.data));
+    const order = await this.introspection.getInsertOrder();
+    const candidates = order.filter((t) => inBackup.has(t));
+    if (includeEvidenceTables) {
+      return { tablesToTouch: candidates, skippedEvidence: [] };
+    }
+    return {
+      tablesToTouch: candidates.filter((t) => !isEvidenceTable(t)),
+      skippedEvidence: candidates.filter(isEvidenceTable),
+    };
+  }
+
+  private async assertNoDataLoss(
+    db: Pick<Prisma.TransactionClient, "$queryRawUnsafe">,
+    tablesToTouch: string[],
+    scope: BackupScope,
+    tenantId: string | null,
+  ): Promise<void> {
+    const losing = await findTablesLosingData(
+      db,
+      this.introspection,
+      tablesToTouch,
+      scope,
+      tenantId,
+    );
+    if (losing.length > 0) {
+      throw new BadRequestException(
+        `Restauración cancelada para no perder datos: esta copia está incompleta y no incluye ${losing.join(", ")}. No se ha cambiado nada.`,
+      );
+    }
+  }
+
+  private async lockTables(
+    tx: Prisma.TransactionClient,
+    tables: string[],
+  ): Promise<void> {
+    if (tables.length === 0) {
+      return;
+    }
+    // Si otra operación larga retiene alguna tabla, fallar sin tocar nada en
+    // vez de dejar a todos los usuarios esperando detrás.
+    await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '30s'`);
+    await tx.$executeRawUnsafe(
+      `LOCK TABLE ${tables.map(quoteSqlIdent).join(", ")} IN SHARE ROW EXCLUSIVE MODE`,
+    );
   }
 
   private async deleteScoped(
@@ -149,7 +239,9 @@ export class BackupRestoreService {
       Math.floor(MAX_PARAMS_PER_STMT / cols.length),
     );
     for (let i = 0; i < rows.length; i += batchSize) {
-      const batch = rows.slice(i, i + batchSize).map((r) => {
+      const batch = rows.slice(i, i + batchSize).map((raw) => {
+        // Por lotes: convertir la tabla entera duplicaría su memoria.
+        const r = deserializeRow(raw);
         if (!selfRefCols.size) {
           return r;
         }
@@ -166,7 +258,7 @@ export class BackupRestoreService {
     if (selfRefCols.size) {
       for (const r of rows) {
         for (const c of selfRefCols) {
-          const val = r[c];
+          const val = deserializeValue(r[c]);
           if (val !== undefined && val !== null) {
             await tx.$executeRaw`UPDATE ${Prisma.raw(quoteSqlIdent(table))} SET ${Prisma.raw(quoteSqlIdent(c))} = ${val} WHERE ${Prisma.raw(`"id"`)} = ${r.id}`;
           }
@@ -201,12 +293,20 @@ export class BackupRestoreService {
   /**
    * Ajusta un valor al formato que espera `pg` según el tipo de columna:
    *  - jsonb/json: los objetos/array van como texto JSON (la BD hace el cast).
+   *  - float4/float8: como texto, para conservar todos los dígitos.
    *  - arrays PG: se pasan como array nativo (pg los serializa).
    *  - resto: tal cual (Date/BigInt/number/string/boolean/null).
    */
   private prepareParam(col: ColumnMeta, value: unknown): unknown {
     if (value === undefined) {
       return null;
+    }
+    if (
+      !col.isArray &&
+      (col.udtName === "float8" || col.udtName === "float4") &&
+      typeof value === "number"
+    ) {
+      return String(value);
     }
     if (!col.isArray && (col.udtName === "jsonb" || col.udtName === "json")) {
       if (typeof value === "object" && value !== null) {

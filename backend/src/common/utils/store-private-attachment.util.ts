@@ -1,3 +1,4 @@
+import { NotFoundException } from "@nestjs/common";
 import * as fs from "fs";
 import * as path from "path";
 import { BunnyStorageService } from "../bunny/bunny-storage.service";
@@ -64,11 +65,29 @@ export async function storePrivateAttachment(
   };
 }
 
-/** Lee un adjunto privado por su `storageKey` — el llamador ya comprobó que pertenece al tenant correcto. */
+/** Carpetas reservadas que nunca contienen adjuntos. */
+const BACKUP_FOLDERS = new Set(["backups", "server-pg-dumps"]);
+
+/** True si la ruta es `<categoría>/<tenantId>/<archivo>` de ese tenant. */
+function isOwnAttachment(storageKey: string, tenantId: string): boolean {
+  const parts = storageKey.split(/[/\\]/);
+  return (
+    parts.length === 3 &&
+    parts.every((p) => p !== "" && p !== "." && p !== "..") &&
+    parts[1] === tenantId &&
+    !BACKUP_FOLDERS.has(parts[0])
+  );
+}
+
+/** Lee un adjunto privado; la ruta debe ser siempre del propio tenant. */
 export async function readPrivateAttachment(
   bunny: BunnyStorageService,
+  tenantId: string,
   storageKey: string,
 ): Promise<Buffer> {
+  if (!isOwnAttachment(storageKey, tenantId)) {
+    throw new NotFoundException("Adjunto no encontrado.");
+  }
   if (bunny.backupsEnabled) {
     return bunny.downloadBackup(storageKey);
   }
