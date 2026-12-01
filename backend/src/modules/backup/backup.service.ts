@@ -4,21 +4,24 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { PrismaService } from "../../common/services/prisma.service";
 import { BunnyStorageService } from "../../common/bunny/bunny-storage.service";
 import { Backup, Prisma } from "@prisma/client";
-import { BACKUP_DIR, BACKUP_SCHEMA_VERSION } from "./backup.constants";
+import {
+  BACKUP_DIR,
+  BACKUP_SCHEMA_VERSION,
+  STALE_AFTER_MS,
+} from "./backup.constants";
+import { unpackBackup } from "./backup-archive.util";
 import { BackupExportService } from "./backup-export.service";
 import { BackupRestoreService } from "./backup-restore.service";
 import { BackupIntrospectionService } from "./backup-introspection.service";
 import { BackupProgressRegistry } from "./backup-progress.registry";
 import { BackupFileMeta, BackupPayload, BackupScope } from "./dto/backup.dto";
-
-/** Tiempo máximo razonable de un job antes de considerarse colgado. */
-const STALE_AFTER_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class BackupService {
@@ -99,7 +102,7 @@ export class BackupService {
           status: "COMPLETED",
           filename: result.filename,
           storageKey: result.storageKey,
-          fileSizeBytes: BigInt(Buffer.byteLength(result.json, "utf8")),
+          fileSizeBytes: BigInt(result.sizeBytes),
           rowCount: result.rowCount,
           checksum: result.checksum,
           completedAt: new Date(),
@@ -137,6 +140,12 @@ export class BackupService {
     includeEvidenceTables = false,
   ): Promise<{ id: string; preBackupId: string; status: string }> {
     this.validatePayload(payload, scope, tenantId);
+    await this.restoreService.assertRestorable(
+      payload,
+      scope,
+      tenantId,
+      includeEvidenceTables,
+    );
 
     // 1) Auto-backup previo obligatorio (síncrono: debe completar antes de mutar).
     const preBackup = await this.prisma.backup.create({
@@ -165,7 +174,7 @@ export class BackupService {
           status: "COMPLETED",
           filename: pre.filename,
           storageKey: pre.storageKey,
-          fileSizeBytes: BigInt(Buffer.byteLength(pre.json, "utf8")),
+          fileSizeBytes: BigInt(pre.sizeBytes),
           rowCount: pre.rowCount,
           checksum: pre.checksum,
           completedAt: new Date(),
@@ -285,7 +294,9 @@ export class BackupService {
         "La copia no está disponible para restaurar.",
       );
     }
-    const payload = this.parseJson(await this.readBackupJson(backup));
+    const json = await this.readBackupJson(backup);
+    this.assertChecksum(json, backup.checksum);
+    const payload = this.parseJson(json);
     return this.restoreFromPayload(
       payload,
       scope,
@@ -410,11 +421,10 @@ export class BackupService {
    */
   async readBackupJson(row: Backup): Promise<string> {
     if (row.storageKey && this.bunny.backupsEnabled) {
-      const buf = await this.bunny.downloadBackup(row.storageKey);
-      return buf.toString("utf8");
+      return this.unpack(await this.bunny.downloadBackup(row.storageKey));
     }
     const { readFile } = await import("node:fs/promises");
-    return readFile(this.filepathOf(row), "utf8");
+    return this.unpack(await readFile(this.filepathOf(row)));
   }
 
   /**
@@ -424,19 +434,56 @@ export class BackupService {
    */
   async openBackupDownload(
     row: Backup,
-  ): Promise<{ stream: Readable; filename: string }> {
+  ): Promise<{ stream: Readable; filename: string; contentType: string }> {
     const filename = row.filename ?? `backup-${row.id}.json`;
+    const contentType = filename.endsWith(".gz")
+      ? "application/gzip"
+      : "application/json; charset=utf-8";
     if (row.storageKey && this.bunny.backupsEnabled) {
       return {
         stream: await this.bunny.openBackupStream(row.storageKey),
         filename,
+        contentType,
       };
     }
     const { createReadStream } = await import("node:fs");
-    return { stream: createReadStream(this.filepathOf(row)), filename };
+    return {
+      stream: createReadStream(this.filepathOf(row)),
+      filename,
+      contentType,
+    };
   }
 
   // ───────────────────────────────────────────────────────── HELPERS
+
+  /** Lee un archivo de copia subido por el usuario (.json o .json.gz). */
+  async parseUpload(content: Buffer): Promise<BackupPayload> {
+    return this.parseJson(await this.unpack(content));
+  }
+
+  private async unpack(content: Buffer): Promise<string> {
+    try {
+      return (await unpackBackup(content)).toString("utf8");
+    } catch (e) {
+      this.logger.warn(`No se pudo abrir la copia: ${(e as Error).message}`);
+      throw new BadRequestException(
+        "No se pudo abrir la copia: el archivo está dañado o es demasiado grande.",
+      );
+    }
+  }
+
+  /** Rechaza una copia guardada cuyo contenido cambió desde que se creó. */
+  private assertChecksum(json: string, expected: string | null): void {
+    if (!expected) {
+      return;
+    }
+    const actual = createHash("sha256").update(json, "utf8").digest("hex");
+    if (actual !== expected) {
+      throw new BadRequestException(
+        "La copia está dañada o se ha modificado; no se ha restaurado nada.",
+      );
+    }
+  }
 
   parseJson(raw: string): BackupPayload {
     try {

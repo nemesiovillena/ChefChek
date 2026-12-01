@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { PrismaService } from "../../common/services/prisma.service";
 import { BunnyStorageService } from "../../common/bunny/bunny-storage.service";
 import { BackupService } from "./backup.service";
@@ -95,6 +96,32 @@ describe("BackupService — rutas de almacenamiento de copias", () => {
         row({ storageKey: "backups/t1/x.json" }),
       );
       expect(out).toBe('{"fallback":1}');
+    });
+  });
+
+  describe("integridad del archivo", () => {
+    it("no restaura una copia guardada cuyo contenido ha cambiado", async () => {
+      jest.spyOn(service, "getOne").mockResolvedValue(
+        row({
+          kind: "EXPORT",
+          status: "COMPLETED",
+          storageKey: "backups/t1/x.json",
+          checksum: "otro",
+        }),
+      );
+      bunny.downloadBackup.mockResolvedValue(Buffer.from("{}"));
+      const restore = jest.spyOn(service, "restoreFromPayload");
+      await expect(
+        service.restoreFromExisting("bk1", "TENANT", "t1", "t", "u1"),
+      ).rejects.toThrow("dañada");
+      expect(restore).not.toHaveBeenCalled();
+    });
+
+    it("acepta archivos subidos comprimidos y sin comprimir", async () => {
+      const json = Buffer.from('{"meta":{},"data":{}}');
+      const expected = { meta: {}, data: {} };
+      expect(await service.parseUpload(json)).toEqual(expected);
+      expect(await service.parseUpload(gzipSync(json))).toEqual(expected);
     });
   });
 

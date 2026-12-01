@@ -13,6 +13,19 @@
  *  schema; la restauración rechaza copias con versión superior a la actual. */
 export const BACKUP_SCHEMA_VERSION = 1;
 
+/** Tiempo tras el que un job en marcha se da por interrumpido. */
+export const STALE_AFTER_MS = 10 * 60 * 1000;
+
+/**
+ * Opciones de las transacciones de copia y restauración. El timeout por defecto
+ * de Prisma (5 s) no alcanza; debe quedar por debajo de STALE_AFTER_MS para que
+ * un job nunca figure como interrumpido mientras aún puede confirmar cambios.
+ */
+export const BACKUP_TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: STALE_AFTER_MS - 60_000,
+};
+
 /** Tablas NUNCA respaldadas (transitorias o auto-referencia). */
 export const EXCLUDED_TABLES = new Set<string>([
   "sessions", // sesiones de auth: transitorias, contienen tokens
@@ -113,6 +126,11 @@ export const CHILD_SCOPE_RULES: Record<
   purchase_list_items: [{ parent: "purchase_lists", col: "listId" }],
   catalog_import_lines: [{ parent: "catalog_imports", col: "catalogImportId" }],
   recipe_capture_ingredients: [{ parent: "recipe_captures", col: "captureId" }],
+  // Trazabilidad: qué lotes de ingredientes lleva cada etiqueta de elaboración.
+  food_label_ingredient_lots: [{ parent: "food_labels", col: "foodLabelId" }],
+  assistant_messages: [
+    { parent: "assistant_conversations", col: "conversationId" },
+  ],
 };
 
 /**

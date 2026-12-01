@@ -84,10 +84,10 @@ export class BackupController {
         .json({ success: false, error: "Sin archivo" });
       return;
     }
-    const { stream, filename } =
+    const { stream, filename, contentType } =
       await this.backupService.openBackupDownload(row);
     res.set({
-      "Content-Type": "application/json; charset=utf-8",
+      "Content-Type": contentType,
       "Content-Disposition": `attachment; filename="${filename}"`,
     });
     stream.on("error", () => {
@@ -145,7 +145,7 @@ export class BackupController {
     if (!file?.buffer) {
       return { success: false, error: "No se recibió ningún archivo." };
     }
-    const payload = this.backupService.parseJson(file.buffer.toString("utf8"));
+    const payload = await this.backupService.parseUpload(file.buffer);
     const data = await this.backupService.restoreFromPayload(
       payload,
       "TENANT",

@@ -1,31 +1,41 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import { BunnyStorageService } from "../../common/bunny/bunny-storage.service";
 import {
   BACKUP_DIR,
   BACKUP_SCHEMA_VERSION,
   BACKUP_STORAGE_PREFIX,
+  BACKUP_TX_OPTIONS,
+  GLOBAL_ONLY_TABLES,
 } from "./backup.constants";
+import { BackupArchiveWriter } from "./backup-archive.util";
 import { BackupIntrospectionService } from "./backup-introspection.service";
 import { BackupProgressRegistry } from "./backup-progress.registry";
 import { buildScopeClause } from "./backup-scope.util";
 import { quoteSqlIdent } from "./backup-sql-identifier.util";
-import { serializeRow } from "./backup.serializer";
 import { BackupPayload, BackupScope } from "./dto/backup.dto";
 
-/** Resultado del snapshot: payload + metadatos calculados. */
+/** Metadatos del snapshot ya guardado (el contenido no se retiene en memoria). */
 export interface ExportResult {
-  payload: BackupPayload;
-  json: string;
+  /** sha256 del JSON sin comprimir. */
   checksum: string;
+  /** Tamaño del archivo comprimido guardado. */
+  sizeBytes: number;
   rowCount: number;
   filename: string;
   /** Key en la Storage Zone de backups si se subió a Bunny; null si a disco. */
   storageKey: string | null;
   /** Tablas que NO se respaldaron por carecer de regla de scope. */
+  coverageGap: string[];
+}
+
+interface SnapshotResult {
+  content: Buffer;
+  checksum: string;
+  rowCount: number;
   coverageGap: string[];
 }
 
@@ -42,9 +52,12 @@ export class BackupExportService {
 
   /**
    * Genera el snapshot del scope/tenant indicado. Recorre todas las tablas
-   * físicas, aplica el scope por tenant, serializa y escribe un .json con
-   * checksum sha256. El SQL crudo salta el middleware de soft-delete, así que
-   * las filas en papelera (deletedAt) quedan incluidas.
+   * físicas, aplica el scope por tenant y escribe un .json.gz tabla a tabla
+   * (sin tener nunca el JSON completo en memoria) con checksum sha256.
+   * Todas las tablas se leen de una misma foto de la BD (REPEATABLE READ): sin
+   * ella, una escritura a mitad de copia podría dejar hijos sin su padre y la
+   * copia no se podría restaurar. El SQL crudo salta el middleware de
+   * soft-delete, así que las filas en papelera (deletedAt) quedan incluidas.
    */
   async run(
     backupId: string,
@@ -52,8 +65,69 @@ export class BackupExportService {
     tenantId: string | null,
     tenantSlug: string | null,
   ): Promise<ExportResult> {
+    const exportedAt = new Date().toISOString();
+    const snapshot = await this.prisma.$transaction(
+      (tx) =>
+        this.snapshot(tx, backupId, {
+          schemaVersion: BACKUP_SCHEMA_VERSION,
+          app: "chefchek",
+          exportedAt,
+          scope,
+          tenantId,
+          tenantSlug,
+        }),
+      {
+        ...BACKUP_TX_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
+    // La subida va fuera de la transacción: una red lenta no la mantiene abierta.
+    const { content, checksum, rowCount, coverageGap } = snapshot;
+
+    const dir = scope === "GLOBAL" ? "global" : (tenantId ?? "unknown");
+    const safeSlug = (tenantSlug ?? dir).replace(/[^a-zA-Z0-9-_]/g, "_");
+    const ts = exportedAt.replace(/[:.]/g, "-");
+    const filename = `${scope === "GLOBAL" ? "global" : safeSlug}_${ts}.json.gz`;
+
+    // Zona privada de Bunny (sin Pull Zone) si está configurada; si no, disco
+    // local — sin servir de forma estática (ver main.ts).
+    let storageKey: string | null = null;
+    if (this.bunny.backupsEnabled) {
+      storageKey = `${BACKUP_STORAGE_PREFIX}/${dir}/${filename}`;
+      await this.bunny.uploadPrivateFile(
+        storageKey,
+        content,
+        "application/gzip",
+      );
+    } else {
+      await mkdir(join(process.cwd(), BACKUP_DIR, dir), { recursive: true });
+      await writeFile(join(process.cwd(), BACKUP_DIR, dir, filename), content);
+    }
+
+    if (coverageGap.length) {
+      this.logger.warn(
+        `Backup ${backupId}: ${coverageGap.length} tabla(s) sin regla de scope, omitidas: ${coverageGap.join(", ")}`,
+      );
+    }
+
+    return {
+      checksum,
+      sizeBytes: content.length,
+      rowCount,
+      filename,
+      storageKey,
+      coverageGap,
+    };
+  }
+
+  private async snapshot(
+    tx: Prisma.TransactionClient,
+    backupId: string,
+    baseMeta: Omit<BackupPayload["meta"], "counts" | "coverageGap">,
+  ): Promise<SnapshotResult> {
+    const { scope, tenantId } = baseMeta;
     const tables = await this.introspection.getTables();
-    const data: BackupPayload["data"] = {};
+    const archive = new BackupArchiveWriter();
     const counts: Record<string, number> = {};
     const coverageGap: string[] = [];
     let rowCount = 0;
@@ -69,23 +143,21 @@ export class BackupExportService {
 
       if (scopeRes.skip) {
         // Sólo es brecha si la tabla no es global-only (ésas se excluyen a propósito)
-        coverageGap.push(table);
+        if (!GLOBAL_ONLY_TABLES.has(table)) {
+          coverageGap.push(table);
+        }
         continue;
       }
 
       const rows = scopeRes.whereText
-        ? await this.prisma.$queryRawUnsafe(
+        ? await tx.$queryRawUnsafe(
             `SELECT * FROM ${quoteSqlIdent(table)} WHERE ${scopeRes.whereText}`,
             ...scopeRes.params,
           )
-        : await this.prisma.$queryRawUnsafe(
-            `SELECT * FROM ${quoteSqlIdent(table)}`,
-          );
+        : await tx.$queryRawUnsafe(`SELECT * FROM ${quoteSqlIdent(table)}`);
 
-      const list = (rows as Record<string, unknown>[]).map((r) =>
-        serializeRow(r),
-      );
-      data[table] = list;
+      const list = rows as Record<string, unknown>[];
+      await archive.writeTable(table, list);
       counts[table] = list.length;
       rowCount += list.length;
 
@@ -96,56 +168,11 @@ export class BackupExportService {
       });
     }
 
-    const payload: BackupPayload = {
-      meta: {
-        schemaVersion: BACKUP_SCHEMA_VERSION,
-        app: "chefchek",
-        exportedAt: new Date().toISOString(),
-        scope,
-        tenantId,
-        tenantSlug,
-        counts,
-        coverageGap,
-      },
-      data,
-    };
-    const json = JSON.stringify(payload);
-    const checksum = createHash("sha256").update(json, "utf8").digest("hex");
-
-    const dir = scope === "GLOBAL" ? "global" : (tenantId ?? "unknown");
-    const safeSlug = (tenantSlug ?? dir).replace(/[^a-zA-Z0-9-_]/g, "_");
-    const ts = payload.meta.exportedAt.replace(/[:.]/g, "-");
-    const filename = `${scope === "GLOBAL" ? "global" : safeSlug}_${ts}.json`;
-
-    // Zona privada de Bunny (sin Pull Zone) si está configurada; si no, disco
-    // local — sin servir de forma estática (ver main.ts).
-    let storageKey: string | null = null;
-    if (this.bunny.backupsEnabled) {
-      storageKey = `${BACKUP_STORAGE_PREFIX}/${dir}/${filename}`;
-      await this.bunny.uploadBackup(storageKey, Buffer.from(json, "utf8"));
-    } else {
-      await mkdir(join(process.cwd(), BACKUP_DIR, dir), { recursive: true });
-      await writeFile(
-        join(process.cwd(), BACKUP_DIR, dir, filename),
-        json,
-        "utf8",
-      );
-    }
-
-    if (coverageGap.length) {
-      this.logger.warn(
-        `Backup ${backupId}: ${coverageGap.length} tabla(s) sin regla de scope, omitidas: ${coverageGap.join(", ")}`,
-      );
-    }
-
-    return {
-      payload,
-      json,
-      checksum,
-      rowCount,
-      filename,
-      storageKey,
+    const { content, checksum } = await archive.finish({
+      ...baseMeta,
+      counts,
       coverageGap,
-    };
+    });
+    return { content, checksum, rowCount, coverageGap };
   }
 }
