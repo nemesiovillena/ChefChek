@@ -343,6 +343,93 @@ describe("AlbaranStockService", () => {
       expect(mockTx.stockMovement.create).toHaveBeenCalledTimes(2);
     });
 
+    it("takes the paper net per line: a product with a fixed discount keeps its unit price without blocking the rest", async () => {
+      const products: Record<string, any> = {
+        barrel: {
+          id: "barrel",
+          name: "Barril 30L",
+          purchasePrice: 57.4,
+          discountPercentage: 0,
+          supplierId: "supplier-123",
+          tracksInventory: true,
+        },
+        radler: {
+          id: "radler",
+          name: "Radler",
+          purchasePrice: 38.97,
+          discountPercentage: 46,
+          supplierId: "supplier-123",
+          tracksInventory: true,
+        },
+      };
+      const line = (
+        productId: string,
+        unitPrice: number,
+        totalPrice: number,
+      ) => ({
+        id: `line-${productId}`,
+        lineStatus: LineStatus.CONFIRMADO,
+        matchedProductId: productId,
+        quantity: 1,
+        unit: "ud",
+        unitPrice,
+        totalPrice,
+      });
+      const mockTx = {
+        stockMovement: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+        },
+        albaran: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: mockAlbaranId,
+            tenantId: mockTenantId,
+            internalNumber: "ALB-001",
+            supplierId: "supplier-123",
+            warehouseId: null,
+            applyDiscountToCost: true,
+            lines: [line("barrel", 135.22, 57.4), line("radler", 38.97, 21.04)],
+          }),
+        },
+        product: {
+          findFirst: jest.fn(({ where }) =>
+            Promise.resolve(products[where.id]),
+          ),
+          update: jest.fn(),
+          create: jest.fn(),
+        },
+        stock: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+          update: jest.fn(),
+        },
+        albaranLine: { update: jest.fn() },
+        productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
+        productPriceHistory: { create: jest.fn() },
+        supplierOcrHint: {
+          upsert: jest.fn(),
+          findFirst: jest.fn(),
+          create: jest.fn(),
+          update: jest.fn(),
+        },
+      };
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      const upsertOffer = productSupplierOffersService.upsertOffer as jest.Mock;
+      upsertOffer.mockResolvedValue({ id: "offer-1" });
+
+      await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
+
+      expect(
+        upsertOffer.mock.calls.map(([productId, , , data]) => [
+          productId,
+          data.purchasePrice,
+        ]),
+      ).toEqual([
+        ["barrel", 57.4],
+        ["radler", 38.97],
+      ]);
+    });
+
     it("converts the line price to per-format when the product was created inline from this same albaran (unit-priced line)", async () => {
       // Alta inline desde la revisión: la línea factura por unidad (72 ud ×
       // 1,3221 €) y el formulario guardó el artículo por formato (caja de 24

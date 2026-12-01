@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '@/components/notification-system';
 import { correctLinePrice, type Albaran, type AlbaranLine } from '@/lib/api-albaran';
+import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
 import {
   Dialog,
@@ -72,12 +73,17 @@ export function CorrectPriceDialog({
   const priceValid = parsedPrice !== null;
   const netValid = parsedNet === null || showNet;
 
-  // Mismo coste efectivo que asienta el backend (applyDiscountToCost manda el
-  // neto del papel cuando existe).
+  // Mismo coste efectivo que asienta el backend.
   const effectivePrice =
-    albaran.applyDiscountToCost && parsedNet !== null && line.quantity > 0
-      ? parsedNet / line.quantity
-      : parsedPrice;
+    parsedPrice === null
+      ? null
+      : resolveAlbaranLineCost({
+          applyDiscountToCost: !!albaran.applyDiscountToCost,
+          quantity: line.quantity,
+          unitPrice: parsedPrice,
+          totalPrice: parsedNet,
+          discountPercentage: line.matchedProduct?.discountPercentage,
+        });
 
   // Devolución/abono: el backend solo corrige el importe de la línea, sin
   // re-sincronizar coste, oferta, histórico ni pedido.

@@ -66,6 +66,20 @@ describe("convertReceivedToOrderUnit", () => {
     expect(r.price).toBeCloseTo(1.85);
   });
 
+  it("barril pedido en litros con precio por barril → no aprende el descuento como volumen", () => {
+    expect(
+      convertReceivedToOrderUnit({
+        ...base,
+        orderUnit: "litro",
+        receivedQuantity: 4,
+        receivedUnit: "ud",
+        receivedUnitPrice: 57.4,
+        expectedPrice: 135.22,
+        unitSize: 30,
+      }),
+    ).toBeNull();
+  });
+
   it("ratio de precios implausible → null (comportamiento histórico)", () => {
     const r = convertReceivedToOrderUnit({
       ...base,

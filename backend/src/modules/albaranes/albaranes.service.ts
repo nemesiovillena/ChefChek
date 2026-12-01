@@ -13,6 +13,7 @@ import { LineMatchingService } from "./services/line-matching.service";
 import { PythonOcrService } from "../ocr/python-ocr.service";
 import { OcrConfigService } from "../ocr-config/ocr-config.service";
 import { ProductSupplierOffersService } from "../products/product-supplier-offers.service";
+import { resolveAlbaranLineCost } from "../../common/utils/albaran-line-cost.util";
 import { CreateAlbaranDto } from "./dto/create-albaran.dto";
 import {
   UpdateAlbaranDateDto,
@@ -160,7 +161,7 @@ export class AlbaranesService {
         warehouseId: dto.warehouseId,
         purchaseOrderId: dto.purchaseOrderId,
         notes: dto.notes,
-        applyDiscountToCost: dto.applyDiscountToCost ?? false,
+        applyDiscountToCost: dto.applyDiscountToCost ?? true,
         lines: {
           create: dto.lines.map((line) => ({
             articleNumber: line.articleNumber,
@@ -172,7 +173,7 @@ export class AlbaranesService {
             vatPercent: line.vatPercent ?? 10,
             priceWithVat: line.priceWithVat,
             // Importe neto del papel (con descuento si lo hay). Se persiste para
-            // mostrarlo y, si el usuario activa applyDiscountToCost, usarlo de base
+            // mostrarlo y, salvo que se desmarque applyDiscountToCost, usarlo de base
             // de coste al confirmar. lineAmount sigue siendo el bruto qty × precio.
             totalPrice: line.totalPrice ?? null,
             lineAmount: line.lineAmount ?? line.quantity * line.unitPrice,
@@ -611,11 +612,14 @@ export class AlbaranesService {
 
     const quantity = Number(line.quantity);
     // Mismo coste efectivo que asentó la confirmación (albaran-stock.service):
-    // con "aplicar descuento al coste" y neto del papel, manda el neto/qty.
-    const effectivePrice =
-      albaran.applyDiscountToCost && totalPrice !== null && quantity > 0
-        ? totalPrice / quantity
-        : unitPrice;
+    // el neto del papel si la línea trae descuento; si no, el unitario.
+    const effectivePrice = resolveAlbaranLineCost({
+      applyDiscountToCost: albaran.applyDiscountToCost,
+      quantity,
+      unitPrice,
+      totalPrice,
+      discountPercentage: line.matchedProduct?.discountPercentage,
+    });
 
     const productId = line.matchedProductId;
     const supplierId = albaran.supplierId;
@@ -775,18 +779,26 @@ export class AlbaranesService {
       );
 
       // Coste por neto del papel: el neto es fijo, así que el €/unidad cambia.
+      const costFor = (qty: number, net: number | null) =>
+        resolveAlbaranLineCost({
+          applyDiscountToCost: albaran.applyDiscountToCost,
+          quantity: qty,
+          unitPrice,
+          totalPrice: net,
+          discountPercentage: line.matchedProduct?.discountPercentage,
+        });
+      const effectivePrice = costFor(quantity, totalPrice);
       if (
         line.matchedProductId &&
-        albaran.applyDiscountToCost &&
-        totalPrice !== null &&
-        quantity > 0
+        quantity > 0 &&
+        effectivePrice !== costFor(oldQuantity, oldNet)
       ) {
         await this.resyncCorrectedLineCost(tx, {
           albaranId,
           supplierId: albaran.supplierId,
           purchaseOrderId: albaran.purchaseOrderId,
           productId: line.matchedProductId,
-          effectivePrice: totalPrice / quantity,
+          effectivePrice,
           unitPrice,
           tenantId,
         });
