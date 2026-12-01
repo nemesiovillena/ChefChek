@@ -485,6 +485,36 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
       }
     });
 
+    it("recuerda publicar los borradores de la semana y deja de hacerlo al publicarlos", async () => {
+      const currentWeek = async () =>
+        body(await api(adminSession).get(INCIDENTS)).unpublishedWeeks.find(
+          (w: any) => w.isCurrentWeek && w.locationId === centerId,
+        );
+      const draft = await prisma.shift.create({
+        data: {
+          tenantId,
+          locationId: centerId,
+          employeeId: luisId,
+          date: new Date(`${today}T00:00:00Z`),
+          startTime: "02:00",
+          endTime: "03:00",
+        },
+      });
+      try {
+        const pending = await currentWeek();
+        expect(pending.draftShifts).toBeGreaterThanOrEqual(1);
+
+        const res = await api(adminSession).post(
+          "/api/v1/turnos/schedule/publish",
+          { locationId: centerId, weekStart: pending.weekStart },
+        );
+        expect(res.status).toBe(201);
+        expect(await currentWeek()).toBeUndefined();
+      } finally {
+        await prisma.shift.delete({ where: { id: draft.id } });
+      }
+    });
+
     it("quien no ficha deja de salir", async () => {
       const setPunch = (punchEnabled: boolean) =>
         prisma.employee.update({

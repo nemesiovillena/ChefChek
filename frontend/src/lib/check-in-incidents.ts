@@ -1,5 +1,5 @@
 import { formatTime } from './check-in-punch';
-import type { TeamIncident, TeamIncidentCounts } from './check-in-types';
+import type { TeamIncident, TeamIncidentCounts, UnpublishedWeek } from './check-in-types';
 
 /** 25 -> "25 min"; 120 -> "2 h"; 95 -> "1 h 35 min". */
 function duration(minutes: number): string {
@@ -30,6 +30,13 @@ export function describeIncident(incident: TeamIncident): string {
   }
 }
 
+/** Qué falta por publicar de una semana. */
+export function describeUnpublishedWeek(week: UnpublishedWeek): string {
+  if (week.draftShifts === 0) return 'No hay turnos publicados';
+  const drafts = week.draftShifts === 1 ? '1 turno en borrador' : `${week.draftShifts} turnos en borrador`;
+  return week.publishedShifts === 0 ? `Sin publicar · ${drafts}` : `Publicada en parte · ${drafts}`;
+}
+
 /** "2 sin entrada · 1 sin salida · 3 por aprobar", o que no hay nada pendiente. */
 export function summarizeIncidents(counts: TeamIncidentCounts): string {
   const parts = [
@@ -37,6 +44,8 @@ export function summarizeIncidents(counts: TeamIncidentCounts): string {
     counts.missingExit > 0 && `${counts.missingExit} sin salida`,
     counts.other > 0 && `${counts.other} por revisar`,
     counts.toApprove > 0 && `${counts.toApprove} por aprobar`,
+    counts.unpublishedWeeks > 0 &&
+      (counts.unpublishedWeeks === 1 ? 'turnos sin publicar' : `${counts.unpublishedWeeks} semanas sin publicar`),
     counts.late > 0 && `${counts.late} con retraso`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'Sin incidencias';

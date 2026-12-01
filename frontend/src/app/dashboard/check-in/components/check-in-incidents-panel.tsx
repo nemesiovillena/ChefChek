@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useTeamIncidents } from '@/hooks/use-team-incidents';
-import { describeIncident } from '@/lib/check-in-incidents';
+import { describeIncident, describeUnpublishedWeek } from '@/lib/check-in-incidents';
 import { formatDay } from '@/lib/check-in-punch';
-import type { TeamIncident } from '@/lib/check-in-types';
+import type { TeamIncident, UnpublishedWeek } from '@/lib/check-in-types';
 import { cardCls, secondaryBtnCls } from './check-in-form-styles';
 import { RequestCard } from './check-in-requests-tab';
 import { ReviewRow } from './check-in-review-panel';
@@ -68,14 +68,44 @@ function IncidentGroup({ title, help, incidents }: { title: string; help: string
   );
 }
 
+function UnpublishedWeeks({ weeks }: { weeks: UnpublishedWeek[] }) {
+  if (weeks.length === 0) return null;
+  return (
+    <div className={cardCls}>
+      <h4 className="font-semibold">Turnos sin publicar ({weeks.length})</h4>
+      <p className="mb-1 text-sm text-[var(--on-surface-variant)]">
+        Hasta que los publiques, ChefChek no puede saber si alguien ha olvidado fichar la entrada.
+      </p>
+      <ul className="divide-y divide-[var(--outline-variant)]">
+        {weeks.map((week) => (
+          <li key={`${week.locationId}:${week.weekStart}`} className="py-2">
+            <p>
+              <span className="font-medium">{week.isCurrentWeek ? 'Esta semana' : 'La semana que viene'}</span>{' '}
+              <span className="text-sm text-[var(--on-surface-variant)]">
+                desde el {formatDay(week.weekStart)} · {week.locationName}
+              </span>
+            </p>
+            <p className="text-sm text-[var(--on-surface-variant)]">{describeUnpublishedWeek(week)}</p>
+            <Link
+              href={`/dashboard/turnos/planificador?${new URLSearchParams({ dia: week.weekStart, centro: week.locationId })}`}
+              className={actionCls}
+            >
+              Abrir la semana para publicar
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Todo lo que gerencia tiene que mirar del personal, en una sola lista. */
 export function CheckInIncidentsPanel() {
   const { allowed, data, isError, isFetching, refetch } = useTeamIncidents();
-  const { isEnabled } = useModules();
   if (!allowed) return null;
 
   const toApprove = data ? data.requests.length + data.reviewPunches.length : 0;
-  const isEmpty = data && data.current.length + data.toFix.length + toApprove === 0;
+  const isEmpty = data && data.counts.total === 0 && data.current.length + data.toFix.length === 0;
   return (
     <section>
       <h3 className="mb-3 text-lg font-semibold">Incidencias</h3>
@@ -108,6 +138,7 @@ export function CheckInIncidentsPanel() {
               help="Último mes. Al corregir la jornada, el turno o la ausencia, desaparece de la lista."
               incidents={data.toFix}
             />
+            <UnpublishedWeeks weeks={data.unpublishedWeeks} />
             {toApprove > 0 && (
               <div className="space-y-3">
                 <h4 className="font-semibold">Por aprobar ({toApprove})</h4>
@@ -130,11 +161,6 @@ export function CheckInIncidentsPanel() {
               </div>
             )}
           </>
-        )}
-        {isEnabled('turnos') && (
-          <p className="text-sm text-[var(--on-surface-variant)]">
-            Sin un turno publicado, ChefChek no puede saber si alguien ha olvidado fichar la entrada.
-          </p>
         )}
       </div>
     </section>

@@ -6,6 +6,7 @@ import { CheckInManagerGuard } from "../check-in/guards/check-in-manager.guard";
 import { TurnosController } from "./turnos.controller";
 import { ScheduleController } from "./schedule.controller";
 import { IncidentsController } from "./incidents.controller";
+import { UnpublishedScheduleService } from "./services/unpublished-schedule.service";
 import { TeamIncidentsService } from "./services/team-incidents.service";
 import { ShiftsService } from "./services/shifts.service";
 import { AttendanceIncidentsService } from "./services/attendance-incidents.service";
@@ -34,6 +35,7 @@ import { LeaveBalanceService } from "./services/leave-balance.service";
     PlanVsActualService,
     AttendanceIncidentsService,
     TeamIncidentsService,
+    UnpublishedScheduleService,
     CheckInManagerGuard,
   ],
   exports: [AbsencesService, HolidaysService, AttendanceIncidentsService],

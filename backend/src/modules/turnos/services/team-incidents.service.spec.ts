@@ -16,11 +16,13 @@ const overview = (
   incidents: unknown[],
   requests: unknown[] = [],
   reviewPunches: unknown[] = [],
+  weeks: unknown[] = [],
 ) =>
   new TeamIncidentsService(
     { forTeam: jest.fn().mockResolvedValue(incidents) } as any,
     { list: jest.fn().mockResolvedValue(requests) } as any,
     { listForReview: jest.fn().mockResolvedValue(reviewPunches) } as any,
+    { forTenant: jest.fn().mockResolvedValue(weeks) } as any,
   ).getOverview("t1");
 
 describe("TeamIncidentsService", () => {
@@ -40,6 +42,7 @@ describe("TeamIncidentsService", () => {
       missingExit: 1,
       other: 1,
       toApprove: 0,
+      unpublishedWeeks: 0,
       late: 0,
       total: 3,
     });
@@ -66,6 +69,12 @@ describe("TeamIncidentsService", () => {
       toApprove: 1,
       total: 1,
     });
+  });
+
+  it("cada semana sin publicar suma una", async () => {
+    const result = await overview([], [], [], [{ weekStart: "2026-11-23" }]);
+    expect(result.unpublishedWeeks).toHaveLength(1);
+    expect(result.counts).toMatchObject({ unpublishedWeeks: 1, total: 1 });
   });
 
   it("no repite como secuencia un fichaje que ya está a revisar", async () => {
