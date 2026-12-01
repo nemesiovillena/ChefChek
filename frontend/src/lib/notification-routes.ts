@@ -13,6 +13,8 @@ const ENTITY_ROUTES: Record<string, (id: string) => string> = {
   PURCHASE_ORDER: (id) => `/dashboard/compras/pedidos/${id}`,
   // Turnos publicados: cada persona ve los suyos en Mi espacio (el id es el lunes).
   SCHEDULE_WEEK: () => '/dashboard/mi-espacio',
+  // Aquí el estado sale arriba; Configuración es larga y su ancla falla al cargar.
+  SERVER_BACKUP: () => '/dashboard/backups',
 };
 
 export function resolveNotificationRoute(

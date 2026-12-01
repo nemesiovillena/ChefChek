@@ -430,6 +430,20 @@ describe("AppccService", () => {
       expect(result).toHaveLength(1);
     });
 
+    it("nunca devuelve los avisos reservados a gerencia, ni pidiéndolos", async () => {
+      prismaService.alert.findMany.mockResolvedValue([]);
+
+      await service.getAlerts("t-1", { type: "SERVER_BACKUP" });
+
+      expect(prismaService.alert.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            NOT: { type: { in: ["SERVER_BACKUP"] } },
+          }),
+        }),
+      );
+    });
+
     it("should get alerts with type, severity and status filters", async () => {
       prismaService.alert.findMany.mockResolvedValue([]);
 

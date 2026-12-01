@@ -87,6 +87,42 @@ describe("BunnyStorageService", () => {
     );
   });
 
+  it("listBackupFolder lists only files of the private zone", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { ObjectName: "a.dump", Length: 12, IsDirectory: false },
+        { ObjectName: "sub", Length: 0, IsDirectory: true },
+      ],
+    });
+    const svc = new BunnyStorageService(makeConfig(FULL_ENV));
+    await expect(svc.listBackupFolder("server-pg-dumps")).resolves.toEqual([
+      { name: "a.dump", sizeBytes: 12 },
+    ]);
+    const [reqUrl, init] = fetchMock.mock.calls[0];
+    expect(reqUrl).toBe(
+      "https://storage.bunnycdn.com/chefchek-backups/server-pg-dumps/",
+    );
+    expect(init.headers.AccessKey).toBe("bk-pass");
+    expect(init.redirect).toBe("error");
+  });
+
+  it.each([
+    ["an HTTP error", { ok: false, status: 401 }],
+    ["a non-array body", { ok: true, json: async () => ({}) }],
+    ["an unknown item", { ok: true, json: async () => [{ Name: "x" }] }],
+  ])(
+    "listBackupFolder rejects %s instead of returning empty",
+    async (_, res) => {
+      fetchMock.mockResolvedValue(res);
+      const svc = new BunnyStorageService(makeConfig(FULL_ENV));
+      await expect(svc.listBackupFolder("server-pg-dumps")).rejects.toThrow(
+        /Bunny LIST/,
+      );
+    },
+  );
+
   it("deleteBackup tolerates a 404 from the API", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404 });
     const svc = new BunnyStorageService(makeConfig(FULL_ENV));

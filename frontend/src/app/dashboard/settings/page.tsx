@@ -12,6 +12,7 @@ import { RoleAccessPanel } from './components/role-access-panel';
 import { PersonalPunchAccessPanel } from './components/personal-punch-access-panel';
 import { DashboardDevicesConfigSection } from './components/dashboard-devices-config-section';
 import { PushAlertsSection } from './components/push-alerts-section';
+import { BackupConfigSection } from './components/backup-config-section';
 import { CheckInConfigSection } from './components/check-in-config-section';
 import { useCostingConfig, useUpdateCostingConfig } from '@/hooks/use-costing-config';
 import { usePurchaseOrderConfig, useUpdatePurchaseOrderConfig } from '@/hooks/use-purchase-order-config';
@@ -623,6 +624,11 @@ function FullSettingsPage() {
         {/* Avisos en el móvil: solo para quien está autorizado */}
         <div id="avisos" className="scroll-mt-40 mt-6 empty:hidden">
           <PushAlertsSection />
+        </div>
+
+        {/* Copias de seguridad (OWNER/ADMIN): estado de la copia diaria */}
+        <div id="copias-seguridad" className="scroll-mt-40 mt-6 empty:hidden">
+          <BackupConfigSection />
         </div>
 
         {/* Permisos por rol (OWNER/ADMIN): qué apartados ven USER y VIEWER */}

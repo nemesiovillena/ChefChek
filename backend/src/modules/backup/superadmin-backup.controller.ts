@@ -18,6 +18,7 @@ import type { Response } from "express";
 import { AuthGuard } from "../../guards/auth.guard";
 import { SuperadminGuard } from "../../guards/superadmin.guard";
 import { BackupService } from "./backup.service";
+import { ServerBackupMonitorService } from "./server-backup-monitor.service";
 import { CreateBackupDto } from "./dto/backup.dto";
 
 const RESTORE_MAX_BYTES = 500 * 1024 * 1024; // 500 MB (global: varios tenants)
@@ -29,7 +30,16 @@ const RESTORE_MAX_BYTES = 500 * 1024 * 1024; // 500 MB (global: varios tenants)
 @Controller("api/v1/superadmin/backups")
 @UseGuards(AuthGuard, SuperadminGuard)
 export class SuperadminBackupController {
-  constructor(private readonly backupService: BackupService) {}
+  constructor(
+    private readonly backupService: BackupService,
+    private readonly serverBackups: ServerBackupMonitorService,
+  ) {}
+
+  /** Estado e historial de la copia diaria del servidor. */
+  @Get("server-status")
+  async serverStatus() {
+    return { success: true, data: await this.serverBackups.getHistory() };
+  }
 
   @Get()
   async list() {
