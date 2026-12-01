@@ -38,7 +38,7 @@ export function ListasTab({
   canManage: boolean;
   canCreateOrDelete: boolean;
 }) {
-  const { data: lists, isLoading, error } = usePurchaseLists();
+  const { data: lists, isFetchedAfterMount, error } = usePurchaseLists();
   const { data: suppliers } = useCompraSupplierOptions();
   const createMut = useCreatePurchaseList();
   const addNotification = useNotification();
@@ -93,7 +93,9 @@ export function ListasTab({
     }
   };
 
-  if (isLoading) {
+  // El editor copia la lista al abrirse: con datos de caché podría mostrar
+  // cantidades de un checklist que ya se pidió.
+  if (!isFetchedAfterMount) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
         <Loader2 className="h-5 w-5 animate-spin" /> Cargando listas...
@@ -231,12 +233,12 @@ function ListEditor({
   const deleteMut = useDeletePurchaseList();
   const generateMut = useGenerateOrderFromList();
 
-  // Ningún artículo se marca al cargar y toda cantidad arranca vacía, tanto
-  // para catálogo pendiente como para una lista ya guardada: el usuario
-  // elige a mano qué incluye en cada pedido y cuántas unidades, en lugar de
-  // heredar la marca y las cantidades de la vez anterior. (defaultQuantity
-  // se sigue persistiendo al guardar como fallback de los pedidos que
-  // genera el cron de programación, pero no vuelve a esta vista.)
+  // Un checklist guardado y aún sin pedir (draftSavedAt) se recupera tal cual:
+  // marcas y cantidades. En cualquier otro caso (catálogo pendiente o pedido ya
+  // generado) todo arranca sin marcar y vacío, para no heredar las cantidades
+  // del pedido anterior. defaultQuantity no se usa aquí: es el fallback de los
+  // pedidos programados y no distingue una cantidad vacía de un 1.
+  const hasSavedChecklist = !!list.draftSavedAt;
   const [rows, setRows] = useState<EditorRow[]>(
     sortRowsByName(
       pendingCatalog && list.items.length === 0
@@ -251,8 +253,8 @@ function ListEditor({
             productId: item.productId,
             name: item.product?.name ?? item.productId,
             unitHint: item.product?.purchaseFormat || item.product?.referenceUnit || '',
-            quantity: null,
-            checked: false,
+            quantity: hasSavedChecklist ? (item.draftQuantity ?? null) : null,
+            checked: hasSavedChecklist,
           })),
     ),
   );
@@ -400,9 +402,11 @@ function ListEditor({
             }
           : {}),
       });
-      // El backend transfiere notas/artículos nuevos al pedido y los limpia
-      // de la lista origen; se refleja también en el estado local para que,
-      // si el usuario vuelve atrás, el checklist ya no los muestre.
+      // El backend transfiere notas/artículos nuevos al pedido, los limpia de
+      // la lista origen y da por pedido el checklist guardado; se refleja
+      // también en el estado local para que, si el usuario vuelve atrás, el
+      // checklist ya no los muestre.
+      setRows((prev) => prev.map((r) => ({ ...r, quantity: null, checked: false })));
       setNotes('');
       setAdditionalItems('');
       addNotification({

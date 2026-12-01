@@ -164,7 +164,10 @@ export class PurchaseListService {
     });
   }
 
-  /** `items` reemplaza el conjunto completo del checklist. */
+  /**
+   * `items` reemplaza el conjunto completo del checklist y lo deja guardado
+   * como pendiente de pedir, para recuperarlo tal cual al volver a abrirlo.
+   */
   async update(tenantId: string, id: string, dto: UpdatePurchaseListDto) {
     await this.findOne(tenantId, id);
     return this.prisma.purchaseList.update({
@@ -176,11 +179,13 @@ export class PurchaseListService {
         additionalItems: dto.additionalItems,
         ...(dto.items
           ? {
+              draftSavedAt: new Date(),
               items: {
                 deleteMany: {},
                 create: dto.items.map((item, index) => ({
                   productId: item.productId,
                   defaultQuantity: item.defaultQuantity ?? 1,
+                  draftQuantity: item.defaultQuantity ?? null,
                   sortOrder: index,
                 })),
               },
@@ -246,11 +251,12 @@ export class PurchaseListService {
 
     // notes/additionalItems son instrucciones puntuales para ESTE pedido, ya
     // transferidas arriba: se limpian de la lista reutilizable para que no
-    // reaparezcan en el próximo pedido generado desde el mismo checklist.
-    if (list.notes || list.additionalItems) {
+    // reaparezcan en el próximo pedido generado desde el mismo checklist. Por
+    // lo mismo, el checklist guardado deja de estar pendiente.
+    if (list.notes || list.additionalItems || list.draftSavedAt) {
       await this.prisma.purchaseList.update({
         where: { id: list.id },
-        data: { notes: null, additionalItems: null },
+        data: { notes: null, additionalItems: null, draftSavedAt: null },
       });
     }
 

@@ -1298,6 +1298,10 @@ export class ProductsService {
               data: {
                 defaultQuantity:
                   targetItem.defaultQuantity + item.defaultQuantity,
+                // Sin cantidad escrita en ninguno de los dos, sigue vacía.
+                draftQuantity:
+                  (targetItem.draftQuantity ?? 0) + (item.draftQuantity ?? 0) ||
+                  null,
               },
             });
             await tx.purchaseListItem.delete({ where: { id: item.id } });

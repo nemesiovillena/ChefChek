@@ -92,6 +92,48 @@ describe("PurchaseListService", () => {
     });
   });
 
+  describe("update (checklist guardado pendiente de pedir)", () => {
+    it("guarda las cantidades escritas y distingue la vacía de un 1", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue(list);
+
+      await service.update(tenantId, list.id, {
+        items: [
+          { productId: "p1", defaultQuantity: 12 },
+          { productId: "p2", defaultQuantity: 1 },
+          { productId: "p3" },
+        ],
+      });
+
+      const { data } = prismaMock.purchaseList.update.mock.calls[0][0];
+      expect(data.draftSavedAt).toBeInstanceOf(Date);
+      expect(data.items.create).toEqual([
+        {
+          productId: "p1",
+          defaultQuantity: 12,
+          draftQuantity: 12,
+          sortOrder: 0,
+        },
+        { productId: "p2", defaultQuantity: 1, draftQuantity: 1, sortOrder: 1 },
+        {
+          productId: "p3",
+          defaultQuantity: 1,
+          draftQuantity: null,
+          sortOrder: 2,
+        },
+      ]);
+    });
+
+    it("cambiar solo las notas no toca el checklist guardado", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue(list);
+
+      await service.update(tenantId, list.id, { notes: "Llamar antes" });
+
+      const { data } = prismaMock.purchaseList.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty("draftSavedAt");
+      expect(data).not.toHaveProperty("items");
+    });
+  });
+
   describe("generateOrder", () => {
     it("404 si la lista no es del tenant", async () => {
       prismaMock.purchaseList.findFirst.mockResolvedValue(null);
@@ -197,11 +239,42 @@ describe("PurchaseListService", () => {
       );
       expect(prismaMock.purchaseList.update).toHaveBeenCalledWith({
         where: { id: list.id },
-        data: { notes: null, additionalItems: null },
+        data: { notes: null, additionalItems: null, draftSavedAt: null },
       });
     });
 
-    it("no toca la lista si no tenía notes/additionalItems", async () => {
+    it("con un checklist guardado, al generar el pedido deja de estar pendiente", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue({
+        ...list,
+        draftSavedAt: new Date("2026-12-01T07:55:59Z"),
+      });
+      orderServiceMock.create.mockResolvedValue({ id: "o1" });
+
+      await service.generateOrder(tenantId, list.id, "u1", {
+        items: [{ productId: "p1", quantity: 7 }],
+      });
+
+      expect(prismaMock.purchaseList.update).toHaveBeenCalledWith({
+        where: { id: list.id },
+        data: { notes: null, additionalItems: null, draftSavedAt: null },
+      });
+    });
+
+    it("si falla la creación del pedido, conserva el checklist guardado", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue({
+        ...list,
+        draftSavedAt: new Date("2026-12-01T07:55:59Z"),
+      });
+      orderServiceMock.create.mockRejectedValue(new Error("fallo"));
+
+      await expect(
+        service.generateOrder(tenantId, list.id, "u1", {}),
+      ).rejects.toThrow("fallo");
+
+      expect(prismaMock.purchaseList.update).not.toHaveBeenCalled();
+    });
+
+    it("no toca la lista si no tenía notes/additionalItems ni checklist guardado", async () => {
       prismaMock.purchaseList.findFirst.mockResolvedValue(list);
       orderServiceMock.create.mockResolvedValue({ id: "o1" });
 
