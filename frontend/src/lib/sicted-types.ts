@@ -199,6 +199,18 @@ export interface ChecklistRunDetail extends Omit<ChecklistRunSummary, 'entriesCo
   currentByItem: Record<string, ChecklistEntry>;
 }
 
+/**
+ * Tareas obligatorias que faltan para que la hoja quede hecha: el backend la
+ * completa cuando todas las obligatorias tienen marca. Solo cuenta en hojas
+ * abiertas; en una hecha o vencida ya no hay nada que completar.
+ */
+export function missingRequiredItems(
+  run: Pick<ChecklistRunDetail, 'status' | 'snapshot' | 'currentByItem'>,
+): ChecklistRunSnapshotItem[] {
+  if (run.status !== 'OPEN') return [];
+  return run.snapshot.items.filter((item) => item.isRequired && !run.currentByItem[item.id]);
+}
+
 export interface ChecklistEntryInput {
   itemId: string;
   outcome?: ChecklistOutcome;
