@@ -14,7 +14,7 @@ import { useInvalidateQueries } from '@/hooks/use-api';
 import { BackupList } from './components/backup-list';
 import { BackupRestoreFile } from './components/backup-restore-file';
 import { BackupJobProgress } from './components/backup-job-progress';
-import { ServerBackupHistory } from './components/server-backup-history';
+import { ServerBackupPanel } from './components/server-backup-panel';
 
 const ADMIN_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
 
@@ -113,7 +113,7 @@ export default function BackupsPage() {
         </button>
       </div>
 
-      {user?.role === 'SUPERADMIN' && <ServerBackupHistory />}
+      <ServerBackupPanel baseUrl={baseUrl} />
 
       {exportJobId && (
         <div className="mb-4">

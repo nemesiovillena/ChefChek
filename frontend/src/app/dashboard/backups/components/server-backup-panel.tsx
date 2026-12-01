@@ -1,12 +1,12 @@
 'use client';
 
-import { backupBaseUrl, useServerBackupStatus } from '@/hooks/use-backups';
+import { useServerBackupStatus } from '@/hooks/use-backups';
 import { formatBytes } from '@/lib/utils';
 import { ServerBackupStatusView, formatBackupDate } from './server-backup-status';
 
-/** Copia diaria del servidor: estado e historial. Solo para SUPERADMIN. */
-export function ServerBackupHistory() {
-  const { data, isError } = useServerBackupStatus(backupBaseUrl(true), true);
+/** Copia diaria del servidor. El historial solo llega por la ruta de SUPERADMIN. */
+export function ServerBackupPanel({ baseUrl }: { baseUrl: string }) {
+  const { data, isError } = useServerBackupStatus(baseUrl, true);
   const copies = isError ? [] : (data?.copies ?? []);
 
   return (
