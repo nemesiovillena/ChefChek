@@ -24,6 +24,17 @@ describe("resolveAlbaranLineCost", () => {
     ).toBeCloseTo(3.052);
   });
 
+  it("acepta 2 unidades al 50 %, aunque el neto coincida con la tarifa de una", () => {
+    expect(
+      resolveAlbaranLineCost({
+        ...barrel,
+        quantity: 2,
+        unitPrice: 39.81,
+        totalPrice: 39.81,
+      }),
+    ).toBeCloseTo(19.905);
+  });
+
   it.each([
     ["la opción está desmarcada", { applyDiscountToCost: false }],
     ["el papel no trae neto", { totalPrice: null }],
@@ -31,7 +42,6 @@ describe("resolveAlbaranLineCost", () => {
     ["la cantidad es negativa", { quantity: -2, totalPrice: -114.8 }],
     ["el neto es mayor que cantidad × precio", { totalPrice: 1622.64 }],
     ["el neto solo difiere por redondeo", { totalPrice: 270.437 }],
-    ["el importe repite el precio de una unidad", { totalPrice: 135.22 }],
   ])("mantiene el precio unitario si %s", (_case, override) => {
     expect(resolveAlbaranLineCost({ ...barrel, ...override })).toBe(135.22);
   });

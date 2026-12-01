@@ -22,7 +22,9 @@ export interface AlbaranLineCostInput {
  * línea. Se queda en el precio unitario si:
  * - el artículo tiene descuento fijo (se restaría dos veces);
  * - el neto supera cantidad × precio (caja facturada por unidades, recargo);
- * - el neto parece mal leído o está en otra unidad.
+ * - el neto no llega al 10 % de la tarifa (mal leído o en otra unidad).
+ * Que el neto coincida con la tarifa de una unidad no indica un error: es lo
+ * que sale con 2 unidades al 50 %.
  * Un neto de 0 o negativo (regalo, abono) se devuelve tal cual: el llamador
  * decide que no es un precio de compra.
  *
@@ -43,13 +45,8 @@ export function resolveAlbaranLineCost(input: AlbaranLineCostInput): number {
   if (totalPrice >= gross - AMOUNT_TOLERANCE) {
     return unitPrice;
   }
-  if (totalPrice > 0) {
-    // El precio de una sola unidad copiado como importe de la línea.
-    const isUnitPriceAsAmount =
-      quantity > 1 && Math.abs(totalPrice - unitPrice) <= AMOUNT_TOLERANCE;
-    if (isUnitPriceAsAmount || totalPrice / gross < MIN_CREDIBLE_NET_RATIO) {
-      return unitPrice;
-    }
+  if (totalPrice > 0 && totalPrice / gross < MIN_CREDIBLE_NET_RATIO) {
+    return unitPrice;
   }
   return totalPrice / quantity;
 }
