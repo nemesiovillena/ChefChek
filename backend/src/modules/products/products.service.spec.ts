@@ -1350,6 +1350,7 @@ describe("ProductsService", () => {
           listId: "list-1",
           productId: source.id,
           defaultQuantity: 2,
+          draftQuantity: 2,
         },
       ]);
       prismaService.purchaseListItem.findFirst.mockResolvedValue({
@@ -1357,13 +1358,14 @@ describe("ProductsService", () => {
         listId: "list-1",
         productId: target.id,
         defaultQuantity: 3,
+        draftQuantity: null,
       });
 
       await service.merge(source.id, target.id, tenantId);
 
       expect(prismaService.purchaseListItem.update).toHaveBeenCalledWith({
         where: { id: "item-tgt" },
-        data: { defaultQuantity: 5 },
+        data: { defaultQuantity: 5, draftQuantity: 2 },
       });
       expect(prismaService.purchaseListItem.delete).toHaveBeenCalledWith({
         where: { id: "item-src" },

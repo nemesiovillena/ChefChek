@@ -3390,6 +3390,10 @@ model PurchaseList {
   // pedido se transfieren a PurchaseOrder.additionalItems, que se renderiza
   // como lista con bullet tras el listado de artículos y antes de Notas.
   additionalItems String?
+  // Checklist guardado y pendiente de pedir: con fecha, el editor recupera sus
+  // marcas y cantidades. Vuelve a null al generar un pedido desde la lista,
+  // para que el siguiente no herede las cantidades del anterior.
+  draftSavedAt    DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
@@ -3409,6 +3413,9 @@ model PurchaseListItem {
   listId          String
   productId       String
   defaultQuantity Float    @default(1)
+  // Cantidad escrita en el checklist guardado (null = marcado sin cantidad).
+  // Solo tiene sentido mientras PurchaseList.draftSavedAt no sea null.
+  draftQuantity   Float?
   sortOrder       Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
