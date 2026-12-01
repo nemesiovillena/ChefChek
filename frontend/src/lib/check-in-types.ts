@@ -451,3 +451,47 @@ export interface InspectionSummary {
   months: { year: number; month: number }[];
   expiresAt: string;
 }
+
+export type TeamIncidentType =
+  | 'SIN_ENTRADA'
+  | 'RETRASO'
+  | 'SALIDA_PENDIENTE'
+  | 'DESCANSO_SIN_FICHAR'
+  | 'TRAMO_LARGO'
+  | 'SECUENCIA';
+
+/** Incidencia de fichaje de una persona. Solo la ve gerencia. */
+export interface TeamIncident {
+  key: string;
+  type: TeamIncidentType;
+  employeeId: string;
+  employeeName: string;
+  date: string;
+  since: string;
+  /** Tramo del turno ("HH:MM") y su centro; null si no hay turno publicado. */
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  locationId: string | null;
+  lateMinutes: number | null;
+  durationMinutes: number | null;
+  ongoing: boolean;
+  pendingCorrection: boolean;
+}
+
+export interface TeamIncidentCounts {
+  missingEntry: number;
+  missingExit: number;
+  other: number;
+  toApprove: number;
+  /** Informan, pero no suman en el total. */
+  late: number;
+  total: number;
+}
+
+export interface TeamIncidents {
+  current: TeamIncident[];
+  toFix: TeamIncident[];
+  requests: Adjustment[];
+  reviewPunches: ReviewPunch[];
+  counts: TeamIncidentCounts;
+}

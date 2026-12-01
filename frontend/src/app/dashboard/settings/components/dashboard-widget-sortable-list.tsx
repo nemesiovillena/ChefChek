@@ -20,6 +20,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Switch } from '@/components/ui/switch';
 import {
+  ADMIN_ONLY_WIDGETS,
   DASHBOARD_WIDGETS,
   WIDGET_LABELS,
   newSlot,
@@ -35,9 +36,12 @@ import { GripVertical } from 'lucide-react';
  */
 export function DashboardWidgetSortableList({
   widgets,
+  adminScreen,
   onChange,
 }: {
   widgets: DashboardWidgetSlot[];
+  /** Solo las pantallas de administración admiten cards con datos personales. */
+  adminScreen: boolean;
   onChange: (widgets: DashboardWidgetSlot[]) => void;
 }) {
   const sensors = useSensors(
@@ -46,7 +50,9 @@ export function DashboardWidgetSortableList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const ids = widgets.map((w) => w.id);
-  const hidden = DASHBOARD_WIDGETS.map((w) => w.id).filter((id) => !ids.includes(id));
+  const hidden = DASHBOARD_WIDGETS.map((w) => w.id).filter(
+    (id) => !ids.includes(id) && (adminScreen || !ADMIN_ONLY_WIDGETS.has(id)),
+  );
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;

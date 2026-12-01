@@ -92,6 +92,7 @@ import { AgreementExtractionService } from "./services/agreement-extraction.serv
     LegalTextsService,
     WorkdaysService,
     AdjustmentsService,
+    PunchService,
   ],
 })
 export class CheckInModule {}
