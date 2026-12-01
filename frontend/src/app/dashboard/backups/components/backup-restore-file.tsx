@@ -70,7 +70,7 @@ export function BackupRestoreFile({ baseUrl, onRestoreStarted }: Props) {
       <input
         ref={inputRef}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.gz,application/json,application/gzip"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -91,7 +91,7 @@ export function BackupRestoreFile({ baseUrl, onRestoreStarted }: Props) {
             Restaurar desde archivo
           </p>
           <p className="text-xs text-[var(--on-surface-variant)]">
-            Sube un <FileJson className="inline h-3 w-3" /> .json de copia previa
+            Sube un <FileJson className="inline h-3 w-3" /> .json o .json.gz de copia previa
             para reemplazar los datos actuales.
           </p>
         </div>

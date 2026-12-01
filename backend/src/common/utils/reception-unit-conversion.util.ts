@@ -44,6 +44,8 @@ export interface ReceptionConversionInput {
   unitsPerFormat: number;
   /** Peso/volumen medio por unidad (base kg o L) ya aprendido en el artículo. */
   avgUnitWeight: number | null;
+  /** Contenido del formato de compra en unidades de referencia (30 L/barril). */
+  unitSize?: number | null;
 }
 
 export interface ReceptionConversionResult {
@@ -153,6 +155,7 @@ export function convertReceivedToOrderUnit(
     expectedPrice,
     unitsPerFormat,
     avgUnitWeight,
+    unitSize,
   } = input;
 
   const orderMeta = getUnitMeta(orderUnit);
@@ -199,6 +202,12 @@ export function convertReceivedToOrderUnit(
 
   let learned: number | null = null;
   let wpu = avgUnitWeight ?? 0;
+  // Artículo con varios kg/L por formato pedido en kg/L: el precio esperado
+  // es el del formato (barril), no el de 1 kg/L, así que dividir precios no
+  // da un peso sino el descuento.
+  if (wpu <= 0 && recvIsUnit && (unitSize ?? 1) > 1) {
+    return null;
+  }
   if (wpu <= 0) {
     // €/ud y €/kg de ambos lados del cruce, según quién factura en uds.
     const pricePerUnit = orderIsUnit

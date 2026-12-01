@@ -7,6 +7,8 @@ import { BackupExportService } from "../../src/modules/backup/backup-export.serv
 import { BackupIntrospectionService } from "../../src/modules/backup/backup-introspection.service";
 import { BackupProgressRegistry } from "../../src/modules/backup/backup-progress.registry";
 import { BackupRestoreService } from "../../src/modules/backup/backup-restore.service";
+import { unpackBackup } from "../../src/modules/backup/backup-archive.util";
+import { BackupPayload } from "../../src/modules/backup/dto/backup.dto";
 import { BACKUP_DIR } from "../../src/modules/backup/backup.constants";
 
 /**
@@ -223,13 +225,20 @@ describe("E2E - Backup de un tenant con Check-In, Turnos y RRHH", () => {
       )[0].n,
     );
 
-  it("la copia del tenant incluye todas las tablas de los tres módulos", async () => {
-    const { payload, coverageGap } = await exporter.run(
-      "e2e-export",
-      "TENANT",
-      tenantId,
-      slug,
+  /** Exporta y lee el archivo guardado, igual que una restauración real. */
+  const exportAndRead = async (jobId: string) => {
+    const result = await exporter.run(jobId, "TENANT", tenantId, slug);
+    const content = fs.readFileSync(
+      path.join(process.cwd(), BACKUP_DIR, tenantId, result.filename),
     );
+    const payload = JSON.parse(
+      (await unpackBackup(content)).toString("utf8"),
+    ) as BackupPayload;
+    return { payload, coverageGap: result.coverageGap };
+  };
+
+  it("la copia del tenant incluye todas las tablas de los tres módulos", async () => {
+    const { payload, coverageGap } = await exportAndRead("e2e-export");
     for (const table of TABLES) {
       expect(coverageGap).not.toContain(table);
       expect(payload.data[table]?.length).toBeGreaterThan(0);
@@ -243,12 +252,7 @@ describe("E2E - Backup de un tenant con Check-In, Turnos y RRHH", () => {
   });
 
   it("restaurar deja los datos como en la copia y no toca los acuses", async () => {
-    const { payload } = await exporter.run(
-      "e2e-export-2",
-      "TENANT",
-      tenantId,
-      slug,
-    );
+    const { payload } = await exportAndRead("e2e-export-2");
     const ackBefore = await prisma.employeeDocumentAck.findUniqueOrThrow({
       where: { documentId },
     });
@@ -306,12 +310,7 @@ describe("E2E - Backup de un tenant con Check-In, Turnos y RRHH", () => {
   });
 
   it("los acuses solo se restauran si se pide expresamente", async () => {
-    const { payload } = await exporter.run(
-      "e2e-export-3",
-      "TENANT",
-      tenantId,
-      slug,
-    );
+    const { payload } = await exportAndRead("e2e-export-3");
     await restorer.run("e2e-restore-ev", payload, "TENANT", tenantId, true);
     expect(await count("employee_document_acks")).toBe(1);
     const ack = await prisma.employeeDocumentAck.findUniqueOrThrow({

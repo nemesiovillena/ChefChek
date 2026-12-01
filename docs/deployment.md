@@ -62,6 +62,8 @@ Incidencia: el VPS creado con la plantilla Dokploy de Hostinger deja el registro
 - `ufw` activo: solo 22, 80 y 443. El 3000 del panel se cierra con una regla en la cadena `DOCKER-USER`, reaplicada en cada arranque por `close-dokploy-panel-port.service`.
 - Copia diaria de la BD (03:30 UTC): `/usr/local/sbin/chefchek-db-backup.sh` (cron en `/etc/cron.d/chefchek-db-backup`). Volcado `pg_dump -Fc` en `/var/backups/chefchek` (14 días) + subida a la zona de backups de Bunny, carpeta `server-pg-dumps/`. Log en `/var/log/chefchek-db-backup.log`.
 - Restaurar: `docker exec -i <contenedor chefchek-db> pg_restore -U chefchek -d chefchek --no-owner --clean --if-exists < fichero.dump` con el backend parado.
+- Último ensayo de recuperación: 2026-12-01, correcto, en un `postgres:18.6` aislado. Ensayar siempre en un contenedor aislado, nunca sobre producción, y borrar después los datos.
+- Copia manual desde la app: `.json.gz` (también se aceptan los `.json` antiguos). Restaurar bloquea las escrituras mientras dura y se cancela sin cambios si la copia no incluye datos que se perderían. Al crear una tabla sin `tenantId` hay que añadir su regla en `CHILD_SCOPE_RULES`; `backup-coverage.spec.ts` falla si falta.
 
 ## Datos iniciales de producción
 

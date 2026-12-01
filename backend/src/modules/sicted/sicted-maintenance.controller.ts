@@ -241,6 +241,7 @@ export class SictedMaintenanceController {
     );
     const buffer = await readPrivateAttachment(
       this.bunny,
+      req.tenantId,
       attachment.storageKey,
     );
     res.set({

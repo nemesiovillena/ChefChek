@@ -10,10 +10,11 @@ export interface ColumnMeta {
   isArray: boolean;
 }
 
-interface FkEdge {
+export interface FkEdge {
   fromTable: string;
   fromCol: string;
   toTable: string;
+  toCol: string;
 }
 
 /**
@@ -81,17 +82,30 @@ export class BackupIntrospectionService {
     return cols.some((c) => c.name === col);
   }
 
-  /** Aristas del grafo de FKs (fromTable.col → toTable). Excluye auto-referencias. */
-  private async getFkEdges(): Promise<FkEdge[]> {
+  /** Aristas del grafo de FKs sin las auto-referencias (se tratan en el INSERT). */
+  async getFkEdges(): Promise<FkEdge[]> {
+    return (await this.getAllFkEdges()).filter(
+      (e) => e.fromTable !== e.toTable,
+    );
+  }
+
+  /** Todas las FKs (fromTable.col → toTable.col), auto-referencias incluidas. */
+  async getAllFkEdges(): Promise<FkEdge[]> {
     if (this.fkEdgesCache) {
       return this.fkEdgesCache;
     }
     const rows = await this.prisma.$queryRaw<
-      { from_table: string; from_col: string; to_table: string }[]
+      {
+        from_table: string;
+        from_col: string;
+        to_table: string;
+        to_col: string;
+      }[]
     >`
       SELECT kcu.table_name  AS from_table,
              kcu.column_name AS from_col,
-             ccu.table_name  AS to_table
+             ccu.table_name  AS to_table,
+             ccu.column_name AS to_col
       FROM information_schema.table_constraints tc
       JOIN information_schema.key_column_usage kcu
         ON tc.constraint_name = kcu.constraint_name
@@ -102,13 +116,12 @@ export class BackupIntrospectionService {
       WHERE tc.constraint_type = 'FOREIGN KEY'
         AND tc.table_schema    = 'public'
     `;
-    this.fkEdgesCache = rows
-      .map((r) => ({
-        fromTable: r.from_table,
-        fromCol: r.from_col,
-        toTable: r.to_table,
-      }))
-      .filter((e) => e.fromTable !== e.toTable); // auto-ref se maneja en el INSERT
+    this.fkEdgesCache = rows.map((r) => ({
+      fromTable: r.from_table,
+      fromCol: r.from_col,
+      toTable: r.to_table,
+      toCol: r.to_col,
+    }));
     return this.fkEdgesCache;
   }
 
@@ -207,10 +220,12 @@ export class BackupIntrospectionService {
         return "::json";
       case "bool":
         return "::boolean";
+      // Los decimales viajan como texto (ver prepareParam en la restauración):
+      // enviados como número, Prisma los redondea y cambia los últimos dígitos.
       case "float4":
-        return "::real";
+        return "::text::real";
       case "float8":
-        return "::double precision";
+        return "::text::double precision";
       case "numeric":
         return "::numeric";
       default:
