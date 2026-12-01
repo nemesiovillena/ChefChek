@@ -111,6 +111,12 @@ export class UpdateCheckInSettingsDto {
   @Min(0)
   @Max(120)
   scheduleToleranceMinutes?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(480)
+  exitAlertMinutes?: number;
 }
 
 export class ApplyAgreementPresetDto {

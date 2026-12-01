@@ -51,6 +51,7 @@ export class CheckInSettingsService {
         showOwnAdjustments: dto.showOwnAdjustments,
         showAddMissingDay: dto.showAddMissingDay,
         scheduleToleranceMinutes: dto.scheduleToleranceMinutes,
+        exitAlertMinutes: dto.exitAlertMinutes,
       },
     });
   }

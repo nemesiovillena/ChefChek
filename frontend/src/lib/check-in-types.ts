@@ -96,6 +96,8 @@ export interface CheckInSettings extends AgreementParams {
   showAddMissingDay: boolean;
   /** Minutos de margen antes de dar un turno por retraso, salida anticipada o exceso. */
   scheduleToleranceMinutes: number;
+  /** Minutos tras el fin del turno publicado para avisar de que falta la salida. */
+  exitAlertMinutes: number;
   updatedAt: string;
 }
 

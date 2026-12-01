@@ -14,12 +14,19 @@ function WorkdayForm({ settings }: { settings: CheckInSettings }) {
   const [breaksCountAsWork, setBreaksCountAsWork] = useState(settings.breaksCountAsWork);
   const [autoCloseAfterHours, setAutoCloseAfterHours] = useState(settings.autoCloseAfterHours);
   const [pinLength, setPinLength] = useState(settings.pinLength);
+  const [exitAlertMinutes, setExitAlertMinutes] = useState(settings.exitAlertMinutes);
   const [scheduleToleranceMinutes, setScheduleToleranceMinutes] = useState(settings.scheduleToleranceMinutes);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     try {
-      await update.mutateAsync({ breaksCountAsWork, autoCloseAfterHours, pinLength, scheduleToleranceMinutes });
+      await update.mutateAsync({
+        breaksCountAsWork,
+        autoCloseAfterHours,
+        pinLength,
+        scheduleToleranceMinutes,
+        exitAlertMinutes,
+      });
       notify({ type: 'success', title: 'Ajustes guardados', message: '' });
     } catch (err) {
       notify({ type: 'error', title: 'Error', message: errorMessage(err) });
@@ -54,7 +61,23 @@ function WorkdayForm({ settings }: { settings: CheckInSettings }) {
           className={`${inputCls} max-w-[160px]`}
         />
         <span className="mt-1 block text-sm text-[var(--on-surface-variant)]">
-          Si alguien olvida fichar la salida, se marca como incidencia; nunca se inventa una hora.
+          Se cuenta desde la entrada y se usa en el registro de jornada. Pon más horas de las que dura el tramo más
+          largo: si no, saldrá «Falta fichar la salida» mientras la persona sigue trabajando. Nunca se inventa una hora.
+        </span>
+      </label>
+
+      <label className="block">
+        <span className={labelCls}>Avisar si falta la salida tras acabar el turno (minutos)</span>
+        <input
+          type="number"
+          min={0}
+          max={480}
+          value={exitAlertMinutes}
+          onChange={(e) => setExitAlertMinutes(Number(e.target.value))}
+          className={`${inputCls} max-w-[160px]`}
+        />
+        <span className="mt-1 block text-sm text-[var(--on-surface-variant)]">
+          Solo con turnos publicados. Pasarse de horas no es una incidencia: se avisa porque la jornada sigue abierta.
         </span>
       </label>
 
