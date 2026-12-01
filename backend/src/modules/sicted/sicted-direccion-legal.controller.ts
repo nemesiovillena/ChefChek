@@ -93,6 +93,7 @@ export class SictedDireccionLegalController {
     const attachment = await this.events.getAttachment(req.tenantId, id);
     const buffer = await readPrivateAttachment(
       this.bunny,
+      req.tenantId,
       attachment.storageKey,
     );
     res.set({
@@ -185,6 +186,7 @@ export class SictedDireccionLegalController {
     );
     const buffer = await readPrivateAttachment(
       this.bunny,
+      req.tenantId,
       attachment.storageKey,
     );
     res.set({

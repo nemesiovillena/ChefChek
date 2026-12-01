@@ -27,6 +27,7 @@ describe("BackupRestoreService — exclusión de tablas de evidencia", () => {
   const tx = { $executeRawUnsafe: jest.fn() };
 
   beforeEach(async () => {
+    tx.$executeRawUnsafe.mockClear();
     getInsertOrder = jest
       .fn()
       .mockResolvedValue(["products", "checklist_foo", "sicted_bar"]);
@@ -40,7 +41,11 @@ describe("BackupRestoreService — exclusión de tablas de evidencia", () => {
         },
         {
           provide: BackupIntrospectionService,
-          useValue: { getInsertOrder },
+          useValue: {
+            getInsertOrder,
+            getFkEdges: jest.fn().mockResolvedValue([]),
+            getAllFkEdges: jest.fn().mockResolvedValue([]),
+          },
         },
         {
           provide: BackupProgressRegistry,
@@ -79,7 +84,9 @@ describe("BackupRestoreService — exclusión de tablas de evidencia", () => {
     );
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("checklist_foo"));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("sicted_bar"));
-    expect(tx.$executeRawUnsafe).not.toHaveBeenCalled();
+    expect(tx.$executeRawUnsafe).not.toHaveBeenCalledWith(
+      expect.stringContaining("allow_evidence_purge"),
+    );
   });
 
   it("con includeEvidenceTables=true las incluye, no avisa, y levanta el escape SET LOCAL", async () => {
@@ -94,6 +101,13 @@ describe("BackupRestoreService — exclusión de tablas de evidencia", () => {
     expect(warn).not.toHaveBeenCalled();
     expect(tx.$executeRawUnsafe).toHaveBeenCalledWith(
       expect.stringContaining("chefchek.allow_evidence_purge"),
+    );
+  });
+
+  it("bloquea las escrituras en las tablas que va a reemplazar", async () => {
+    await service.run("job4", payloadWith(["products"]), "TENANT", "t1");
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledWith(
+      'LOCK TABLE "products" IN SHARE ROW EXCLUSIVE MODE',
     );
   });
 

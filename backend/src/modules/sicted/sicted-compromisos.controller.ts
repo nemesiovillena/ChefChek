@@ -94,6 +94,7 @@ export class SictedCompromisosController {
     const attachment = await this.evidence.getAttachment(req.tenantId, id);
     const buffer = await readPrivateAttachment(
       this.bunny,
+      req.tenantId,
       attachment.storageKey,
     );
     res.set({
