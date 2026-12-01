@@ -96,6 +96,8 @@ export interface CheckInSettings extends AgreementParams {
   showAddMissingDay: boolean;
   /** Minutos de margen antes de dar un turno por retraso, salida anticipada o exceso. */
   scheduleToleranceMinutes: number;
+  /** Minutos tras el fin del turno publicado para avisar de que falta la salida. */
+  exitAlertMinutes: number;
   updatedAt: string;
 }
 
@@ -448,4 +450,60 @@ export interface InspectionSummary {
   company: { name: string; taxId: string | null };
   months: { year: number; month: number }[];
   expiresAt: string;
+}
+
+export type TeamIncidentType =
+  | 'SIN_ENTRADA'
+  | 'RETRASO'
+  | 'SALIDA_PENDIENTE'
+  | 'DESCANSO_SIN_FICHAR'
+  | 'TRAMO_LARGO'
+  | 'SECUENCIA';
+
+/** Incidencia de fichaje de una persona. Solo la ve gerencia. */
+export interface TeamIncident {
+  key: string;
+  type: TeamIncidentType;
+  employeeId: string;
+  employeeName: string;
+  date: string;
+  since: string;
+  /** Tramo del turno ("HH:MM") y su centro; null si no hay turno publicado. */
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  locationId: string | null;
+  lateMinutes: number | null;
+  durationMinutes: number | null;
+  ongoing: boolean;
+  pendingCorrection: boolean;
+}
+
+/** Semana de un centro sin turnos publicados o con borradores por publicar. */
+export interface UnpublishedWeek {
+  locationId: string;
+  locationName: string;
+  weekStart: string;
+  isCurrentWeek: boolean;
+  publishedShifts: number;
+  draftShifts: number;
+}
+
+export interface TeamIncidentCounts {
+  missingEntry: number;
+  missingExit: number;
+  other: number;
+  toApprove: number;
+  unpublishedWeeks: number;
+  /** Informan, pero no suman en el total. */
+  late: number;
+  total: number;
+}
+
+export interface TeamIncidents {
+  current: TeamIncident[];
+  toFix: TeamIncident[];
+  requests: Adjustment[];
+  reviewPunches: ReviewPunch[];
+  unpublishedWeeks: UnpublishedWeek[];
+  counts: TeamIncidentCounts;
 }

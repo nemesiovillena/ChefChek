@@ -189,8 +189,8 @@ export interface ScheduleAlert {
  * haber empezado y no ha fichado. INCIDENT: fichó con retraso, salida
  * anticipada o exceso. UNPLANNED: trabajó sin turno publicado.
  */
-export type DayComparisonStatus = 'PENDING' | 'IN_PROGRESS' | 'OK' | 'NO_SHOW' | 'INCIDENT' | 'UNPLANNED';
-export type DayComparisonFlag = 'LATE' | 'EARLY_LEAVE' | 'OVER';
+export type DayComparisonStatus = 'PENDING' | 'IN_PROGRESS' | 'OK' | 'NO_SHOW' | 'INCIDENT' | 'UNPLANNED' | 'ABSENT';
+export type DayComparisonFlag = 'LATE' | 'EARLY_LEAVE' | 'OVER' | 'NO_EXIT';
 
 /** Lo planificado para una persona en un día frente a lo que fichó. */
 export interface PlanVsActualRow {

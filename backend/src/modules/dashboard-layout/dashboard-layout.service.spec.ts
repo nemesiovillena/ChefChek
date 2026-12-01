@@ -144,6 +144,27 @@ describe("DashboardLayoutService", () => {
       expect(JSON.parse(call.create.value)).toEqual(layout);
     });
 
+    it("Personal solo se puede poner en pantallas de administración", async () => {
+      const dto = {
+        title: "Inicio",
+        widgets: [{ id: "personal", cols: 3, rows: 1 }],
+      };
+      for (const screen of ["sala", "role:USER"]) {
+        await expect(
+          service.update(tenantId, screen, "admin", dto),
+        ).rejects.toThrow(BadRequestException);
+      }
+      expect(prisma.configuration.upsert).not.toHaveBeenCalled();
+
+      prisma.user.findFirst.mockResolvedValue({
+        id: "admin",
+        isSharedAccount: false,
+      });
+      await expect(
+        service.update(tenantId, "admin", "admin", dto),
+      ).resolves.toEqual(dto);
+    });
+
     it("rechaza cards desconocidas", async () => {
       await expect(
         service.update(tenantId, "sala", "admin", {

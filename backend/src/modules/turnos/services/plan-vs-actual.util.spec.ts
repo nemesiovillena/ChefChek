@@ -22,12 +22,15 @@ const worked = (
   lastExitAt: end ? at(end) : null,
   workedMinutes: minutes,
   open: end === null,
+  missingExit: false,
+  unfinished: end === null,
 });
 const compare = (
   actual: ActualDay | null,
   now: Date,
   planned = [SHIFT],
   toleranceMinutes = 10,
+  absent = false,
 ) =>
   compareDay({
     date: DATE,
@@ -36,6 +39,8 @@ const compare = (
     actual,
     now,
     toleranceMinutes,
+    exitAlertMinutes: 120,
+    absent,
   });
 
 describe("compareDay", () => {
@@ -70,6 +75,52 @@ describe("compareDay", () => {
       lateMinutes: 25,
       actualEnd: null,
     });
+  });
+
+  it("una entrada sin salida nunca queda como correcta", () => {
+    // Agotado el plazo del registro de jornada: ya no figura como abierta.
+    const stale = {
+      ...worked("09:00", null, 0),
+      open: false,
+      missingExit: true,
+    };
+    for (const actual of [stale, worked("09:00", null, 0)]) {
+      expect(compare(actual, at("18:59")).status).toBe("IN_PROGRESS");
+      expect(compare(actual, at("19:00"))).toMatchObject({
+        status: "INCIDENT",
+        flags: ["NO_EXIT"],
+      });
+    }
+  });
+
+  it("si olvidó una salida y luego fichó otro tramo, falta esa salida", () => {
+    const actual = { ...worked("09:00", "17:00", 240), missingExit: true };
+    expect(compare(actual, at("17:30"))).toMatchObject({
+      status: "INCIDENT",
+      flags: ["NO_EXIT"],
+    });
+  });
+
+  it("el descanso de un turno partido no es salida anticipada", () => {
+    const split = [
+      { startTime: "11:30", endTime: "17:30", breakMinutes: 0 },
+      { startTime: "20:00", endTime: "23:30", breakMinutes: 0 },
+    ];
+    const morning = worked("11:30", "17:30", 360);
+    expect(compare(morning, at("18:00"), split)).toMatchObject({
+      status: "PENDING",
+      flags: [],
+    });
+    expect(compare(morning, at("20:10"), split).status).toBe("PENDING");
+    expect(compare(morning, at("20:11"), split).flags).toEqual(["EARLY_LEAVE"]);
+  });
+
+  it("con ausencia de día completo no consta como sin fichar, salvo que fiche", () => {
+    expect(compare(null, at("12:00"), [SHIFT], 10, true).status).toBe("ABSENT");
+    expect(
+      compare(worked("09:00", "17:00", 480), at("20:00"), [SHIFT], 10, true)
+        .status,
+    ).toBe("OK");
   });
 
   it("salida anticipada", () => {
@@ -118,6 +169,8 @@ describe("compareDay", () => {
       lastExitAt: at("02:00", 1),
       workedMinutes: 360,
       open: false,
+      missingExit: false,
+      unfinished: false,
     };
     const result = compare(actual, at("09:00", 1), night);
     expect(result).toMatchObject({

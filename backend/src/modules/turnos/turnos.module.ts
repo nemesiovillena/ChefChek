@@ -5,7 +5,11 @@ import { CheckInModule } from "../check-in/check-in.module";
 import { CheckInManagerGuard } from "../check-in/guards/check-in-manager.guard";
 import { TurnosController } from "./turnos.controller";
 import { ScheduleController } from "./schedule.controller";
+import { IncidentsController } from "./incidents.controller";
+import { UnpublishedScheduleService } from "./services/unpublished-schedule.service";
+import { TeamIncidentsService } from "./services/team-incidents.service";
 import { ShiftsService } from "./services/shifts.service";
+import { AttendanceIncidentsService } from "./services/attendance-incidents.service";
 import { PlanVsActualService } from "./services/plan-vs-actual.service";
 import { AbsenceTypesService } from "./services/absence-types.service";
 import { AbsencesService } from "./services/absences.service";
@@ -21,7 +25,7 @@ import { LeaveBalanceService } from "./services/leave-balance.service";
  */
 @Module({
   imports: [PrismaModule, AuthModule, CheckInModule],
-  controllers: [TurnosController, ScheduleController],
+  controllers: [TurnosController, ScheduleController, IncidentsController],
   providers: [
     AbsenceTypesService,
     AbsencesService,
@@ -29,8 +33,11 @@ import { LeaveBalanceService } from "./services/leave-balance.service";
     LeaveBalanceService,
     ShiftsService,
     PlanVsActualService,
+    AttendanceIncidentsService,
+    TeamIncidentsService,
+    UnpublishedScheduleService,
     CheckInManagerGuard,
   ],
-  exports: [AbsencesService, HolidaysService],
+  exports: [AbsencesService, HolidaysService, AttendanceIncidentsService],
 })
 export class TurnosModule {}

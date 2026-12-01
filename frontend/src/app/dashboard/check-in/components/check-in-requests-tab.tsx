@@ -26,7 +26,7 @@ export function describeAdjustment(a: Adjustment): string {
   }
 }
 
-function RequestCard({ adjustment }: { adjustment: Adjustment }) {
+export function RequestCard({ adjustment }: { adjustment: Adjustment }) {
   const notify = useNotification();
   const decide = useDecideAdjustment();
   const [rejecting, setRejecting] = useState(false);

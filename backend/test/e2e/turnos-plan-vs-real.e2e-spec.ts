@@ -23,6 +23,7 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
   let adminSession: string;
   let martaSession: string;
   let sharedAdminSession: string;
+  let gestionSession: string;
   let otherAdminSession: string;
 
   // Una semana ya pasada (el lunes de hace dos semanas), con el centro en UTC
@@ -153,7 +154,7 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
 
     const makeUser = (
       email: string,
-      role: "ADMIN" | "USER",
+      role: "ADMIN" | "GESTION" | "USER",
       owner = tenantId,
       isSharedAccount = false,
     ) =>
@@ -170,6 +171,7 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
       });
     await makeUser("pr-admin@test.com", "ADMIN");
     const marta = await makeUser("pr-marta@test.com", "USER");
+    await makeUser("pr-gestion@test.com", "GESTION");
     await makeUser("pr-shared@test.com", "ADMIN", tenantId, true);
     await makeUser("pr-other-admin@test.com", "ADMIN", otherTenantId);
 
@@ -206,6 +208,7 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
     adminSession = await login("pr-admin@test.com");
     martaSession = await login("pr-marta@test.com");
     sharedAdminSession = await login("pr-shared@test.com");
+    gestionSession = await login("pr-gestion@test.com");
     otherAdminSession = await login("pr-other-admin@test.com", otherSlug);
 
     // Marta: lunes, martes y miércoles de 9 a 17, publicados; el viernes queda
@@ -422,5 +425,111 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
     expect(body(await other.get("/api/v1/turnos/schedule/today")).rows).toEqual(
       [],
     );
+  });
+
+  describe("incidencias del personal", () => {
+    const INCIDENTS = "/api/v1/check-in/incidents";
+    const summary = (data: any) =>
+      data.toFix
+        // Solo la semana de prueba: otro caso crea un turno para hoy.
+        .filter((i: any) => i.date >= day(0) && i.date <= day(6))
+        .map((i: any) => `${i.employeeId}:${i.date}:${i.type}`)
+        .sort();
+
+    it("gerencia y oficina ven las entradas que faltan; retraso, salida anticipada y borradores no", async () => {
+      for (const session of [adminSession, gestionSession]) {
+        const res = await api(session).get(INCIDENTS);
+        expect(res.status).toBe(200);
+        expect(summary(body(res))).toEqual(
+          [
+            `${martaId}:${day(2)}:SIN_ENTRADA`,
+            `${luisId}:${day(0)}:SIN_ENTRADA`,
+            `${luisId}:${day(1)}:SIN_ENTRADA`,
+          ].sort(),
+        );
+        const { current, toFix, counts } = body(res);
+        expect(counts.missingEntry).toBe(
+          [...current, ...toFix].filter((i: any) => i.type === "SIN_ENTRADA")
+            .length,
+        );
+      }
+    });
+
+    it("ni un empleado ni una cuenta compartida pueden verlas, aunque sea de administración", async () => {
+      for (const session of [martaSession, sharedAdminSession]) {
+        expect((await api(session).get(INCIDENTS)).status).toBe(403);
+      }
+    });
+
+    it("otro restaurante no ve nada de este", async () => {
+      const res = await api(otherAdminSession, otherSlug).get(INCIDENTS);
+      expect(res.status).toBe(200);
+      expect(body(res).toFix).toEqual([]);
+    });
+
+    it("sin el módulo Turnos sigue funcionando, sin echar en falta entradas", async () => {
+      const key = { tenantId_key: { tenantId, key: "modules.turnos.enabled" } };
+      await prisma.configuration.update({
+        where: key,
+        data: { value: "false" },
+      });
+      try {
+        const res = await api(adminSession).get(INCIDENTS);
+        expect(res.status).toBe(200);
+        expect(body(res).counts.missingEntry).toBe(0);
+      } finally {
+        await prisma.configuration.update({
+          where: key,
+          data: { value: "true" },
+        });
+      }
+    });
+
+    it("recuerda publicar los borradores de la semana y deja de hacerlo al publicarlos", async () => {
+      const currentWeek = async () =>
+        body(await api(adminSession).get(INCIDENTS)).unpublishedWeeks.find(
+          (w: any) => w.isCurrentWeek && w.locationId === centerId,
+        );
+      const draft = await prisma.shift.create({
+        data: {
+          tenantId,
+          locationId: centerId,
+          employeeId: luisId,
+          date: new Date(`${today}T00:00:00Z`),
+          startTime: "02:00",
+          endTime: "03:00",
+        },
+      });
+      try {
+        const pending = await currentWeek();
+        expect(pending.draftShifts).toBeGreaterThanOrEqual(1);
+
+        const res = await api(adminSession).post(
+          "/api/v1/turnos/schedule/publish",
+          { locationId: centerId, weekStart: pending.weekStart },
+        );
+        expect(res.status).toBe(201);
+        expect(await currentWeek()).toBeUndefined();
+      } finally {
+        await prisma.shift.delete({ where: { id: draft.id } });
+      }
+    });
+
+    it("quien no ficha deja de salir", async () => {
+      const setPunch = (punchEnabled: boolean) =>
+        prisma.employee.update({
+          where: { id: luisId },
+          data: { punchEnabled },
+        });
+      await setPunch(false);
+      try {
+        const res = await api(adminSession).get(INCIDENTS);
+        expect(summary(body(res))).toEqual([
+          `${martaId}:${day(2)}:SIN_ENTRADA`,
+        ]);
+      } finally {
+        await setPunch(true);
+      }
+    });
   });
 });

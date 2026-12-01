@@ -30,6 +30,8 @@ import { UpcomingTaskRow } from './upcoming-task-row';
 import { SalaTaskRow } from './sala-task-row';
 import { SictedDashboardCard } from './sicted-dashboard-card';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
+import { PersonalDashboardCard } from './personal-dashboard-card';
+import { canManageCheckIn } from './check-in/components/check-in-form-styles';
 import { NotasDashboardCard } from './notas-dashboard-card';
 import { AllNotificationsDialog, DashboardNotificationRow } from './dashboard-notifications';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
@@ -60,7 +62,7 @@ const PRODUCTION_TASKS_LIMIT = 4;
 const NOTIFICATIONS_LIMIT = 4;
 
 export default function DashboardPage() {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: kpis, isLoading: kpisLoading } = useDashboardKPIs();
@@ -651,6 +653,7 @@ export default function DashboardPage() {
     recetas: showRecetas && recetasCard,
     etiquetado: showEtiquetado && etiquetadoCard,
     compras: showCompras && comprasCard,
+    personal: canManageCheckIn(user) && <PersonalDashboardCard />,
     raciones: showRaciones && <RacionesDashboardCard />,
     fichar: showFichar && ficharCard,
     // Vista previa de un dispositivo: lo que vería él, sin notas privadas.
@@ -752,6 +755,10 @@ export default function DashboardPage() {
         />
       ) : (
       <>
+      {/* Gerencia: incidencias del personal, lo primero (también en móvil). */}
+      <div className="mt-stack-md empty:hidden md:shrink-0">
+        <PersonalDashboardCard />
+      </div>
 
       {/* Vista apilada (móvil y también tablet / portátiles hasta 1279px):
           Tareas pendientes, Notificaciones de Sala, Pedidos Pendientes,

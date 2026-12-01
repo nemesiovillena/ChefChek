@@ -3,6 +3,7 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api-client';
 import { useApiQuery } from './use-api';
+import { TEAM_INCIDENTS_KEY } from './use-team-incidents';
 import type {
   Absence,
   AbsenceInput,
@@ -11,7 +12,6 @@ import type {
   Holiday,
   LeaveBalance,
   LeaveBalanceInput,
-  PlanVsActualRow,
   PlanVsActualWeek,
   Shift,
   ShiftInput,
@@ -28,7 +28,11 @@ const ROOT = ['turnos'];
 /** Cualquier cambio en ausencias, saldos, tipos o festivos afecta a varias vistas. */
 function useInvalidateTurnos() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: ROOT });
+  return () => {
+    // Turnos y ausencias deciden qué es una incidencia.
+    qc.invalidateQueries({ queryKey: TEAM_INCIDENTS_KEY });
+    return qc.invalidateQueries({ queryKey: ROOT });
+  };
 }
 
 export function useAbsenceTypes(includeInactive = false) {
@@ -202,6 +206,7 @@ export function useCreateShift() {
  */
 export function useUpdateShift(locationId: string | null, weekStart: string) {
   const qc = useQueryClient();
+  const invalidate = useInvalidateTurnos();
   const key = scheduleKey(locationId, weekStart);
   return useMutation<Shift, Error, { id: string; data: Partial<ShiftInput> }, { previous?: WeekSchedule }>({
     mutationFn: async ({ id, data }) => (await apiClient.patch(`${BASE}/shifts/${id}`, data)).data,
@@ -219,7 +224,7 @@ export function useUpdateShift(locationId: string | null, weekStart: string) {
     onError: (_error, _variables, context) => {
       if (context?.previous) qc.setQueryData(key, context.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ROOT }),
+    onSettled: invalidate,
   });
 }
 
@@ -271,14 +276,6 @@ export function usePlanVsActual(locationId: string | null, weekStart: string, en
     `${BASE}/schedule/plan-vs-actual?locationId=${locationId}&weekStart=${weekStart}`,
     { enabled: enabled && !!locationId },
   );
-}
-
-/** Estado de los turnos de hoy: retrasos y quien no ha fichado. Solo gerencia. */
-export function useTodaySchedule(enabled = true) {
-  return useApiQuery<{ rows: PlanVsActualRow[] }>([...ROOT, 'schedule', 'today'], `${BASE}/schedule/today`, {
-    enabled,
-    refetchInterval: 60_000,
-  });
 }
 
 /** Mis turnos publicados entre dos fechas. */

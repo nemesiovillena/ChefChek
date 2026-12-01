@@ -7,6 +7,7 @@ const STATUS_LABELS: Record<DayComparisonStatus, string> = {
   NO_SHOW: 'Sin fichar',
   INCIDENT: 'Con incidencia',
   UNPLANNED: 'Sin turno',
+  ABSENT: 'Ausencia',
 };
 
 const STATUS_CLS: Record<DayComparisonStatus, string> = {
@@ -16,6 +17,7 @@ const STATUS_CLS: Record<DayComparisonStatus, string> = {
   NO_SHOW: 'bg-[var(--error)] text-[var(--on-error)]',
   INCIDENT: 'bg-amber-500 text-black',
   UNPLANNED: 'bg-[var(--surface-container-high)] text-[var(--on-surface)]',
+  ABSENT: 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]',
 };
 
 /** 25 -> "25 min"; 95 -> "1 h 35 min". */
@@ -26,6 +28,7 @@ const flagText = (flag: DayComparisonFlag, row: PlanVsActualRow) =>
   ({
     LATE: `Retraso de ${duration(row.lateMinutes)}`,
     EARLY_LEAVE: `Salió ${duration(row.earlyLeaveMinutes)} antes`,
+    NO_EXIT: 'Falta la salida',
     OVER: `${duration(row.overMinutes)} de más`,
   })[flag];
 
