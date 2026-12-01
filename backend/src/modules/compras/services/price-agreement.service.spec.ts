@@ -106,6 +106,35 @@ describe("PriceAgreementService", () => {
         ),
       ).toBeNull();
     });
+
+    it.each([
+      ["neto de 8 barriles repartido por unidad", 57.4, 57.4025],
+      ["neto de 15 cajas repartido por unidad", 17.15, 257.26 / 15],
+      ["residuo de coma flotante", 9.95, 9.950000000000001],
+    ])("ignora el redondeo: %s", (_case, agreedPrice, receivedPrice) => {
+      expect(
+        PriceAgreementService.detectDeviation(
+          { agreedPrice, agreedUntil: null },
+          receivedPrice,
+          0,
+        ),
+      ).toBeNull();
+    });
+
+    it.each([
+      ["un céntimo justo", 2.64, 2.65],
+      ["un céntimo justo en un precio alto", 21.04, 21.05],
+      ["menos de un céntimo en un artículo muy barato", 0.02, 0.0233],
+      ["un artículo muy barato que cuadruplica su precio", 0.002, 0.008],
+    ])("sigue avisando de %s", (_case, agreedPrice, receivedPrice) => {
+      expect(
+        PriceAgreementService.detectDeviation(
+          { agreedPrice, agreedUntil: null },
+          receivedPrice,
+          0,
+        ),
+      ).not.toBeNull();
+    });
   });
 
   describe("evaluateAndRecord", () => {

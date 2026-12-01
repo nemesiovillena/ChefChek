@@ -12,6 +12,16 @@ type PrismaClientOrTx = PrismaService | Prisma.TransactionClient;
 const TOLERANCE_CONFIG_KEY = "compras.price_tolerance_percent";
 const DEFAULT_TOLERANCE_PERCENT = 0;
 
+/**
+ * Repartir el neto de una línea entre sus unidades deja fracciones de céntimo
+ * (459,22 / 8 = 57,4025) que no son una subida. El límite relativo mantiene el
+ * aviso en artículos de pocos céntimos, donde esa diferencia sí importa.
+ */
+const ROUNDING_MAX_DIFFERENCE = 0.01;
+const ROUNDING_MAX_RATIO = 0.01;
+// Un céntimo justo (2,65 − 2,64) puede quedar por debajo de 0,01 al restar.
+const FLOAT_EPSILON = 1e-9;
+
 export interface PriceDeviationResult {
   deviationPercent: number;
 }
@@ -72,8 +82,8 @@ export class PriceAgreementService {
   /**
    * Pura y testeable: decide si `receivedPrice` constituye una desviación
    * frente a `offer.agreedPrice` dada una tolerancia %, evaluada en `now`.
-   * null → sin pacto, pacto caducado, o dentro de tolerancia (no hay nada
-   * que registrar).
+   * null → sin pacto, pacto caducado, dentro de tolerancia o diferencia de
+   * redondeo (no hay nada que registrar).
    */
   static detectDeviation(
     offer: Pick<ProductSupplierOffer, "agreedPrice" | "agreedUntil">,
@@ -100,9 +110,15 @@ export class PriceAgreementService {
       return null;
     }
 
-    const deviationPercent =
-      ((receivedPrice - offer.agreedPrice) / offer.agreedPrice) * 100;
-    return { deviationPercent };
+    const difference = receivedPrice - offer.agreedPrice;
+    if (
+      difference < ROUNDING_MAX_DIFFERENCE - FLOAT_EPSILON &&
+      difference / offer.agreedPrice < ROUNDING_MAX_RATIO
+    ) {
+      return null;
+    }
+
+    return { deviationPercent: (difference / offer.agreedPrice) * 100 };
   }
 
   /**
