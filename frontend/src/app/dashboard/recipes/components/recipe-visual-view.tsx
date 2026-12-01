@@ -48,6 +48,7 @@ export default function RecipeVisualView({ recipe, allergenById, isPrinting, onP
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
+          {/* Colores fijos a propósito: van sobre la foto, que no cambia con el tema. */}
           <div className="absolute right-3 top-3 flex gap-2">
             <button
               type="button"
@@ -55,7 +56,7 @@ export default function RecipeVisualView({ recipe, allergenById, isPrinting, onP
               disabled={isPrinting}
               title="Imprimir receta"
               aria-label="Imprimir receta"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-raised/90 text-[#1f2937] shadow-sm hover:bg-surface-raised disabled:opacity-50 disabled:cursor-wait transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#1f2937] shadow-sm hover:bg-white disabled:opacity-50 disabled:cursor-wait transition-colors"
             >
               <Printer className="h-4 w-4" />
             </button>
@@ -64,7 +65,7 @@ export default function RecipeVisualView({ recipe, allergenById, isPrinting, onP
               onClick={onClose}
               title="Cerrar"
               aria-label="Cerrar"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-raised/90 text-[#1f2937] shadow-sm hover:bg-surface-raised transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#1f2937] shadow-sm hover:bg-white transition-colors"
             >
               <X className="h-4 w-4" />
             </button>

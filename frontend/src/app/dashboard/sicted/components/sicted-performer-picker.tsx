@@ -48,7 +48,6 @@ export function SictedPerformerPicker({ value, onChange, fixed }: SictedPerforme
           onChange(performer ? { userId: performer.id, name: performer.name } : null);
         }}
         className="min-h-[40px] w-full flex-1 bg-transparent text-base outline-none"
-        style={{ colorScheme: 'light dark' }}
       >
         <option value="">Elige tu nombre…</option>
         {(performers ?? []).map((p) => (
