@@ -6,6 +6,7 @@ import { CheckInManagerGuard } from "../check-in/guards/check-in-manager.guard";
 import { TurnosController } from "./turnos.controller";
 import { ScheduleController } from "./schedule.controller";
 import { ShiftsService } from "./services/shifts.service";
+import { AttendanceIncidentsService } from "./services/attendance-incidents.service";
 import { PlanVsActualService } from "./services/plan-vs-actual.service";
 import { AbsenceTypesService } from "./services/absence-types.service";
 import { AbsencesService } from "./services/absences.service";
@@ -29,8 +30,9 @@ import { LeaveBalanceService } from "./services/leave-balance.service";
     LeaveBalanceService,
     ShiftsService,
     PlanVsActualService,
+    AttendanceIncidentsService,
     CheckInManagerGuard,
   ],
-  exports: [AbsencesService, HolidaysService],
+  exports: [AbsencesService, HolidaysService, AttendanceIncidentsService],
 })
 export class TurnosModule {}

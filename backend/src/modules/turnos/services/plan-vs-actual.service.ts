@@ -143,10 +143,11 @@ export class PlanVsActualService {
     shifts: Shift[],
     options: { from: string; to: string; includeUnplanned: boolean; now: Date },
   ): Promise<PlanVsActualRow[]> {
-    const { scheduleToleranceMinutes } = await this.settings.get(tenantId);
+    const { scheduleToleranceMinutes, exitAlertMinutes } =
+      await this.settings.get(tenantId);
     const perEmployee = await Promise.all(
       employees.map(async (employee) => {
-        const { days, timezone } = await this.workdays.getWorkdays(
+        const { days, timezone, absences } = await this.workdays.getWorkdays(
           tenantId,
           employee.id,
           options.from,
@@ -160,6 +161,9 @@ export class PlanVsActualService {
             planned.set(date, [...(planned.get(date) ?? []), shift]);
           }
         }
+        const absentDates = new Set(
+          absences.filter((a) => !a.halfDay).map((a) => a.date),
+        );
         const worked = new Map(days.map((day) => [day.date, day]));
         const dates = new Set(planned.keys());
         if (options.includeUnplanned) {
@@ -188,10 +192,15 @@ export class PlanVsActualService {
                     workSegments[workSegments.length - 1]?.end ?? null,
                   workedMinutes: day.workedMinutes,
                   open: day.open,
+                  missingExit: day.incidences.includes("SIN_SALIDA"),
+                  unfinished:
+                    day.punches.filter((p) => !p.voided).at(-1)?.type !== "OUT",
                 }
               : null,
             now: options.now,
             toleranceMinutes: scheduleToleranceMinutes,
+            exitAlertMinutes,
+            absent: absentDates.has(date),
           });
           return {
             employeeId: employee.id,

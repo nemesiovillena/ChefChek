@@ -8,6 +8,7 @@ const DAY_MS = 86_400_000;
  * NO_SHOW: debería haber empezado y no hay fichaje.
  * INCIDENT: fichó, pero con retraso, salida anticipada o exceso.
  * UNPLANNED: trabajó un día sin turno publicado.
+ * ABSENT: no fichó y tiene una ausencia aprobada de día completo.
  */
 export type DayComparisonStatus =
   | "PENDING"
@@ -15,9 +16,10 @@ export type DayComparisonStatus =
   | "OK"
   | "NO_SHOW"
   | "INCIDENT"
-  | "UNPLANNED";
+  | "UNPLANNED"
+  | "ABSENT";
 
-export type DayComparisonFlag = "LATE" | "EARLY_LEAVE" | "OVER";
+export type DayComparisonFlag = "LATE" | "EARLY_LEAVE" | "OVER" | "NO_EXIT";
 
 export interface PlannedShift {
   startTime: string;
@@ -33,6 +35,10 @@ export interface ActualDay {
   workedMinutes: number;
   /** Hay una entrada reciente sin salida todavía. */
   open: boolean;
+  /** Hay alguna entrada que se quedó sin su salida. */
+  missingExit: boolean;
+  /** El último fichaje del día no es una salida. */
+  unfinished: boolean;
 }
 
 export interface DayComparison {
@@ -99,8 +105,13 @@ export function compareDay(input: {
   actual: ActualDay | null;
   now: Date;
   toleranceMinutes: number;
+  /** Minutos tras el fin del turno para señalar que falta la salida. */
+  exitAlertMinutes: number;
+  /** Ausencia aprobada de día completo. */
+  absent: boolean;
 }): DayComparison {
   const { date, timezone, planned, actual, toleranceMinutes } = input;
+  const nowLocal = localMinutesFrom(input.now, timezone, date);
   const toLocal = (instant: Date) => localMinutesFrom(instant, timezone, date);
 
   const actualStart = actual?.firstEntryAt
@@ -147,10 +158,12 @@ export function compareDay(input: {
   };
 
   if (actualStart === null) {
-    result.status =
-      toLocal(input.now) > plannedStart + toleranceMinutes
-        ? "NO_SHOW"
-        : "PENDING";
+    if (input.absent) {
+      result.status = "ABSENT";
+    } else {
+      result.status =
+        nowLocal > plannedStart + toleranceMinutes ? "NO_SHOW" : "PENDING";
+    }
     return result;
   }
 
@@ -158,8 +171,28 @@ export function compareDay(input: {
   if (result.lateMinutes > toleranceMinutes) {
     result.flags.push("LATE");
   }
-  if (actual?.open) {
+  // Quien sigue dentro en su horario está trabajando, lleve las horas que
+  // lleve. Pasado el plazo, o con otra entrada encima, falta la salida; sin
+  // ella no se puede saber si salió antes ni cuánto trabajó.
+  const unfinished = actual?.open || actual?.unfinished;
+  if (unfinished && nowLocal < plannedEnd + input.exitAlertMinutes) {
     result.status = "IN_PROGRESS";
+    return result;
+  }
+  if (unfinished || actual?.missingExit) {
+    result.flags.push("NO_EXIT");
+    result.status = "INCIDENT";
+    return result;
+  }
+
+  // Entre los tramos de un turno partido la jornada no ha terminado.
+  const lastStart = Math.max(...intervals.map(([start]) => start));
+  if (
+    actualEnd !== null &&
+    actualEnd <= lastStart &&
+    nowLocal <= lastStart + toleranceMinutes
+  ) {
+    result.status = "PENDING";
     return result;
   }
 

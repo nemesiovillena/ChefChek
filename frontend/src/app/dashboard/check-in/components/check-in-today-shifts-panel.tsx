@@ -13,7 +13,7 @@ export function CheckInTodayShiftsPanel() {
   if (!data || data.rows.length === 0) return null;
 
   // Primero lo que pide atención.
-  const weight = { NO_SHOW: 0, INCIDENT: 1, IN_PROGRESS: 2, PENDING: 3, OK: 4, UNPLANNED: 5 };
+  const weight = { NO_SHOW: 0, INCIDENT: 1, IN_PROGRESS: 2, PENDING: 3, OK: 4, UNPLANNED: 5, ABSENT: 6 };
   const rows = [...data.rows].sort(
     (a, b) => weight[a.status] - weight[b.status] || (a.plannedStart ?? '').localeCompare(b.plannedStart ?? ''),
   );
