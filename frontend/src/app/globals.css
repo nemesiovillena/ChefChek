@@ -336,6 +336,28 @@
     color-scheme: dark;
   }
 
+  /* La lista nativa de un select sigue el tema de la app (.dark), no el del
+     sistema operativo. Las opciones llevan fondo y texto propios: heredan el
+     texto del select pero, si este es transparente, el fondo lo pone el
+     navegador, y con los dos temas distintos salía blanco sobre blanco. */
+  select {
+    color-scheme: light;
+  }
+
+  .dark select {
+    color-scheme: dark;
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
+
+  select option:disabled {
+    color: var(--muted-foreground);
+  }
+
   /* iOS Safari pinta los campos de fecha/hora como un control nativo con
      ancho mínimo propio: ignoran el ancho de su contenedor y se salen de la
      caja en pantallas estrechas (p. ej. los filtros Desde/Hasta de
