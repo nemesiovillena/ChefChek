@@ -74,3 +74,18 @@ Tenant real `warynessy` + admin (OWNER) + superadmin creados a mano vía script 
 ## Rollback
 
 Desde el dashboard de Dokploy: cada app mantiene historial de deployments (`applicationId` → pestaña Deployments), rollback a un build anterior con un clic. Postgres es un servicio separado, no se ve afectado por rollback de una app.
+
+## Avisos en el móvil (web push)
+
+Variables del backend (ver `backend/.env.example`):
+
+| Variable | Uso |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Se generan juntas con `bunx web-push generate-vapid-keys`. Si cambian, hay que volver a activar los avisos en cada dispositivo |
+| `VAPID_SUBJECT` | URL `https:` de la app |
+| `PUSH_ALERTS_ENABLED` | `true` enciende los avisos automáticos. Con `false` solo funciona la prueba manual |
+
+- Sin las tres `VAPID_*`, los avisos quedan sin configurar; el resto de la app no cambia.
+- El rol no basta: cada persona necesita en `configurations` la clave `pushAlerts.allowed.{userId}` = `true`, además de ser OWNER o ADMIN con cuenta personal. Se comprueba antes de cada envío.
+- Para cortar los envíos: `PUSH_ALERTS_ENABLED=false` y reiniciar el backend.
+- Las suscripciones se cifran con `CONFIG_ENCRYPTION_KEY` y no se incluyen en las copias de ChefChek. Sí están en los volcados completos de PostgreSQL. Tras restaurar una copia de ChefChek, puede que haya que volver a activar los avisos.

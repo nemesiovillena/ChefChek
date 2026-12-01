@@ -60,7 +60,27 @@ Todo está en el menú **Personal**. Para una inspección, ver [check-in-guia-in
 - **Avisos** (triángulo ámbar): descanso entre jornadas, jornada diaria, horas semanales, descanso semanal y horas extra del año. Son orientativos y no impiden publicar.
 - **Coste estimado** por día y semana: horas por el coste hora de cada ficha, sin cotizaciones.
 - Pestaña **Plan frente a real**: compara los turnos publicados con lo fichado y señala retrasos, salidas anticipadas, excesos, quién no ha fichado y quién trabajó sin turno.
-- En *Fichar*, **Turnos de hoy** muestra el estado de cada turno del día.
+- Publica cada semana: sin turno publicado, ChefChek no puede saber si alguien ha olvidado fichar la entrada.
+
+## Incidencias del personal (gerencia)
+
+En *Fichar*, con un resumen en Inicio y un número en el menú. Solo las ve gerencia desde su cuenta personal, nunca en dispositivos compartidos. Si tu Inicio está personalizado, añade la tarjeta *Personal: incidencias* en Configuración.
+
+- **Ahora**: quién no ha fichado la entrada (15 minutos después de empezar el tramo), quién llega tarde y quién sigue con la jornada abierta (120 minutos después del turno; se cambia en *Ajustes de fichaje*).
+- **Por corregir**: lo pendiente del último mes. Desaparece al corregir la jornada, el turno o la ausencia.
+- **Por aprobar**: solicitudes y fichajes por revisar.
+- **Turnos sin publicar**: la semana actual y, desde el sábado a las 12:00, la siguiente.
+- Salir antes o pasarse de horas no es una incidencia. Si alguien trabaja de seguido un turno partido, une los dos tramos en el planificador.
+
+### Avisos en el móvil
+
+*Configuración → Avisos*. Solo lo ven las personas autorizadas.
+
+- En iPhone o iPad (16.4 o posterior): abre ChefChek en Safari, pulsa *Compartir → Añadir a pantalla de inicio*, entra desde el icono nuevo y activa los avisos.
+- Puedes enviar una prueba, poner nombre a cada dispositivo, quitarlo y elegir qué avisos recibes.
+- Al cerrar sesión, ese dispositivo deja de recibir avisos: hay que volver a activarlos.
+- El nombre del trabajador puede verse con la pantalla bloqueada.
+- Un aviso puede no llegar por la conexión, la batería o los permisos. La lista completa está en *Fichar*.
 
 ## Mi espacio (portal del empleado)
 

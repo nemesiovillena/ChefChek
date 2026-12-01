@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import authService, { AuthResponse, LoginCredentials } from '@/services/auth.service';
 import { getWebSocketClient, resetWebSocketClient } from '@/lib/websocket-client';
+import { stopForeignPushOnLogin, stopPushOnLogout, unsubscribeThisBrowser } from '@/lib/push-device';
 import { slugify } from '@/lib/utils';
 
 export interface AuthContextType {
@@ -126,6 +127,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         localStorage.setItem('tenant_id', response.user.tenantId);
       }
 
+      // Los avisos de otra cuenta que no cerró sesión dejan de llegar aquí.
+      await stopForeignPushOnLogin();
+
       // WebSocket will auto-connect via useEffect
       return response.user;
     } catch (error) {
@@ -147,6 +151,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setSessionId(sessionId);
       localStorage.setItem('session_id', sessionId);
       localStorage.setItem('user', JSON.stringify(response.user));
+
+      // Esta cuenta no tiene restaurante ni avisos: los de este navegador son de otra.
+      await unsubscribeThisBrowser().catch(() => undefined);
     } catch (error) {
       throw error;
     } finally {
@@ -157,6 +164,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const logout = async () => {
     setIsLoading(true);
     try {
+      await stopPushOnLogout();
       await authService.logout();
       setUser(null);
       setTenantId(null);

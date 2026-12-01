@@ -76,6 +76,7 @@ describe("UnpublishedScheduleService", () => {
       {
         locationId: "c1",
         locationName: "Centro",
+        timezone: TZ,
         weekStart: "2026-11-23",
         isCurrentWeek: false,
         publishedShifts: 5,

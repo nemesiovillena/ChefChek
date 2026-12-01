@@ -138,6 +138,7 @@ model User {
   AuditLog               AuditLog[]
   assistantConversations AssistantConversation[]
   employee               Employee?
+  pushSubscriptions      PushSubscription[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
@@ -4708,4 +4709,51 @@ model LabelPrintLog {
 
   @@index([tenantId, createdAt])
   @@map("label_print_logs")
+}
+
+// Dispositivo que recibe avisos push de una persona. La dirección de envío y
+// sus claves permiten mandarle avisos: se guardan cifradas. No se respalda.
+model PushSubscription {
+  id             String    @id @default(cuid())
+  tenantId       String
+  userId         String
+  endpointHash   String    @unique // sha256 de la dirección, para localizarla sin descifrar
+  secret         String // { endpoint, p256dh, auth } cifrado
+  platform       String // IOS, ANDROID, DESKTOP
+  name           String
+  createdAt      DateTime  @default(now())
+  lastAcceptedAt DateTime? // último envío aceptado por el servicio push; no prueba que llegara
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries PushDelivery[]
+
+  @@index([tenantId, userId])
+  @@map("push_subscriptions")
+}
+
+// Un hecho avisado a un dispositivo. La fila se reserva antes de enviar: es lo
+// que impide avisar dos veces de lo mismo. No se respalda.
+model PushDelivery {
+  id             String             @id @default(cuid())
+  subscriptionId String
+  factKey        String
+  status         PushDeliveryStatus @default(CLAIMED)
+  attempts       Int                @default(1)
+  nextAttemptAt  DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  subscription PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, factKey])
+  @@index([createdAt])
+  @@map("push_deliveries")
+}
+
+enum PushDeliveryStatus {
+  CLAIMED // reservado; si se queda así, el resultado es incierto y no se repite
+  SENT
+  RETRY // rechazo temporal: se puede reintentar
+  FAILED
+  UNKNOWN // sin respuesta: pudo llegar, no se repite
 }

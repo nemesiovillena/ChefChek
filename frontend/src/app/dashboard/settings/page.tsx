@@ -11,6 +11,7 @@ import { ModuleListWidget } from '@/features/modules/components/module-list-widg
 import { RoleAccessPanel } from './components/role-access-panel';
 import { PersonalPunchAccessPanel } from './components/personal-punch-access-panel';
 import { DashboardDevicesConfigSection } from './components/dashboard-devices-config-section';
+import { PushAlertsSection } from './components/push-alerts-section';
 import { CheckInConfigSection } from './components/check-in-config-section';
 import { useCostingConfig, useUpdateCostingConfig } from '@/hooks/use-costing-config';
 import { usePurchaseOrderConfig, useUpdatePurchaseOrderConfig } from '@/hooks/use-purchase-order-config';
@@ -617,6 +618,11 @@ function FullSettingsPage() {
         {/* Check-in: qué ve y qué puede hacer el empleado al fichar */}
         <div id="check-in" className="scroll-mt-40 mt-6">
           <CheckInConfigSection />
+        </div>
+
+        {/* Avisos en el móvil: solo para quien está autorizado */}
+        <div id="avisos" className="scroll-mt-40 mt-6 empty:hidden">
+          <PushAlertsSection />
         </div>
 
         {/* Permisos por rol (OWNER/ADMIN): qué apartados ven USER y VIEWER */}

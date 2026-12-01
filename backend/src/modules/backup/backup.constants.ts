@@ -17,6 +17,8 @@ export const BACKUP_SCHEMA_VERSION = 1;
 export const EXCLUDED_TABLES = new Set<string>([
   "sessions", // sesiones de auth: transitorias, contienen tokens
   "backups", // auto-referencia: el historial de copias no se respalda a sí mismo
+  "push_subscriptions", // direcciones de envío de avisos a cada dispositivo
+  "push_deliveries", // control de avisos ya enviados: transitorio
   "_prisma_migrations", // metadatos de migraciones de Prisma
 ]);
 
