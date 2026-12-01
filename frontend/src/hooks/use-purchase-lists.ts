@@ -9,6 +9,8 @@ export interface PurchaseListItem {
   id: string;
   productId: string;
   defaultQuantity: number;
+  /** Cantidad del checklist guardado; null = marcado sin cantidad. */
+  draftQuantity?: number | null;
   sortOrder: number;
   product?: {
     id: string;
@@ -30,6 +32,8 @@ export interface PurchaseList {
   notes?: string | null;
   /** Artículos fuera de catálogo (una línea por artículo); se transfieren al pedido al generar. */
   additionalItems?: string | null;
+  /** Con fecha = checklist guardado sin pedir; null tras generar el pedido. */
+  draftSavedAt?: string | null;
 }
 
 export interface PurchaseListItemInput {
@@ -81,7 +85,11 @@ export function useCompraSupplierOptions() {
 }
 
 export function usePurchaseLists() {
-  return useApiQuery<PurchaseList[]>(QUERY_KEY, BASE_URL);
+  // Otro dispositivo o una programación pueden haber pedido ya el checklist:
+  // al entrar se piden siempre los datos, aunque la caché siga vigente.
+  return useApiQuery<PurchaseList[]>(QUERY_KEY, BASE_URL, {
+    refetchOnMount: 'always',
+  });
 }
 
 function useInvalidateLists() {
