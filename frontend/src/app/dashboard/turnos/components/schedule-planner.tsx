@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Copy, Loader2, Plus, Send } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
@@ -148,15 +149,24 @@ function TemplatesCard({ schedule }: { schedule: WeekSchedule }) {
   );
 }
 
+/** Fecha real en formato AAAA-MM-DD; cualquier otra cosa -> null. */
+function parseDayParam(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null;
+}
+
 /** Planificador semanal de turnos de un centro. Solo gerencia. */
 export function SchedulePlanner() {
   const notify = useNotification();
   const confirm = useConfirm();
   const { data: centers } = useWorkCenters();
   // Fecha de referencia: el día que se ve, o uno de la semana o del mes.
-  const [day, setDay] = useState(todayIso);
+  // Un aviso enlaza aquí con ?dia=AAAA-MM-DD&centro=…
+  const searchParams = useSearchParams();
+  const [day, setDay] = useState(() => parseDayParam(searchParams.get('dia')) ?? todayIso());
   const [chosenSpan, setSpan] = useState<Span>('week');
-  const [chosenCenter, setChosenCenter] = useState<string | null>(null);
+  const [chosenCenter, setChosenCenter] = useState<string | null>(() => searchParams.get('centro'));
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [view, setView] = useState<PlannerView>('plan');
@@ -165,8 +175,9 @@ export function SchedulePlanner() {
   const weekStart = mondayOfIso(day);
 
   const activeCenters = (centers ?? []).filter((c) => c.isActive);
-  // Sin elegir, el centro principal.
-  const locationId = chosenCenter ?? activeCenters.find((c) => c.isDefault)?.id ?? activeCenters[0]?.id ?? null;
+  // Sin elegir (o con un centro que ya no está activo), el centro principal.
+  const locationId =
+    activeCenters.find((c) => c.id === chosenCenter)?.id ?? activeCenters.find((c) => c.isDefault)?.id ?? activeCenters[0]?.id ?? null;
   const { data: schedule, isLoading } = useSchedule(locationId, weekStart);
   const update = useUpdateShift(locationId, weekStart);
   const create = useCreateShift();

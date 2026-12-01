@@ -18,11 +18,19 @@ export const DASHBOARD_WIDGETS = [
   { id: 'raciones', label: 'Contador de platos' },
   { id: 'fichar', label: 'Fichar' },
   { id: 'notas', label: 'Notas' },
+  { id: 'personal', label: 'Personal: incidencias' },
 ] as const;
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGETS)[number]['id'];
 
 export const WIDGET_LABELS = new Map<string, string>(DASHBOARD_WIDGETS.map((w) => [w.id, w.label]));
+
+/** Datos personales: solo en pantallas de administración, nunca en dispositivos compartidos. */
+export const ADMIN_ONLY_WIDGETS = new Set<string>(['personal']);
+
+/** Cards que admite una pantalla según el tipo de cuenta. */
+export const allowedWidgets = (widgets: DashboardWidgetSlot[], kind: SharedDeviceLayout['kind']) =>
+  kind === 'admin' ? widgets : widgets.filter((w) => !ADMIN_ONLY_WIDGETS.has(w.id));
 
 /** El botón va en la cabecera, no en la rejilla: no tiene tamaño. */
 export const HEADER_ONLY_WIDGETS = new Set<string>(['crear-orden']);
@@ -103,6 +111,7 @@ export const DASHBOARD_TEMPLATES: { name: string; layout: DashboardLayout }[] = 
     layout: {
       title: 'Administración',
       widgets: [
+        slot('personal', 3),
         slot('alertas', 1, 2),
         slot('prep-tasks', 2, 2),
         slot('pedidos-pendientes'),

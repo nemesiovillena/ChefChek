@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
-import { useOwnUnclosedDays, useTeamUnclosedDays } from '@/hooks/use-check-in';
+import { useOwnUnclosedDays } from '@/hooks/use-check-in';
 import { INCIDENCE_LABELS, formatDay } from '@/lib/check-in-punch';
 import type { UnclosedDay } from '@/lib/check-in-types';
 import { cardCls } from './check-in-form-styles';
@@ -51,42 +51,6 @@ export function CheckInOwnUnclosedDays({ enabled }: { enabled: boolean }) {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-/** Gerencia: jornadas sin cerrar de todo el equipo en el último mes. */
-export function CheckInTeamUnclosedDays() {
-  const { data: days } = useTeamUnclosedDays();
-  if (!days || days.length === 0) return null;
-
-  return (
-    <section>
-      <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-        <AlertTriangle className="h-5 w-5 text-[var(--error)]" /> Jornadas sin cerrar ({days.length})
-      </h3>
-      <div className={cardCls}>
-        <p className="mb-2 text-sm text-[var(--on-surface-variant)]">
-          Último mes. Un tramo sin salida no suma horas, y la hoja del mes no se puede aprobar hasta corregirlo.
-        </p>
-        <ul className="divide-y divide-[var(--outline-variant)]">
-          {days.map((day) => (
-            <li key={`${day.employeeId}-${day.date}`}>
-              <Link href={workdayLink(day.date, day.employeeId)} className={rowCls}>
-                <span>
-                  <span className="font-medium">{day.employeeName}</span>
-                  <span className="ml-2 capitalize">{formatDay(day.date)}</span>
-                  <span className="block text-sm text-[var(--on-surface-variant)]">
-                    {describe(day)}
-                    {day.pendingCorrection && ' · corrección pedida, pendiente de respuesta'}
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
     </section>
   );
 }

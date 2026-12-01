@@ -10,16 +10,11 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth.context";
-import { useModules } from "@/features/modules/hooks/use-modules";
+import { CheckInIncidentsPanel } from "./components/check-in-incidents-panel";
 import { CheckInPersonalCard } from "./components/check-in-personal-card";
 import { CheckInPresencePanel } from "./components/check-in-presence-panel";
 import { CheckInReadinessBanner } from "./components/check-in-readiness-banner";
-import { CheckInReviewPanel } from "./components/check-in-review-panel";
-import { CheckInTodayShiftsPanel } from "./components/check-in-today-shifts-panel";
-import {
-  CheckInOwnUnclosedDays,
-  CheckInTeamUnclosedDays,
-} from "./components/check-in-unclosed-days-panel";
+import { CheckInOwnUnclosedDays } from "./components/check-in-unclosed-days-panel";
 import { useOwnCheckIn } from "@/hooks/use-check-in";
 import {
   canManageCheckIn,
@@ -31,7 +26,6 @@ export const dynamic = "force-dynamic";
 /** Fichar desde la cuenta personal y, para gerencia, quién está trabajando ahora. */
 export default function CheckInPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const { isEnabled } = useModules();
   const { data: own } = useOwnCheckIn(user?.id);
   if (authLoading) return null;
   // Una cuenta compartida solo ficha en modo kiosco: se abre directamente.
@@ -43,6 +37,8 @@ export default function CheckInPage() {
       <h2 className="font-headline-lg text-headline-lg text-primary">Fichar</h2>
 
       {canManage && <CheckInReadinessBanner />}
+
+      {canManage && <CheckInIncidentsPanel />}
 
       <CheckInOwnUnclosedDays enabled={!!own?.employee} />
 
@@ -89,12 +85,6 @@ export default function CheckInPage() {
           </>
         )}
       </div>
-
-      {canManage && <CheckInReviewPanel />}
-
-      {canManage && <CheckInTeamUnclosedDays />}
-
-      {canManage && isEnabled("turnos") && <CheckInTodayShiftsPanel />}
 
       {canManage && (
         <section>

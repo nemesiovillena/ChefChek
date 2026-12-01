@@ -6,7 +6,11 @@ import {
 import type { UserRole } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import { RoleAccessService } from "../role-access/role-access.service";
-import { type DashboardWidgetSlot, toWidgetSlot } from "./dashboard-widgets";
+import {
+  ADMIN_ONLY_WIDGET_IDS,
+  type DashboardWidgetSlot,
+  toWidgetSlot,
+} from "./dashboard-widgets";
 import { UpdateDashboardLayoutDto } from "./dto/update-dashboard-layout.dto";
 
 /** Una fila de `configurations` por cuenta: `dashboardLayout.{userId}` = JSON. */
@@ -131,12 +135,17 @@ export class DashboardLayoutService {
     editorId: string,
     dto: UpdateDashboardLayoutDto,
   ): Promise<DashboardLayout> {
-    await this.assertSharedDevice(tenantId, deviceId);
+    const isAdminScreen = await this.assertSharedDevice(tenantId, deviceId);
     const widgets: DashboardWidgetSlot[] = [];
     for (const raw of dto.widgets) {
       const slot = toWidgetSlot(raw);
       if (!slot) {
         throw new BadRequestException(`Card no válida: ${JSON.stringify(raw)}`);
+      }
+      if (!isAdminScreen && ADMIN_ONLY_WIDGET_IDS.has(slot.id)) {
+        throw new BadRequestException(
+          "Esa card solo se puede poner en pantallas de administración.",
+        );
       }
       if (!widgets.some((w) => w.id === slot.id)) {
         widgets.push(slot);
@@ -203,20 +212,22 @@ export class DashboardLayoutService {
     });
   }
 
+  /** Comprueba que la pantalla es configurable; true si es de administración. */
   private async assertSharedDevice(
     tenantId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (userId === ROLE_USER_SCREEN_ID) {
-      return;
+      return false;
     }
     const device = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, ...CONFIGURABLE_ACCOUNT },
-      select: { id: true },
+      select: { id: true, isSharedAccount: true },
     });
     if (!device) {
       throw new NotFoundException("Cuenta sin pantalla configurable");
     }
+    return !device.isSharedAccount;
   }
 }
 

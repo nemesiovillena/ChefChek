@@ -18,6 +18,7 @@ export const DASHBOARD_WIDGET_IDS = [
   "raciones",
   "fichar",
   "notas",
+  "personal",
 ] as const;
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
@@ -25,6 +26,9 @@ export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
 export const DASHBOARD_WIDGET_ID_SET: ReadonlySet<string> = new Set(
   DASHBOARD_WIDGET_IDS,
 );
+
+/** Datos personales: solo en pantallas de administración, nunca en compartidas. */
+export const ADMIN_ONLY_WIDGET_IDS: ReadonlySet<string> = new Set(["personal"]);
 
 export const DASHBOARD_TITLE_MAX_LENGTH = 40;
 

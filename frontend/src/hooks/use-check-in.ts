@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api-client';
 import { useApiQuery } from './use-api';
+import { TEAM_INCIDENTS_KEY } from './use-team-incidents';
 import { useMountEffect } from './use-mount-effect';
 import { useAuth } from '@/contexts/auth.context';
 import { getWebSocketClient } from '@/lib/websocket-client';
@@ -31,7 +32,6 @@ import type {
   OwnCheckInState,
   PresenceEntry,
   PunchInput,
-  TeamUnclosedDay,
   UnclosedDay,
   PunchView,
   ReviewPunch,
@@ -381,6 +381,7 @@ function useInvalidateWorkdays() {
       KEYS.me,
       KEYS.presence,
       KEYS.unclosed,
+      TEAM_INCIDENTS_KEY,
     ]) {
       qc.invalidateQueries({ queryKey: key });
     }
@@ -390,13 +391,6 @@ function useInvalidateWorkdays() {
 /** Mis días recientes sin cerrar (olvido de fichaje). */
 export function useOwnUnclosedDays(enabled: boolean) {
   return useApiQuery<UnclosedDay[]>([...KEYS.unclosed, 'me'], `${BASE}/me/unclosed-days`, { enabled });
-}
-
-/** Días recientes sin cerrar de todo el equipo (gerencia). */
-export function useTeamUnclosedDays() {
-  return useApiQuery<TeamUnclosedDay[]>([...KEYS.unclosed, 'team'], `${BASE}/unclosed-days`, {
-    refetchInterval: 5 * 60_000,
-  });
 }
 
 export function useOwnAdjustments() {

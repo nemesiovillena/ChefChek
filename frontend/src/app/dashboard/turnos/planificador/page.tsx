@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { canManageCheckIn } from '../../check-in/components/check-in-form-styles';
 import { OwnShifts } from '../components/own-shifts';
@@ -27,7 +28,9 @@ export default function SchedulePage() {
       <h2 className="font-headline-lg text-headline-lg text-primary">{canManage ? 'Planificador de turnos' : 'Mis turnos'}</h2>
       {canManage ? (
         <>
-          <SchedulePlanner />
+          <Suspense>
+            <SchedulePlanner />
+          </Suspense>
           <section>
             <h3 className="mb-3 text-lg font-semibold">Mis turnos</h3>
             <OwnShifts />

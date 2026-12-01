@@ -20,6 +20,8 @@ const EARLY_ENTRY_MS = 3 * HOUR_MS;
 const MIN_OVERLAP_MS = 30 * MINUTE_MS;
 /** Una salida tan cerca del siguiente turno es, en realidad, su llegada. */
 const NEXT_SHIFT_ARRIVAL_MS = HOUR_MS;
+/** Una salida pendiente desde hace más ya no es de alguien que sigue trabajando. */
+const ONGOING_EXIT_MS = 6 * HOUR_MS;
 
 /**
  * SIN_ENTRADA: el tramo ha empezado y no hay nada fichado que lo cubra.
@@ -49,10 +51,14 @@ export interface AttendanceIncident {
   /** Tramo del turno ("HH:MM"); null si no hay turno publicado. */
   plannedStart: string | null;
   plannedEnd: string | null;
+  /** Centro del turno. */
+  locationId: string | null;
   /** Solo en RETRASO. */
   lateMinutes: number | null;
   /** Solo en TRAMO_LARGO. */
   durationMinutes: number | null;
+  /** Está pasando ahora: aún se arregla fichando. Si no, hay que corregirla. */
+  ongoing: boolean;
   /** Fichajes implicados, para relacionarlos con las correcciones pedidas. */
   punchIds: string[];
 }
@@ -62,6 +68,7 @@ export interface AttendanceShift {
   date: string;
   startTime: string;
   endTime: string;
+  locationId?: string;
 }
 
 export interface AttendanceInput {
@@ -82,6 +89,7 @@ interface Block {
   date: string;
   start: Date;
   end: Date;
+  locationId: string | null;
 }
 
 interface Session {
@@ -118,6 +126,7 @@ function buildBlocks(shifts: AttendanceShift[], timezone: string): Block[] {
       const [start, end] = shiftInterval(shift.startTime, shift.endTime);
       return {
         date: shift.date,
+        locationId: shift.locationId ?? null,
         start: localInstant(shift.date, start, timezone),
         end: localInstant(shift.date, end, timezone),
       };
@@ -238,8 +247,10 @@ export function detectAttendanceIncidents(
       since,
       plannedStart: block ? clock(block.start, block.date) : null,
       plannedEnd: block ? clock(block.end, block.date) : null,
+      locationId: block?.locationId ?? null,
       lateMinutes: null,
       durationMinutes: null,
+      ongoing: false,
       punchIds: [],
       ...extra,
     });
@@ -258,12 +269,15 @@ export function detectAttendanceIncidents(
     const key = `ENTRADA:${block.start.toISOString()}`;
     const first = coverage.find(({ covered }) => covered.includes(block));
     if (!first) {
-      add("SIN_ENTRADA", key, block.date, alertAt, block);
+      add("SIN_ENTRADA", key, block.date, alertAt, block, {
+        ongoing: now < block.end,
+      });
     } else if (first.session.start >= alertAt) {
       add("RETRASO", key, block.date, alertAt, block, {
         lateMinutes: Math.floor(
           (first.session.start.getTime() - block.start.getTime()) / MINUTE_MS,
         ),
+        ongoing: now < block.end,
         punchIds: [first.session.startId],
       });
     }
@@ -300,7 +314,12 @@ export function detectAttendanceIncidents(
           date,
           exitLimit < now ? exitLimit : now,
           last,
-          { punchIds },
+          {
+            punchIds,
+            ongoing:
+              !session.abandoned &&
+              now.getTime() - exitLimit.getTime() < ONGOING_EXIT_MS,
+          },
         );
       }
       continue;

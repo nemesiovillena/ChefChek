@@ -239,6 +239,37 @@ describe("detectAttendanceIncidents: turno partido trabajado de seguido", () => 
   });
 });
 
+describe("detectAttendanceIncidents: en curso o por corregir", () => {
+  const shifts = [shift("11:30", "17:30")];
+  const ongoing = (...args: Parameters<typeof detect>) =>
+    detect(...args).map((incident) => incident.ongoing);
+
+  it("la entrada que falta y el retraso dejan de ser actuales al acabar el tramo", () => {
+    for (const punches of [[], [IN("20 12:30"), OUT("20 17:30")]]) {
+      expect(ongoing("20 17:29", { shifts, punches })).toEqual([true]);
+      expect(ongoing("20 17:30", { shifts, punches })).toEqual([false]);
+    }
+  });
+
+  it("la salida pendiente es actual 6 horas desde el aviso", () => {
+    const punches = [IN("20 11:30")];
+    expect(ongoing("21 01:29", { shifts, punches })).toEqual([true]);
+    expect(ongoing("21 01:30", { shifts, punches })).toEqual([false]);
+  });
+
+  it("con otra entrada encima hay que corregirla", () => {
+    expect(
+      ongoing("20 18:00", { punches: [IN("20 11:30"), IN("20 17:30")] }),
+    ).toEqual([false]);
+  });
+
+  it("indica el centro del turno para poder abrirlo", () => {
+    expect(
+      detect("20 12:00", { shifts: [{ ...shifts[0], locationId: "centro" }] }),
+    ).toMatchObject([{ locationId: "centro" }]);
+  });
+});
+
 describe("detectAttendanceIncidents: general", () => {
   it("señala un fichaje que no encaja", () => {
     expect(types("20 20:00", { punches: [OUT("20 12:00")] })).toEqual([

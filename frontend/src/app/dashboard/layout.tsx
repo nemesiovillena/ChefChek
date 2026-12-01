@@ -11,6 +11,7 @@ import { resolveNotificationRoute } from '@/lib/notification-routes';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { AssistantFloatingWidget } from '@/components/assistant/assistant-floating-widget';
+import { TeamIncidentsBadge } from '@/components/team-incidents-badge';
 import {
   SETTINGS_LINK,
   NAV_GROUPS,
@@ -26,6 +27,9 @@ export const fetchCache = 'force-no-store';
 
 /** Roles that see nav items flagged `managerOnly`. */
 const NAV_MANAGER_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
+
+/** Entrada del menú que lleva el número de incidencias del personal. */
+const INCIDENTS_HREF = '/dashboard/check-in';
 
 function getInitials(name?: string): string {
   if (!name) return '';
@@ -189,6 +193,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 className="font-label-md text-label-md text-on-surface-variant cursor-pointer hover:text-primary transition-colors pb-1 flex items-center gap-1 uppercase whitespace-nowrap"
               >
                 {group.title}
+                {group.items.some((item) => item.href === INCIDENTS_HREF) && <TeamIncidentsBadge />}
                 {openGroup === group.title ? <ChevronUp aria-hidden className="h-4 w-4 max-lg:hidden!" /> : <ChevronDown aria-hidden className="h-4 w-4 max-lg:hidden!" />}
               </button>
               {openGroup === group.title && (
@@ -202,6 +207,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     >
                       {item.icon && <item.icon aria-hidden className="h-[18px] w-[18px]" />}
                       {item.label}
+                      {item.href === INCIDENTS_HREF && <TeamIncidentsBadge className="ml-auto" />}
                     </Link>
                   ))}
                 </div>
@@ -394,6 +400,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       >
                         {item.icon && <item.icon aria-hidden className="h-[18px] w-[18px] text-secondary" />}
                         <span className="font-medium">{item.label}</span>
+                        {item.href === INCIDENTS_HREF && <TeamIncidentsBadge className="ml-auto" />}
                       </Link>
                     ))}
                   </div>
@@ -433,9 +440,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           type="button"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
           aria-expanded={showMobileMenu}
-          className="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all duration-200 py-1.5 px-2 cursor-pointer"
+          className="relative flex flex-col items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all duration-200 py-1.5 px-2 cursor-pointer"
         >
           <LayoutGrid aria-hidden className="h-[22px] w-[22px]" />
+          <TeamIncidentsBadge className="absolute -top-0.5 right-0" />
           <span className="text-[11px] font-medium tracking-tight mt-0.5">Más</span>
         </button>
       </nav>

@@ -1,0 +1,142 @@
+'use client';
+
+import Link from 'next/link';
+import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react';
+import { useModules } from '@/features/modules/hooks/use-modules';
+import { useTeamIncidents } from '@/hooks/use-team-incidents';
+import { describeIncident } from '@/lib/check-in-incidents';
+import { formatDay } from '@/lib/check-in-punch';
+import type { TeamIncident } from '@/lib/check-in-types';
+import { cardCls, secondaryBtnCls } from './check-in-form-styles';
+import { RequestCard } from './check-in-requests-tab';
+import { ReviewRow } from './check-in-review-panel';
+import { workdayLink } from './check-in-unclosed-days-panel';
+
+const actionCls = 'inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--primary)] underline';
+
+function IncidentRow({ incident, usesShifts }: { incident: TeamIncident; usesShifts: boolean }) {
+  const shiftParams = new URLSearchParams({ dia: incident.date });
+  if (incident.locationId) shiftParams.set('centro', incident.locationId);
+  return (
+    <li className="py-2">
+      <p>
+        <span className="font-medium">{incident.employeeName}</span>{' '}
+        <span className="text-sm text-[var(--on-surface-variant)]">{formatDay(incident.date)}</span>
+      </p>
+      <p className="text-sm text-[var(--on-surface-variant)]">
+        {describeIncident(incident)}
+        {incident.pendingCorrection && ' · corrección pedida, pendiente de respuesta'}
+      </p>
+      <div className="flex flex-wrap gap-x-4">
+        <Link href={workdayLink(incident.date, incident.employeeId)} className={actionCls}>
+          Ver jornada
+        </Link>
+        {usesShifts && incident.plannedStart && (
+          <Link href={`/dashboard/turnos/planificador?${shiftParams}`} className={actionCls}>
+            Cambiar turno
+          </Link>
+        )}
+        {usesShifts && incident.type === 'SIN_ENTRADA' && (
+          <Link href="/dashboard/turnos/ausencias" className={actionCls}>
+            Registrar ausencia
+          </Link>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function IncidentGroup({ title, help, incidents }: { title: string; help: string; incidents: TeamIncident[] }) {
+  const { isEnabled } = useModules();
+  if (incidents.length === 0) return null;
+  return (
+    <div className={cardCls}>
+      <h4 className="font-semibold">
+        {title} ({incidents.length})
+      </h4>
+      <p className="mb-1 text-sm text-[var(--on-surface-variant)]">{help}</p>
+      <ul className="divide-y divide-[var(--outline-variant)]">
+        {incidents.map((incident) => (
+          <IncidentRow
+            key={`${incident.employeeId}:${incident.key}`}
+            incident={incident}
+            usesShifts={isEnabled('turnos')}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Todo lo que gerencia tiene que mirar del personal, en una sola lista. */
+export function CheckInIncidentsPanel() {
+  const { allowed, data, isError, isFetching, refetch } = useTeamIncidents();
+  const { isEnabled } = useModules();
+  if (!allowed) return null;
+
+  const toApprove = data ? data.requests.length + data.reviewPunches.length : 0;
+  const isEmpty = data && data.current.length + data.toFix.length + toApprove === 0;
+  return (
+    <section>
+      <h3 className="mb-3 text-lg font-semibold">Incidencias</h3>
+      <div className="space-y-3">
+        {isError && (
+          <div className={`${cardCls} flex flex-wrap items-center justify-between gap-3`} role="alert">
+            <p className="flex items-center gap-2 text-[var(--error)]">
+              <CircleAlert aria-hidden className="h-5 w-5 shrink-0" />
+              {data
+                ? 'No se han podido actualizar. Estás viendo los últimos datos cargados.'
+                : 'No se han podido cargar las incidencias.'}
+            </p>
+            <button type="button" onClick={() => refetch()} disabled={isFetching} className={secondaryBtnCls}>
+              <RotateCw aria-hidden className="h-4 w-4" /> Reintentar
+            </button>
+          </div>
+        )}
+        {!data && !isError && <p className="text-[var(--on-surface-variant)]">Cargando…</p>}
+        {isEmpty && !isError && (
+          <p className={`${cardCls} flex items-center gap-2`}>
+            <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-[var(--on-surface-variant)]" />
+            Sin incidencias
+          </p>
+        )}
+        {data && (
+          <>
+            <IncidentGroup title="Ahora" help="Está pasando en este momento." incidents={data.current} />
+            <IncidentGroup
+              title="Por corregir"
+              help="Último mes. Al corregir la jornada, el turno o la ausencia, desaparece de la lista."
+              incidents={data.toFix}
+            />
+            {toApprove > 0 && (
+              <div className="space-y-3">
+                <h4 className="font-semibold">Por aprobar ({toApprove})</h4>
+                {data.requests.map((request) => (
+                  <RequestCard key={request.id} adjustment={request} />
+                ))}
+                {data.reviewPunches.length > 0 && (
+                  <div className={cardCls}>
+                    <p className="text-sm text-[var(--on-surface-variant)]">
+                      Fichajes guardados con su hora que hay que comprobar con la persona. Para cambiar la hora, usa
+                      Registro de jornada → Equipo.
+                    </p>
+                    <ul className="divide-y divide-[var(--outline-variant)]">
+                      {data.reviewPunches.map((punch) => (
+                        <ReviewRow key={punch.id} punch={punch} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {isEnabled('turnos') && (
+          <p className="text-sm text-[var(--on-surface-variant)]">
+            Sin un turno publicado, ChefChek no puede saber si alguien ha olvidado fichar la entrada.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

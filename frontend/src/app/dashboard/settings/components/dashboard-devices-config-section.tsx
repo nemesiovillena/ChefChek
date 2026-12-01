@@ -8,7 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DASHBOARD_TEMPLATES,
   FULL_DASHBOARD_WIDGETS,
+  allowedWidgets,
   cloneLayout,
+  newSlot,
   type DashboardLayout,
   type SharedDeviceLayout,
 } from '@/features/dashboard-layout/dashboard-widgets';
@@ -120,7 +122,13 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
   const reset = useResetDeviceLayout();
   // Sin configurar: se parte de lo que ve hoy (todo) con su nombre de título.
   const [draft, setDraft] = useState<DashboardLayout>(
-    cloneLayout(device.layout ?? { title: device.name, widgets: FULL_DASHBOARD_WIDGETS }),
+    cloneLayout(
+      device.layout ?? {
+        title: device.name,
+        // El inicio completo de administración ya enseña Personal arriba.
+        widgets: allowedWidgets([{ ...newSlot('personal'), cols: 3 }, ...FULL_DASHBOARD_WIDGETS], device.kind),
+      },
+    ),
   );
   const busy = save.isPending || reset.isPending;
 
@@ -165,7 +173,9 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
           <button
             key={t.name}
             type="button"
-            onClick={() => setDraft(cloneLayout(t.layout))}
+            onClick={() =>
+              setDraft(cloneLayout({ ...t.layout, widgets: allowedWidgets(t.layout.widgets, device.kind) }))
+            }
             className="rounded-full border border-[var(--outline-variant)] px-3 py-1 hover:border-[var(--primary)] hover:text-[var(--primary)]"
           >
             {t.name}
@@ -175,6 +185,7 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
 
       <DashboardWidgetSortableList
         widgets={draft.widgets}
+        adminScreen={device.kind === 'admin'}
         onChange={(widgets) => setDraft((d) => ({ ...d, widgets }))}
       />
 

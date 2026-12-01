@@ -84,6 +84,7 @@ export class AttendanceIncidentsService {
               date: true,
               startTime: true,
               endTime: true,
+              locationId: true,
             },
           })
         : [],
