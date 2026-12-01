@@ -25,9 +25,9 @@ hotfix/* ─────────────────────┘
 
 1. Crear rama `feature/<scope>-<desc>` desde `develop`.
 2. Trabajar con commits convencionales.
-3. Abrir PR a `develop`. CI (backend-ci + frontend-ci) debe pasar.
+3. Abrir PR a `develop`. Debe pasar la CI de la parte modificada (backend-ci, frontend-ci o ambas). Un cambio solo de documentación no la ejecuta.
 4. Merge a `develop`.
-5. Periódicamente, PR `develop → main`. CI pasa.
+5. Periódicamente, PR `develop → main`. La CI de las partes modificadas debe pasar antes del merge: no se repite después en `main`, así que no se deben subir cambios directamente a `main`.
 6. Al mergear a `main`, el workflow `Release` corta un tag `vYYYYMMDD-<sha>` y una GitHub Release con notas autogeneradas.
 
 ## Commits convencionales
@@ -49,8 +49,8 @@ El workflow `Release` actual genera tags `vYYYYMMDD-<sha>` por simplicidad. Para
 
 Workflows en `.github/workflows/`:
 
-- **backend-ci.yml** — push/PR a `main`/`develop`: `bun install --frozen-lockfile`, `prisma generate`, lint, build, unit tests.
-- **frontend-ci.yml** — push/PR a `main`/`develop`: `bun install --frozen-lockfile`, lint (no bloqueante mientras haya deuda), build.
+- **backend-ci.yml** — PR a `main`/`develop` y push a `develop`, solo si cambia `backend/` o el propio workflow: `bun install --frozen-lockfile`, `prisma generate`, lint, build, unit tests.
+- **frontend-ci.yml** — PR a `main`/`develop` y push a `develop`, solo si cambia `frontend/` o el propio workflow: `bun install --frozen-lockfile`, lint (no bloqueante mientras haya deuda), build.
 - **deploy.yml** (`Release`) — push a `main`: crea tag + GitHub Release. El despliegue a Dokploy está diferido.
 
 bun está fijado a `1.3.14` en los workflows (`oven-sh/setup-bun@v2`) para reproducibilidad.

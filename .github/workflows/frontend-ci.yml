@@ -1,10 +1,24 @@
 name: Frontend CI
 
+# No se repite en el push a main: el PR de release ya lo ha probado.
+# Si frontend pasa a depender de archivos de otra carpeta, añadirla a `paths`.
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+
+# Un commit nuevo en un PR cancela su ejecución anterior. Los push usan un
+# grupo único (run_id) y nunca se cancelan entre sí.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 defaults:
   run:
