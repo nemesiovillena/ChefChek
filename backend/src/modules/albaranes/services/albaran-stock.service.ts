@@ -6,6 +6,7 @@ import { ProductSupplierOffersService } from "../../products/product-supplier-of
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
 import { LotService } from "./lot.service";
 import { LineStatus, LineMatchStatus } from "@prisma/client";
+import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 
 /**
@@ -321,18 +322,17 @@ export class AlbaranStockService {
     }
 
     const lineQuantity = Number(line.quantity);
-    let lineUnitPrice = Number(line.unitPrice);
-    // Opt-in del usuario: si activó "aplicar descuento al coste" y la línea
-    // trae el importe neto del papel (con descuento), el coste real por
-    // unidad es totalPrice/qty, no el bruto. Sin descuento o sin opt-in,
-    // comportamiento idéntico al anterior (precio bruto).
-    if (
-      albaran.applyDiscountToCost &&
-      line.totalPrice !== null &&
-      lineQuantity > 0
-    ) {
-      lineUnitPrice = Number(line.totalPrice) / lineQuantity;
-    }
+    const lineCost = (discountPercentage?: number | null) =>
+      resolveAlbaranLineCost({
+        applyDiscountToCost: !!albaran.applyDiscountToCost,
+        quantity: lineQuantity,
+        unitPrice: Number(line.unitPrice),
+        totalPrice:
+          line.totalPrice === null || line.totalPrice === undefined
+            ? null
+            : Number(line.totalPrice),
+        discountPercentage,
+      });
     const lineUnit = line.unit || "kilo";
 
     if (line.matchedProductId) {
@@ -361,6 +361,7 @@ export class AlbaranStockService {
       }
 
       const currentPrice = Number(product.purchasePrice);
+      const lineUnitPrice = lineCost(product.discountPercentage);
 
       // Un artículo creado inline durante la revisión de ESTE albarán ya
       // guarda purchasePrice POR FORMATO (el formulario convierte el
@@ -568,7 +569,10 @@ export class AlbaranStockService {
         );
       }
     } else {
-      // NUEVO product - create product, update line, and add stock
+      // NUEVO product - create product, update line, and add stock.
+      // Con neto 0 o negativo no hay precio pagado: nace con el unitario.
+      const netCost = lineCost();
+      const lineUnitPrice = netCost > 0 ? netCost : Number(line.unitPrice);
       const newProduct = await tx.product.create({
         data: {
           tenantId,

@@ -52,7 +52,7 @@ export class UpdateAlbaranDto {
 
   @ApiPropertyOptional({
     description:
-      "Opt-in: al confirmar, aplicar el descuento de línea al coste/escandallos",
+      "Al confirmar, usar el neto del papel como coste en las líneas con descuento (activado por defecto)",
   })
   @IsOptional()
   @IsBoolean()

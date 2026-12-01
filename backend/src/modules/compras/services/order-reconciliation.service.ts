@@ -243,6 +243,7 @@ export class OrderReconciliationService {
         unitsPerFormat: true,
         referenceUnit: true,
         avgUnitWeight: true,
+        unitSize: true,
       },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
@@ -309,6 +310,7 @@ export class OrderReconciliationService {
           unitsPerFormat: 1,
           referenceUnit: null as string | null,
           avgUnitWeight: null as number | null,
+          unitSize: 1,
         };
         const acc = receivedByProduct.get(l.productId)!;
         // Formato sin unidad fiable en el albarán: decide si el número son
@@ -341,6 +343,7 @@ export class OrderReconciliationService {
                 expectedPrice: l.expectedPrice,
                 unitsPerFormat: product.unitsPerFormat,
                 avgUnitWeight: product.avgUnitWeight,
+                unitSize: product.unitSize,
               }) ?? legacy)
             : legacy;
         if (
