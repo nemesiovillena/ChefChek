@@ -228,7 +228,12 @@ export class BackupDestinationsService {
       create: { tenantId, provider: "BUNNY", createdBy: userId, ...data },
       update: data,
     });
-    const changedTarget = !existing || !sameZone || Boolean(input.password);
+    // También el correo: quien lo cambie se quedaría con los avisos.
+    const changedTarget =
+      !existing ||
+      !sameZone ||
+      Boolean(input.password) ||
+      existing.alertEmail !== alertEmail;
     if (changedTarget) {
       await this.alerts.configChanged(
         tenantId,

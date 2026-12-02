@@ -158,9 +158,16 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
     });
     fetchMock.mockClear();
 
+    alerts.configChanged.mockClear();
     await connect({ password: undefined, alertEmail: "avisos@example.com" });
     expect(fetchMock.mock.calls[0][1].headers.AccessKey).toBe(
       "contraseña-zona",
+    );
+    // Cambiar solo el correo de avisos también avisa.
+    expect(alerts.configChanged).toHaveBeenCalledWith(
+      "t1",
+      "u1",
+      "BUNNY_CHANGED",
     );
     await expect(
       connect({ password: undefined, zoneName: "otra-zona" }),
