@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import { MANAGER_ONLY_ALERT_TYPES } from "../core/notifications.service";
 import {
   CreateTemperatureControlDto,
   RecordTemperatureDto,
@@ -317,7 +318,10 @@ export class AppccService {
   }
 
   async getAlerts(tenantId: string, filters?: any): Promise<any[]> {
-    const where: any = { tenantId };
+    const where: any = {
+      tenantId,
+      NOT: { type: { in: [...MANAGER_ONLY_ALERT_TYPES] } },
+    };
 
     if (filters?.type) {
       where.type = filters.type;
@@ -449,6 +453,7 @@ export class AppccService {
     data.alerts = await this.prisma.alert.findMany({
       where: {
         tenantId,
+        NOT: { type: { in: [...MANAGER_ONLY_ALERT_TYPES] } },
         createdAt: {
           gte: startDate,
           lte: endDate,

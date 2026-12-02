@@ -14,6 +14,7 @@ import { useInvalidateQueries } from '@/hooks/use-api';
 import { BackupList } from './components/backup-list';
 import { BackupRestoreFile } from './components/backup-restore-file';
 import { BackupJobProgress } from './components/backup-job-progress';
+import { ServerBackupPanel } from './components/server-backup-panel';
 
 const ADMIN_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
 
@@ -111,6 +112,8 @@ export default function BackupsPage() {
           Crear copia
         </button>
       </div>
+
+      <ServerBackupPanel baseUrl={baseUrl} />
 
       {exportJobId && (
         <div className="mb-4">

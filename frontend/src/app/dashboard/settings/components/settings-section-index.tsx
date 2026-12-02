@@ -40,6 +40,7 @@ export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'modulos', label: 'Módulos' },
   { id: 'check-in', label: 'Check-in', moduleId: 'check-in', managerOnly: true },
   { id: 'avisos', label: 'Avisos', moduleId: 'check-in', pushOnly: true },
+  { id: 'copias-seguridad', label: 'Copias de seguridad', managerOnly: true },
   { id: 'permisos', label: 'Permisos por rol', managerOnly: true },
   { id: 'pantallas', label: 'Pantallas de inicio', managerOnly: true },
 ];
