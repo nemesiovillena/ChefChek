@@ -10,7 +10,22 @@ import {
   QRScanEvent,
   MenuEvent,
   NotificationEvent,
+  NotificationSignal,
+  OrderSignal,
 } from "./types/events";
+
+/**
+ * Lo que sale por el socket. Las salas reúnen a todo el tenant (o a quien pida
+ * unirse), así que nunca llevan textos, precios ni datos de pedidos: el
+ * cliente recarga por la API, que aplica los permisos de cada rol.
+ */
+function toNotificationSignal(event: NotificationEvent): NotificationSignal {
+  return { id: event.id, createdAt: event.createdAt };
+}
+
+function toOrderSignal(order: OrderEvent): OrderSignal {
+  return { id: order.id, status: order.status, createdAt: order.createdAt };
+}
 
 @Injectable()
 export class WebSocketService {
@@ -37,8 +52,12 @@ export class WebSocketService {
 
   // Order Events
   broadcastOrderCreated(order: OrderEvent) {
-    this.gateway.broadcastToKitchen(order.tenantId, "orderCreated", order);
-    this.gateway.broadcastToTenant(order.tenantId, "notification", {
+    this.gateway.broadcastToKitchen(
+      order.tenantId,
+      "orderCreated",
+      toOrderSignal(order),
+    );
+    this.broadcastNotification({
       id: `notification-${order.id}-${Date.now()}`,
       type: "INFO",
       title: "Nueva orden creada",
@@ -51,13 +70,25 @@ export class WebSocketService {
   }
 
   broadcastOrderUpdated(order: OrderEvent) {
-    this.gateway.broadcastToKitchen(order.tenantId, "orderUpdated", order);
-    this.gateway.broadcastToDashboard(order.tenantId, "orderUpdated", order);
+    this.gateway.broadcastToKitchen(
+      order.tenantId,
+      "orderUpdated",
+      toOrderSignal(order),
+    );
+    this.gateway.broadcastToDashboard(
+      order.tenantId,
+      "orderUpdated",
+      toOrderSignal(order),
+    );
   }
 
   broadcastOrderApproved(order: OrderEvent) {
-    this.gateway.broadcastToKitchen(order.tenantId, "orderApproved", order);
-    this.gateway.broadcastToTenant(order.tenantId, "notification", {
+    this.gateway.broadcastToKitchen(
+      order.tenantId,
+      "orderApproved",
+      toOrderSignal(order),
+    );
+    this.broadcastNotification({
       id: `notification-${order.id}-${Date.now()}`,
       type: "SUCCESS",
       title: "Orden aprobada",
@@ -70,8 +101,12 @@ export class WebSocketService {
   }
 
   broadcastOrderRejected(order: OrderEvent) {
-    this.gateway.broadcastToKitchen(order.tenantId, "orderRejected", order);
-    this.gateway.broadcastToTenant(order.tenantId, "notification", {
+    this.gateway.broadcastToKitchen(
+      order.tenantId,
+      "orderRejected",
+      toOrderSignal(order),
+    );
+    this.broadcastNotification({
       id: `notification-${order.id}-${Date.now()}`,
       type: "WARNING",
       title: "Orden rechazada",
@@ -128,7 +163,7 @@ export class WebSocketService {
     this.gateway.broadcastToDashboard(alert.tenantId, "productionAlert", alert);
 
     if (alert.severity === "CRITICAL") {
-      this.gateway.broadcastToTenant(alert.tenantId, "notification", {
+      this.broadcastNotification({
         id: `notification-${alert.id}-${Date.now()}`,
         type: "ERROR",
         title: "Alerta de producción crítica",
@@ -148,7 +183,7 @@ export class WebSocketService {
   // Stock Events
   broadcastStockLow(alert: StockAlertEvent) {
     this.gateway.broadcastToDashboard(alert.tenantId, "stockLow", alert);
-    this.gateway.broadcastToTenant(alert.tenantId, "notification", {
+    this.broadcastNotification({
       id: `notification-${alert.id}-${Date.now()}`,
       type: "WARNING",
       title: "Stock bajo",
@@ -163,7 +198,7 @@ export class WebSocketService {
   broadcastStockCritical(alert: StockAlertEvent) {
     this.gateway.broadcastToKitchen(alert.tenantId, "stockCritical", alert);
     this.gateway.broadcastToDashboard(alert.tenantId, "stockCritical", alert);
-    this.gateway.broadcastToTenant(alert.tenantId, "notification", {
+    this.broadcastNotification({
       id: `notification-${alert.id}-${Date.now()}`,
       type: "ERROR",
       title: "Stock crítico",
@@ -190,7 +225,7 @@ export class WebSocketService {
 
   broadcastMenuPublished(menu: MenuEvent) {
     this.gateway.broadcastToTenant(menu.tenantId, "menuPublished", menu);
-    this.gateway.broadcastToTenant(menu.tenantId, "notification", {
+    this.broadcastNotification({
       id: `notification-${menu.id}-${Date.now()}`,
       type: "SUCCESS",
       title: "Menú publicado",
@@ -207,12 +242,16 @@ export class WebSocketService {
     this.gateway.broadcastToTenant(
       notification.tenantId,
       "notification",
-      notification,
+      toNotificationSignal(notification),
     );
   }
 
   sendNotificationToUser(userId: string, notification: NotificationEvent) {
-    this.gateway.sendToUser(userId, "notification", notification);
+    this.gateway.sendToUser(
+      userId,
+      "notification",
+      toNotificationSignal(notification),
+    );
   }
 
   broadcastError(tenantId: string, error: { message: string; code?: string }) {
