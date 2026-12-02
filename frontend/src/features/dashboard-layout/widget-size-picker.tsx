@@ -26,7 +26,7 @@ export function WidgetSizePicker({
   if (HEADER_ONLY_WIDGETS.has(slot.id)) return null;
   const label = WIDGET_LABELS.get(slot.id);
   const selectClass =
-    'h-8 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-1 text-sm text-[var(--on-surface)] [color-scheme:light_dark]';
+    'h-8 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-1 text-sm text-[var(--on-surface)]';
 
   return (
     <span className={`flex shrink-0 items-center gap-1 text-xs text-[var(--on-surface-variant)] ${className}`}>

@@ -112,21 +112,21 @@ export function SictedTemplateEditor({ template, onSaved, onCancel }: SictedTemp
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Nombre de la plantilla" className={inputCls} />
         <input value={form.area} onChange={(e) => set('area', e.target.value)} placeholder="Área (ej. Cocina)" className={inputCls} />
-        <select value={form.kind} onChange={(e) => set('kind', e.target.value as ChecklistTemplateInput['kind'])} className={inputCls} style={{ colorScheme: 'light dark' }}>
+        <select value={form.kind} onChange={(e) => set('kind', e.target.value as ChecklistTemplateInput['kind'])} className={inputCls}>
           {CHECKLIST_KINDS.map((k) => (
             <option key={k} value={k}>
               {CHECKLIST_KIND_LABELS[k]}
             </option>
           ))}
         </select>
-        <select value={form.mode} onChange={(e) => set('mode', e.target.value as ChecklistTemplateInput['mode'])} className={inputCls} style={{ colorScheme: 'light dark' }}>
+        <select value={form.mode} onChange={(e) => set('mode', e.target.value as ChecklistTemplateInput['mode'])} className={inputCls}>
           {CHECKLIST_MODES.map((m) => (
             <option key={m} value={m}>
               {CHECKLIST_MODE_LABELS[m]}
             </option>
           ))}
         </select>
-        <select value={form.frequency} onChange={(e) => set('frequency', e.target.value as ChecklistTemplateInput['frequency'])} className={inputCls} style={{ colorScheme: 'light dark' }}>
+        <select value={form.frequency} onChange={(e) => set('frequency', e.target.value as ChecklistTemplateInput['frequency'])} className={inputCls}>
           {CHECKLIST_FREQUENCIES.map((f) => (
             <option key={f} value={f}>
               {CHECKLIST_FREQUENCY_LABELS[f]}

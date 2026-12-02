@@ -58,7 +58,6 @@ export default function SictedRegistrosPage() {
             value={templateId}
             onChange={(e) => setTemplateId(e.target.value)}
             className="mt-1 min-h-[44px] rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 text-base"
-            style={{ colorScheme: 'light dark' }}
           >
             <option value="">Elige una plantilla…</option>
             {(templates ?? []).map((t) => (
@@ -75,7 +74,6 @@ export default function SictedRegistrosPage() {
             value={month}
             onChange={(e) => setMonth(e.target.value)}
             className="mt-1 min-h-[44px] rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 text-base"
-            style={{ colorScheme: 'light dark' }}
           />
         </label>
       </div>

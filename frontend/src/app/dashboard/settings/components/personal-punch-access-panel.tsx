@@ -81,7 +81,7 @@ function PersonalPunchAccessList() {
                 </span>
                 <input
                   type="checkbox"
-                  className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--primary)] [color-scheme:light_dark] disabled:opacity-40"
+                  className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--primary)] disabled:opacity-40"
                   checked={employee.allowPersonalPunch}
                   disabled={update.isPending}
                   onChange={() => toggle(employee)}

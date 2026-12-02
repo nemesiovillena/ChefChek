@@ -35,7 +35,7 @@ export function SictedSuppliersEvidenceTab() {
     <div>
       <label className="mb-4 block text-sm">
         <span className="block text-[var(--on-surface-variant)]">Mes</span>
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} mt-1`} style={{ colorScheme: 'light dark' }} />
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} mt-1`} />
       </label>
 
       {isLoading || !evidence ? (

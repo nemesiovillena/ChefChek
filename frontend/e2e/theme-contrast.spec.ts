@@ -163,6 +163,42 @@ for (const theme of ["dark", "light"] as const) {
     });
   }
 
+  for (const system of ["dark", "light"] as const) {
+    test(`los campos nativos siguen la app en ${theme} con el sistema en ${system}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: system });
+      await openPage(page, "/dashboard/sicted/registros", theme);
+      // Campos reales de la pantalla: un ajuste en línea pisaría la regla global.
+      for (const selector of ["select", 'input[type="month"]']) {
+        await expect(page.locator(selector).first()).toHaveCSS(
+          "color-scheme",
+          theme,
+        );
+      }
+
+      // El resto de tipos, sin clases propias, para comprobar la regla global.
+      for (const type of [
+        "date",
+        "datetime-local",
+        "time",
+        "month",
+        "checkbox",
+        "radio",
+      ]) {
+        const scheme = await page.evaluate((inputType) => {
+          const input = document.createElement("input");
+          input.type = inputType;
+          document.body.append(input);
+          const value = getComputedStyle(input).colorScheme;
+          input.remove();
+          return value;
+        }, type);
+        expect(scheme, type).toBe(theme);
+      }
+    });
+  }
+
   test(`receta: los botones sobre la foto se ven con la app en ${theme}`, async ({
     page,
   }) => {

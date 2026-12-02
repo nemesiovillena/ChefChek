@@ -50,7 +50,6 @@ export default function ResponsibleField({
         <span className={labelClass}>{label}</span>
         <select
           className={fieldClass}
-          style={{ colorScheme: 'light dark' }}
           value={selectValue}
           onChange={(e) => {
             const v = e.target.value;

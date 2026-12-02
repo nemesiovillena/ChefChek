@@ -70,7 +70,6 @@ function SictedSupplierIncidentForm({ onSaved, onCancel }: { onSaved: () => void
         value={form.supplierId}
         onChange={(e) => set('supplierId', e.target.value)}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       >
         <option value="">
           {suppliersError
@@ -91,7 +90,6 @@ function SictedSupplierIncidentForm({ onSaved, onCancel }: { onSaved: () => void
         onChange={(e) => set('albaranId', e.target.value || undefined)}
         disabled={!form.supplierId}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       >
         <option value="">Albarán (opcional)…</option>
         {recentAlbaranes.map((a) => (
@@ -106,7 +104,6 @@ function SictedSupplierIncidentForm({ onSaved, onCancel }: { onSaved: () => void
           value={form.transportOk === undefined ? '' : String(form.transportOk)}
           onChange={(e) => set('transportOk', e.target.value === '' ? undefined : e.target.value === 'true')}
           className={inputCls}
-          style={{ colorScheme: 'light dark' }}
         >
           <option value="">¿Transporte correcto?</option>
           <option value="true">Sí</option>

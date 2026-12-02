@@ -50,7 +50,6 @@ function ActionForm({ planId, onSaved, onCancel }: { planId: string; onSaved: ()
         value={form.topic}
         onChange={(e) => setForm((p) => ({ ...p, topic: e.target.value as TrainingTopic }))}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       >
         {TRAINING_TOPICS.map((t) => (
           <option key={t} value={t}>
@@ -69,7 +68,6 @@ function ActionForm({ planId, onSaved, onCancel }: { planId: string; onSaved: ()
         value={form.plannedDate}
         onChange={(e) => setForm((p) => ({ ...p, plannedDate: e.target.value }))}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       />
       <input
         value={form.trainer ?? ''}

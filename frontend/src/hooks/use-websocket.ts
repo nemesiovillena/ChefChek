@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/auth.context';
 import { useAlerts } from './use-alerts';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
@@ -49,6 +50,9 @@ interface StockAlertItem extends StockAlertEvent {
   minimum?: number;
 }
 
+/** Agrupa las ráfagas de avisos (p. ej. un albarán con muchos precios) en una recarga. */
+const ALERTS_REFRESH_DELAY_MS = 500;
+
 // Hook for managing WebSocket notifications
 export function useWebSocketNotifications() {
   const auth = useAuth();
@@ -56,13 +60,9 @@ export function useWebSocketNotifications() {
   const { alerts, markAsRead: persistMarkAsRead } = useAlerts(50);
   const { canSee } = useSectionAccess();
   const canViewCostAlerts = canSee('recipes.cost');
-  // Solo las recibidas en vivo por WebSocket durante esta sesión — el
-  // histórico persistido llega vía `alerts` (React Query) y se combina más
-  // abajo como estado derivado, sin duplicarlo en un useState propio.
-  const [wsNotifications, setWsNotifications] = useState<NotificationEvent[]>([]);
+  const queryClient = useQueryClient();
   // Overlay optimista de "leído": solo lo puebla el usuario al hacer click
-  // (nunca un efecto), cubre tanto notificaciones ya persistidas como las
-  // recién llegadas por WebSocket que aún no reflejó el próximo GET /alerts.
+  // (nunca un efecto), hasta que lo refleje el próximo GET /alerts.
   const [locallyReadIds, setLocallyReadIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -70,69 +70,51 @@ export function useWebSocketNotifications() {
       return;
     }
 
-    const wsClient = getWebSocketClient(auth);
+    // El aviso en vivo solo indica que hay que recargar GET /alerts, que es
+    // quien decide qué ve cada usuario. Con `subscribe`, porque este efecto se ejecuta antes de
+    // que AuthProvider abra el socket y `onNotification` no se engancharía.
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = getWebSocketClient(auth).subscribe('notification', () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['alerts'] });
+      }, ALERTS_REFRESH_DELAY_MS);
+    });
 
-    // Listen for new notifications
-    const notificationHandler = (notification: NotificationEvent) => {
-      setWsNotifications((prev) => {
-        if (prev.some((n) => n.id === notification.id)) {
-          return prev;
-        }
-        // Limit to last 50 notifications to prevent memory leaks
-        return [notification, ...prev].slice(0, 50);
-      });
-
-      // Show browser notification if permission granted
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(notification.title, {
-          body: notification.message,
-          icon: '/favicon.ico',
-          tag: notification.id,
-          data: notification.actionUrl,
-        });
-      }
-    };
-
-    wsClient.onNotification(notificationHandler);
-
-    // Clean up listeners on unmount
     return () => {
-      wsClient.off('notification', asOffHandler(notificationHandler));
-      setWsNotifications([]);
+      clearTimeout(refreshTimer);
+      unsubscribe();
       setLocallyReadIds(new Set());
     };
-  }, [auth, isAuthenticated, sessionId]);
+  }, [auth, isAuthenticated, sessionId, queryClient]);
 
-  // Combina lo recibido en vivo con el histórico persistido (GET /alerts,
-  // sobrevive a un refresh) y aplica el overlay optimista de lectura.
-  // Puramente derivado del render — nada de esto vive en un efecto.
-  const notifications = useMemo(() => {
-    const wsIds = new Set(wsNotifications.map((n) => n.id));
-    const persisted: NotificationEvent[] = alerts
-      .filter((a) => !wsIds.has(a.id))
-      .map((a) => ({
-        id: a.id,
-        type: a.type,
-        title: a.title,
-        message: a.message,
-        createdAt: new Date(a.createdAt),
-        tenantId: a.tenantId,
-        read: a.read,
-        timestamp: new Date(a.createdAt),
-        entityType: a.entityType,
-        entityId: a.entityId,
-      }));
-
-    return [...wsNotifications, ...persisted]
-      .filter(
-        (n) =>
-          canViewCostAlerts ||
-          !COST_ALERT_TITLE_PREFIXES.some((p) => (n.title ?? '').startsWith(p)),
-      )
-      .map((n) => (locallyReadIds.has(n.id) ? { ...n, read: true } : n))
-      .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())
-      .slice(0, 50);
-  }, [wsNotifications, alerts, locallyReadIds, canViewCostAlerts]);
+  // Alertas del servidor con el overlay optimista de lectura. Puramente
+  // derivado del render — nada de esto vive en un efecto.
+  const notifications = useMemo(
+    () =>
+      alerts
+        .map(
+          (a): NotificationEvent => ({
+            id: a.id,
+            type: a.type,
+            title: a.title,
+            message: a.message,
+            createdAt: new Date(a.createdAt),
+            tenantId: a.tenantId,
+            read: a.read || locallyReadIds.has(a.id),
+            timestamp: new Date(a.createdAt),
+            entityType: a.entityType,
+            entityId: a.entityId,
+          }),
+        )
+        .filter(
+          (n) =>
+            canViewCostAlerts ||
+            !COST_ALERT_TITLE_PREFIXES.some((p) => (n.title ?? '').startsWith(p)),
+        )
+        .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime()),
+    [alerts, locallyReadIds, canViewCostAlerts],
+  );
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -155,17 +137,11 @@ export function useWebSocketNotifications() {
     });
   }, [notifications, persistMarkAsRead]);
 
-  const clearNotifications = useCallback(() => {
-    setWsNotifications([]);
-    setLocallyReadIds(new Set());
-  }, []);
-
   return {
     notifications,
     unreadCount,
     markAsRead,
     markAllAsRead,
-    clearNotifications,
   };
 }
 
