@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { AbsenceStatus, ShiftStatus } from "@prisma/client";
+import { AbsenceStatus, PunchType, ShiftStatus } from "@prisma/client";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { AdjustmentsService } from "../../check-in/services/adjustments.service";
 import { CheckInSettingsService } from "../../check-in/services/check-in-settings.service";
@@ -25,6 +25,10 @@ export interface TeamAttendanceIncident extends AttendanceIncident {
   employeeName: string;
   /** Ya hay una corrección pedida, sin resolver, que afecta a esta incidencia. */
   pendingCorrection: boolean;
+  /** Fichajes implicados, en orden: para revisarla sin abrir la jornada. */
+  punches: { type: PunchType; occurredAt: Date }[];
+  /** Zona horaria del centro de la persona, para enseñar las horas. */
+  timezone: string;
 }
 
 /**
@@ -135,6 +139,10 @@ export class AttendanceIncidentsService {
           ...incident,
           employeeId: employee.id,
           employeeName: fullName(employee),
+          timezone,
+          punches: (punches.get(employee.id) ?? [])
+            .filter((punch) => incident.punchIds.includes(punch.id))
+            .map(({ type, occurredAt }) => ({ type, occurredAt })),
           pendingCorrection: pending.some(
             (a) =>
               (a.targetPunchId !== null &&

@@ -476,6 +476,10 @@ export interface TeamIncident {
   durationMinutes: number | null;
   ongoing: boolean;
   pendingCorrection: boolean;
+  /** Fichajes implicados, en orden; vacío si no fichó nada. */
+  punches: { type: PunchType; occurredAt: string }[];
+  /** Zona horaria del centro de la persona. */
+  timezone: string;
 }
 
 /** Semana de un centro sin turnos publicados o con borradores por publicar. */
