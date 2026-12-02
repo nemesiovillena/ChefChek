@@ -51,7 +51,6 @@ export function SictedIncidentForm({ kind, onSaved, onCancel }: SictedIncidentFo
         value={form.assetId ?? ''}
         onChange={(e) => set('assetId', e.target.value || undefined)}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       >
         <option value="">Equipo (opcional)…</option>
         {(assets ?? []).map((a) => (

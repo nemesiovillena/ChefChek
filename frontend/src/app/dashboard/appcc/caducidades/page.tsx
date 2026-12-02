@@ -200,7 +200,6 @@ export default function CaducidadesPage() {
               resetPaging();
             }}
             className="mt-1 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base"
-            style={{ colorScheme: 'light dark' }}
           >
             <option value="">Todos</option>
             <option value="ELABORATED">Elaboraciones</option>
@@ -241,7 +240,6 @@ export default function CaducidadesPage() {
               resetPaging();
             }}
             className="mt-1 w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base md:w-auto"
-            style={{ colorScheme: 'light dark' }}
           >
             <option value="active">Activas</option>
             <option value="retired">Retiradas (consumidas/desechadas)</option>

@@ -90,7 +90,6 @@ export default function EtiquetadoListPage() {
               setPage(1);
             }}
             className="mt-1 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base"
-            style={{ colorScheme: 'light dark' }}
           >
             <option value="">Todos</option>
             <option value="ELABORATED">Plato elaborado</option>

@@ -2,14 +2,16 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, ChevronRight, Circle, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, Circle, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
 import { useSictedMyAreas, useSictedRunsToday } from '@/hooks/use-sicted';
 import {
   CHECKLIST_FREQUENCIES,
   CHECKLIST_MODE_LABELS,
   formatPeriodKey,
+  missingRequiredItems,
   type ChecklistFrequency,
+  type ChecklistRunDetail,
   type ChecklistRunSummary,
 } from '@/lib/sicted-types';
 import { SictedRunChecklist } from '../components/sicted-run-checklist';
@@ -39,6 +41,13 @@ export default function SictedHoyPage() {
   const { data: myAreas, isLoading: areasLoading } = useSictedMyAreas();
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [showAllAreas, setShowAllAreas] = useState(false);
+  // Última hoja guardada a medias: el aviso sigue en la lista hasta cerrarlo o abrir otra hoja.
+  const [partialRun, setPartialRun] = useState<ChecklistRunDetail | null>(null);
+
+  const openRun = (runId: string) => {
+    setPartialRun(null);
+    setSelectedRunId(runId);
+  };
 
   if (authLoading || isLoading || areasLoading) {
     return (
@@ -63,7 +72,8 @@ export default function SictedHoyPage() {
           runId={selectedRunId}
           confirmValidate
           onSupervised={() => setSelectedRunId(null)}
-          onSaved={() => {
+          onSaved={(saved) => {
+            setPartialRun(missingRequiredItems(saved).length > 0 ? saved : null);
             setSelectedRunId(null);
             window.scrollTo({ top: 0 });
           }}
@@ -117,6 +127,15 @@ export default function SictedHoyPage() {
         </div>
       )}
 
+      {/* Si otro equipo ya la completó, la lista actualizada la da por hecha y el aviso sobra. */}
+      {partialRun && pending.some((run) => run.id === partialRun.id) && (
+        <PartialSaveNotice
+          run={partialRun}
+          onComplete={() => openRun(partialRun.id)}
+          onDismiss={() => setPartialRun(null)}
+        />
+      )}
+
       {visibleRuns.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-[var(--outline-variant)] p-10 text-center text-[var(--on-surface-variant)]">
           {filterByArea ? 'No hay hojas pendientes en tus áreas.' : 'No hay hojas pendientes.'}
@@ -144,7 +163,7 @@ export default function SictedHoyPage() {
                   </h4>
                   <div className="space-y-2">
                     {areaRuns.map((run) => (
-                      <RunCard key={run.id} run={run} onOpen={() => setSelectedRunId(run.id)} />
+                      <RunCard key={run.id} run={run} onOpen={() => openRun(run.id)} />
                     ))}
                   </div>
                 </div>
@@ -159,13 +178,62 @@ export default function SictedHoyPage() {
               </h3>
               <div className="space-y-2">
                 {done.map((run) => (
-                  <RunCard key={run.id} run={run} onOpen={() => setSelectedRunId(run.id)} />
+                  <RunCard key={run.id} run={run} onOpen={() => openRun(run.id)} />
                 ))}
               </div>
             </section>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Aviso fijo tras guardar a medias: la notificación emergente dura 5 s y puede pasar desapercibida. */
+function PartialSaveNotice({
+  run,
+  onComplete,
+  onDismiss,
+}: {
+  run: ChecklistRunDetail;
+  onComplete: () => void;
+  onDismiss: () => void;
+}) {
+  const missing = missingRequiredItems(run);
+  return (
+    <div
+      role="status"
+      className="mb-6 mt-4 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4 text-[var(--on-surface)]"
+    >
+      <div className="flex items-start gap-3">
+        <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">
+            {run.snapshot.templateName}: guardada, pero{' '}
+            {missing.length === 1 ? 'falta 1 tarea' : `faltan ${missing.length} tareas`}
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-sm">
+            {missing.map((item) => (
+              <li key={item.id}>{item.label}</li>
+            ))}
+          </ul>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Cerrar aviso"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+        >
+          <X aria-hidden className="h-5 w-5" />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={onComplete}
+        className="mt-3 min-h-[44px] rounded-lg border border-[var(--primary)] px-4 font-medium text-[var(--primary)]"
+      >
+        Abrir la hoja
+      </button>
     </div>
   );
 }

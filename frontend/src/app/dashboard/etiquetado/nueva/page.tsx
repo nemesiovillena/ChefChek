@@ -429,7 +429,6 @@ export default function NuevaEtiquetaPage() {
                 />
                 <select
                   className={compactFieldClass}
-                  style={{ colorScheme: 'light dark' }}
                   aria-label="Receta"
                   value={recipeId ?? ''}
                   onChange={(e) => setRecipeId(e.target.value || null)}
@@ -535,7 +534,6 @@ export default function NuevaEtiquetaPage() {
                 <input
                   type="datetime-local"
                   className={`${fieldClass} h-10`}
-                  style={{ colorScheme: 'light dark' }}
                   value={preparedAt}
                   onChange={(e) => {
                     setPreparedAt(e.target.value);
@@ -677,7 +675,6 @@ export default function NuevaEtiquetaPage() {
                       <div>
                         <select
                           className={fieldClass}
-                          style={{ colorScheme: 'light dark' }}
                           value={ingredientLots[ing.productId] ?? ''}
                           onChange={(e) =>
                             setIngredientLots((m) => ({
@@ -742,7 +739,6 @@ export default function NuevaEtiquetaPage() {
                 <span className={labelClass}>Lote o compra del proveedor</span>
                 <select
                   className={fieldClass}
-                  style={{ colorScheme: 'light dark' }}
                   value={sourceRef}
                   onChange={(e) => {
                     setSourceRef(e.target.value);
@@ -810,7 +806,6 @@ export default function NuevaEtiquetaPage() {
                 <input
                   type="date"
                   className={fieldClass}
-                  style={{ colorScheme: 'light dark' }}
                   value={manufacturerExpiry}
                   onChange={(e) => setManufacturerExpiry(e.target.value)}
                 />

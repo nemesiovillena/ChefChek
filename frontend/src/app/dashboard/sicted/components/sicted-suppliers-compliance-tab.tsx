@@ -31,7 +31,7 @@ function TristateField({
   return (
     <label className="text-sm">
       <span className="mb-1 block text-[var(--on-surface-variant)]">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as ComplianceTristate)} className={inputCls} style={{ colorScheme: 'light dark' }}>
+      <select value={value} onChange={(e) => onChange(e.target.value as ComplianceTristate)} className={inputCls}>
         {COMPLIANCE_TRISTATE.map((t) => (
           <option key={t} value={t}>
             {COMPLIANCE_TRISTATE_LABELS[t]}

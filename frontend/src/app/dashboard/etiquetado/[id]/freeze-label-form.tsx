@@ -49,7 +49,6 @@ export default function FreezeLabelForm({ saving, onCancel, onSave }: Props) {
         <input
           type="datetime-local"
           className={fieldClass}
-          style={{ colorScheme: 'light dark' }}
           max={now}
           value={frozenAt}
           onChange={(e) => setFrozenAt(e.target.value)}
