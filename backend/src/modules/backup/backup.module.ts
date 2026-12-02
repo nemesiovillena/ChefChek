@@ -9,10 +9,19 @@ import { BackupRestoreService } from "./backup-restore.service";
 import { BackupIntrospectionService } from "./backup-introspection.service";
 import { BackupProgressRegistry } from "./backup-progress.registry";
 import { ServerBackupMonitorService } from "./server-backup-monitor.service";
+import { MailModule } from "../mail/mail.module";
+import { BackupDestinationsController } from "./destinations/backup-destinations.controller";
+import { BackupDestinationsService } from "./destinations/backup-destinations.service";
+import { BackupDestinationRunnerService } from "./destinations/backup-destination-runner.service";
+import { BackupDestinationAlertsService } from "./destinations/backup-destination-alerts.service";
 
 @Module({
-  imports: [PrismaModule, AuthModule],
-  controllers: [BackupController, SuperadminBackupController],
+  imports: [PrismaModule, AuthModule, MailModule],
+  controllers: [
+    BackupController,
+    SuperadminBackupController,
+    BackupDestinationsController,
+  ],
   providers: [
     BackupService,
     BackupExportService,
@@ -20,6 +29,9 @@ import { ServerBackupMonitorService } from "./server-backup-monitor.service";
     BackupIntrospectionService,
     BackupProgressRegistry,
     ServerBackupMonitorService,
+    BackupDestinationsService,
+    BackupDestinationRunnerService,
+    BackupDestinationAlertsService,
   ],
   exports: [BackupService],
 })

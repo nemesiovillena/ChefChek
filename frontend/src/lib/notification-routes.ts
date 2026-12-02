@@ -15,6 +15,7 @@ const ENTITY_ROUTES: Record<string, (id: string) => string> = {
   SCHEDULE_WEEK: () => '/dashboard/mi-espacio',
   // Aquí el estado sale arriba; Configuración es larga y su ancla falla al cargar.
   SERVER_BACKUP: () => '/dashboard/backups',
+  BACKUP_DESTINATION: () => '/dashboard/backups',
 };
 
 export function resolveNotificationRoute(

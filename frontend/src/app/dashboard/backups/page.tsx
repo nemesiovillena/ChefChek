@@ -13,6 +13,7 @@ import {
 import { useInvalidateQueries } from '@/hooks/use-api';
 import { BackupList } from './components/backup-list';
 import { BackupRestoreFile } from './components/backup-restore-file';
+import { BackupRestoreEncrypted } from './components/backup-restore-encrypted';
 import { BackupJobProgress } from './components/backup-job-progress';
 import { ServerBackupPanel } from './components/server-backup-panel';
 
@@ -130,6 +131,11 @@ export default function BackupsPage() {
       <div className="mb-6">
         <BackupRestoreFile baseUrl={baseUrl} onRestoreStarted={(id) => setRestoreJobId(id)} />
       </div>
+      {user?.role !== 'SUPERADMIN' && (
+        <div className="mb-6">
+          <BackupRestoreEncrypted baseUrl={baseUrl} onRestoreStarted={(id) => setRestoreJobId(id)} />
+        </div>
+      )}
 
       <BackupList
         baseUrl={baseUrl}

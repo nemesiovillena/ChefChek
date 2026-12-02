@@ -438,7 +438,7 @@ describe("AppccService", () => {
       expect(prismaService.alert.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            NOT: { type: { in: ["SERVER_BACKUP"] } },
+            NOT: { type: { in: ["SERVER_BACKUP", "BACKUP_DESTINATION"] } },
           }),
         }),
       );

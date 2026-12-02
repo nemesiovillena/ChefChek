@@ -82,6 +82,14 @@ export class BunnyStorageService implements OnModuleInit {
     return this.backupZone !== null;
   }
 
+  /** Las zonas de ChefChek no pueden usarse como destino de un restaurante. */
+  isChefChekZone(zoneName: string): boolean {
+    const name = zoneName.trim().toLowerCase();
+    return [this.imageZone, this.backupZone].some(
+      (zone) => zone?.zone.toLowerCase() === name,
+    );
+  }
+
   // ─────────────────────────────────────────────── Imágenes (zona pública)
 
   /**

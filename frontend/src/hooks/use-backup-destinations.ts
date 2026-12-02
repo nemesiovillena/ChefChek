@@ -1,0 +1,90 @@
+'use client';
+
+import { useApiMutation, useApiQuery, useInvalidateQueries } from './use-api';
+import { apiClient } from '@/lib/api-client';
+
+const BASE = '/v1/backup-destinations';
+const KEY = ['backup-destinations'];
+
+export interface BackupDestinationUpload {
+  id: string;
+  provider: 'BUNNY';
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
+  trigger: 'SCHEDULED' | 'MANUAL';
+  sizeBytes: string | null;
+  fileName: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface BackupDestinationsOverview {
+  regions: { id: string; label: string }[];
+  key: { recipient: string | null; confirmedAt: string | null; pending: boolean };
+  bunny: {
+    region: string;
+    zoneName: string;
+    alertEmail: string | null;
+    running: boolean;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    lastError: string | null;
+    connectedAt: string;
+  } | null;
+  uploads: BackupDestinationUpload[];
+  uploadedTotal: { count: number; bytes: string };
+}
+
+export interface CreatedBackupKey {
+  recipient: string;
+  recoveryKey: string;
+  fileContent: string;
+}
+
+export interface ConnectBunnyInput {
+  region: string;
+  zoneName: string;
+  password?: string;
+  alertEmail?: string;
+}
+
+/** Copias en la cuenta del propio restaurante (OWNER/ADMIN). */
+export function useBackupDestinations(enabled: boolean) {
+  return useApiQuery<BackupDestinationsOverview>(KEY, BASE, {
+    enabled,
+    // Mientras sube una copia, el estado cambia solo.
+    refetchInterval: (query) => (query.state.data?.bunny?.running ? 5000 : false),
+  });
+}
+
+function useDestinationMutation<TData, TVars>(path: string, method: 'POST' | 'DELETE') {
+  const invalidate = useInvalidateQueries();
+  return useApiMutation<TData, TVars>(`${BASE}${path}`, method, {
+    onSuccess: () => invalidate([KEY]),
+  });
+}
+
+export const useCreateBackupKey = () =>
+  useDestinationMutation<CreatedBackupKey, { replace?: boolean }>('/key', 'POST');
+export const useConfirmBackupKey = () =>
+  useDestinationMutation<void, { recipient: string }>('/key/confirm', 'POST');
+export const useConnectBunny = () => useDestinationMutation<BackupDestinationsOverview, ConnectBunnyInput>('/bunny', 'POST');
+export const useTestBunny = () => useDestinationMutation<void, void>('/bunny/test', 'POST');
+export const useDisconnectBunny = () => useDestinationMutation<void, void>('/bunny', 'DELETE');
+export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
+
+/** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */
+export function restoreFromEncryptedFile(
+  file: File,
+  recoveryKey: string,
+  onProgress: (pct: number) => void,
+): Promise<{ id: string; preBackupId: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('recoveryKey', recoveryKey);
+  return apiClient
+    .post<{ id: string; preBackupId: string }>(`${BASE}/restore`, form, {
+      onUploadProgress: (e) => onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
+    })
+    .then((res) => res.data);
+}

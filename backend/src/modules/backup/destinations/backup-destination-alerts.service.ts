@@ -1,0 +1,164 @@
+import { Injectable, Logger } from "@nestjs/common";
+import { PrismaService } from "../../../common/services/prisma.service";
+import {
+  BACKUP_DESTINATION_ALERT_TYPE,
+  NotificationsService,
+} from "../../core/notifications.service";
+import { MailService } from "../../mail/mail.service";
+
+export type DestinationConfigChange =
+  | "KEY_CREATED"
+  | "KEY_REPLACED"
+  | "BUNNY_CONNECTED"
+  | "BUNNY_CHANGED"
+  | "BUNNY_DISCONNECTED";
+
+const CONFIG_MESSAGES: Record<
+  DestinationConfigChange,
+  { title: string; message: string }
+> = {
+  KEY_CREATED: {
+    title: "Clave de las copias creada",
+    message:
+      "Se ha creado la clave de recuperación de las copias en vuestra cuenta.",
+  },
+  KEY_REPLACED: {
+    title: "Clave de las copias cambiada",
+    message:
+      "Las copias nuevas usan otra clave. Conservad también la anterior: sin ella no se leen las copias antiguas.",
+  },
+  BUNNY_CONNECTED: {
+    title: "Copias conectadas a vuestro Bunny",
+    message: "Desde esta noche, la copia diaria se guarda también en Bunny.",
+  },
+  BUNNY_CHANGED: {
+    title: "Destino de las copias cambiado",
+    message:
+      "Se ha cambiado la zona o la contraseña de Bunny donde se guardan las copias.",
+  },
+  BUNNY_DISCONNECTED: {
+    title: "Copias desconectadas de Bunny",
+    message:
+      "Las copias ya no se guardan en vuestro Bunny. Las que ya estaban allí no se han borrado.",
+  },
+};
+
+/**
+ * Avisos de las copias en la cuenta del restaurante. Solo los ve gerencia
+ * (OWNER/ADMIN): quien cambie el destino podría llevarse las copias.
+ */
+@Injectable()
+export class BackupDestinationAlertsService {
+  private readonly logger = new Logger(BackupDestinationAlertsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly mail: MailService,
+  ) {}
+
+  async configChanged(
+    tenantId: string,
+    userId: string | null,
+    change: DestinationConfigChange,
+  ): Promise<void> {
+    const { title, message } = CONFIG_MESSAGES[change];
+    await this.audit(tenantId, userId, change);
+    await this.notify(tenantId, title, message, "WARNING", userId);
+  }
+
+  async uploadFailed(tenantId: string, reason: string): Promise<void> {
+    await this.notify(
+      tenantId,
+      "Falló la copia en vuestro Bunny",
+      `La copia de ChefChek sí se ha hecho; la de vuestra cuenta no. Motivo: ${reason}`,
+      "ERROR",
+      null,
+    );
+  }
+
+  async uploadRecovered(tenantId: string): Promise<void> {
+    await this.notify(
+      tenantId,
+      "Copia en vuestro Bunny restablecida",
+      "La copia de hoy se ha guardado bien en vuestra cuenta.",
+      "SUCCESS",
+      null,
+    );
+  }
+
+  private async notify(
+    tenantId: string,
+    title: string,
+    message: string,
+    severity: string,
+    userId: string | null,
+  ): Promise<void> {
+    try {
+      await this.notifications.createNotification(tenantId, {
+        type: BACKUP_DESTINATION_ALERT_TYPE,
+        severity,
+        title,
+        message,
+        userId: userId ?? undefined,
+        entityType: BACKUP_DESTINATION_ALERT_TYPE,
+        // La campana solo enlaza avisos con entidad: aquí, el proveedor.
+        entityId: "BUNNY",
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo crear el aviso de copias: ${errorName(error)}`,
+      );
+    }
+    await this.email(tenantId, title, message);
+  }
+
+  /** Solo si el restaurante indicó un correo y tiene su servidor de correo. */
+  private async email(tenantId: string, subject: string, text: string) {
+    const destination = await this.prisma.backupDestination.findFirst({
+      where: { tenantId, alertEmail: { not: null } },
+      select: { alertEmail: true },
+    });
+    if (!destination?.alertEmail) {
+      return;
+    }
+    try {
+      await this.mail.sendMail(tenantId, {
+        to: destination.alertEmail,
+        subject: `ChefChek: ${subject}`,
+        text,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo enviar el correo de copias: ${errorName(error)}`,
+      );
+    }
+  }
+
+  private async audit(
+    tenantId: string,
+    userId: string | null,
+    action: DestinationConfigChange,
+  ): Promise<void> {
+    if (!userId) {
+      return;
+    }
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: `BACKUP_DESTINATION_${action}`,
+          entityType: "BackupDestination",
+          entityId: tenantId,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`No se pudo registrar el cambio: ${errorName(error)}`);
+    }
+  }
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "error";
+}

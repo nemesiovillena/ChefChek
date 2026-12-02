@@ -7,7 +7,7 @@ module.exports = {
     '^.+\\.js$': 'ts-jest',
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(lucia|@lucia-auth|@oslojs)/)',
+    'node_modules/(?!(lucia|@lucia-auth|@oslojs|age-encryption|@noble|@scure)/)',
   ],
   collectCoverageFrom: [
     'src/**/*.{js,ts}',

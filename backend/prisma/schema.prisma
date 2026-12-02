@@ -40,6 +40,9 @@ model Tenant {
   closedWeekdays Int[] @default([])
 
   calendarExceptions         TenantCalendarException[]
+  backupDestinations         BackupDestination[]
+  backupDestinationUploads   BackupDestinationUpload[]
+  backupEncryptionKey        BackupEncryptionKey?
   users                      User[]
   products                   Product[]
   recipes                    Recipe[]
@@ -3245,6 +3248,82 @@ enum BackupStatus {
 enum BackupKind {
   EXPORT
   RESTORE
+}
+
+// Copias del restaurante en su propia cuenta (además de las de ChefChek).
+// Ninguna de estas tablas entra en las copias de la app (ver EXCLUDED_TABLES):
+// restaurar no debe revivir una conexión ya desconectada ni cambiar la clave.
+
+/// Clave pública (age) con la que se cifran las copias del restaurante. La
+/// privada solo la tiene el restaurante: la app no puede leer esas copias.
+model BackupEncryptionKey {
+  tenantId         String    @id
+  recipient        String?
+  confirmedAt      DateTime?
+  // Clave nueva generada y aún sin confirmar que se ha guardado.
+  pendingRecipient String?
+  pendingCreatedAt DateTime?
+  updatedBy        String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("backup_encryption_keys")
+}
+
+model BackupDestination {
+  id              String                    @id @default(cuid())
+  tenantId        String
+  provider        BackupDestinationProvider
+  region          String
+  zoneName        String
+  // Cifrado con encryptSecret; nunca sale del backend.
+  secretEncrypted String                    @db.Text
+  alertEmail      String?
+  enabled         Boolean                   @default(true)
+  // Bloqueo de la copia en curso: evita dos subidas a la vez.
+  runningSince    DateTime?
+  lastAttemptAt   DateTime?
+  lastSuccessAt   DateTime?
+  lastError       String?                   @db.Text
+  createdBy       String?
+  updatedBy       String?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  tenant  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploads BackupDestinationUpload[]
+
+  @@unique([tenantId, provider])
+  @@map("backup_destinations")
+}
+
+model BackupDestinationUpload {
+  id            String                    @id @default(cuid())
+  tenantId      String
+  destinationId String?
+  provider      BackupDestinationProvider
+  backupId      String?
+  storageKey    String?
+  sizeBytes     BigInt?
+  sha256        String?
+  status        String
+  errorMessage  String?                   @db.Text
+  trigger       String
+  createdAt     DateTime                  @default(now())
+  completedAt   DateTime?
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  destination BackupDestination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([destinationId, createdAt])
+  @@map("backup_destination_uploads")
+}
+
+enum BackupDestinationProvider {
+  BUNNY
 }
 
 enum BackupType {
