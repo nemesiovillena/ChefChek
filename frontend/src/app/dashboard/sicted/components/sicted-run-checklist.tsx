@@ -72,9 +72,9 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
   // Una hoja vencida sin completar no se valida: el encargado la justifica con un motivo y queda sellada.
   const overdue = run.status === 'INCOMPLETE';
   const canJustify = !run.supervisedAt && overdue && canSupervise;
-  // Las hojas diarias (periodo '2026-09-21') vienen rellenas con lo esperado. Las semanales,
-  // mensuales y más largas no: sus tareas se hacen en días distintos y por personas distintas,
-  // así que cada una se marca cuando se hace, con su autor y su fecha reales.
+  // Las tareas («¿Se hizo?» e inspección) se abren sin marcar en todas las hojas: cada una la
+  // marca quien la hace, con su autor y su fecha reales. Solo las mediciones de las hojas
+  // diarias (periodo '2026-09-21') traen su valor habitual.
   const isDailySheet = /^\d{4}-\d{2}-\d{2}$/.test(run.periodKey);
 
   // Valor habitual de cada ítem de medición, leído de la plantilla viva (no del
@@ -87,16 +87,14 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
   }
 
   /**
-   * Borrador efectivo: el que tocó el usuario o, en ítems aún sin marcar, el
-   * resultado esperado por defecto — Hecho (¿Se hizo?), Bien (inspección) o
-   * el valor habitual (medición). Así solo hay que tocar lo que no fue bien.
+   * Borrador efectivo: el que tocó el usuario o, en mediciones aún sin marcar de
+   * una hoja diaria, el valor habitual. «Hecho» y «Bien» no se proponen: con
+   * ellos ya marcados, una tarea sin hacer podía guardarse como hecha.
    */
   function draftFor(itemId: string): ChecklistItemDraft | undefined {
     if (drafts[itemId]) return drafts[itemId];
     if (!isDailySheet || locked || reviewing || run!.currentByItem[itemId]) return undefined;
-    const mode = run!.snapshot.mode;
-    if (mode === 'EXECUTION') return { outcome: 'DONE', prefilled: true };
-    if (mode === 'INSPECTION') return { outcome: 'OK', prefilled: true };
+    if (run!.snapshot.mode !== 'MEASUREMENT') return undefined;
     const item = run!.snapshot.items.find((i) => i.id === itemId);
     const value = item ? defaultValueFor(item.id, item.label) : null;
     return value === null ? undefined : { value: String(value), prefilled: true };
@@ -257,13 +255,11 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
 
       {prefilledCount > 0 && (
         <p className="rounded-xl bg-[var(--surface-container)] px-3 py-2 text-sm text-[var(--on-surface-variant)]">
-          {run.snapshot.mode === 'MEASUREMENT'
-            ? 'Las mediciones vienen con su valor habitual: cambia solo las que marquen distinto y pulsa Guardar.'
-            : `Todo viene marcado como ${run.snapshot.mode === 'INSPECTION' ? '«Bien»' : '«Hecho»'}: cambia solo lo que no fue así y pulsa Guardar.`}
+          Las mediciones vienen con su valor habitual: cambia solo las que marquen distinto y pulsa Guardar.
         </p>
       )}
 
-      {!isDailySheet && !locked && !reviewing && doneCount < totalCount && (
+      {prefilledCount === 0 && !locked && !reviewing && doneCount < totalCount && (
         <p className="rounded-xl bg-[var(--surface-container)] px-3 py-2 text-sm text-[var(--on-surface-variant)]">
           Marca cada tarea cuando la hagas y pulsa Guardar; las demás quedan pendientes hasta que se hagan.
         </p>
