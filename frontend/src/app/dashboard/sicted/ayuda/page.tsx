@@ -73,8 +73,8 @@ const SECTIONS: GuideSection[] = [
     title: '3. Día a día (personal)',
     steps: [
       <>
-        Abre <strong>Hojas de hoy</strong>: las tareas vienen marcadas como <strong>Hecho</strong> (o <strong>Bien</strong>) y las
-        temperaturas con su valor habitual. Cambia solo lo que no se hizo o marque distinto, elige siempre{' '}
+        Abre <strong>Hojas de hoy</strong> y marca cada tarea como <strong>Hecho</strong> (o <strong>Bien</strong>) cuando la
+        hagas; las temperaturas vienen con su valor habitual y solo se cambian si marcan distinto. Elige siempre{' '}
         <strong>quién lo ha hecho</strong> (aunque uses la cuenta compartida de cocina: esa persona figura en la evidencia) y pulsa
         Guardar.
       </>,
