@@ -14,6 +14,11 @@ import { PythonOcrService } from "../ocr/python-ocr.service";
 import { OcrConfigService } from "../ocr-config/ocr-config.service";
 import { ProductSupplierOffersService } from "../products/product-supplier-offers.service";
 import { resolveAlbaranLineCost } from "../../common/utils/albaran-line-cost.util";
+import {
+  TOTAL_TOLERANCE,
+  headerFromLines,
+  paperTotalFollowsLines,
+} from "./albaran-paper-total-follows-lines";
 import { CreateAlbaranDto } from "./dto/create-albaran.dto";
 import {
   UpdateAlbaranDateDto,
@@ -52,7 +57,8 @@ export function hasPaperTotal(albaran: { ocrRawData?: unknown }): boolean {
  * Neto de una línea tras cambiar su cantidad × precio. Si el neto coincidía
  * con cantidad × precio (sin descuento), sigue al nuevo bruto: la edición
  * suele corregir un peso o cantidad mal leído. Si el papel traía un neto con
- * descuento, ese neto se respeta.
+ * descuento, ese neto se respeta. «Coincidía» admite el redondeo del papel:
+ * la IA deduce la cantidad del importe (723,30 / 550 = 1,315 kg → 723,25).
  */
 export function netAfterGrossChange(
   oldNet: number | null,
@@ -62,7 +68,7 @@ export function netAfterGrossChange(
   if (oldNet === null) {
     return null;
   }
-  if (Math.abs(oldNet - oldGross) <= 0.005) {
+  if (Math.abs(oldNet - oldGross) <= TOTAL_TOLERANCE) {
     return Math.round(newGross * 100) / 100;
   }
   return oldNet;
@@ -532,6 +538,21 @@ export class AlbaranesService {
       data: updateData,
     });
 
+    // Total del papel que salió de las líneas (cuadraba con ellas): se
+    // recalcula con la línea corregida. Ver albaran-paper-total-follows-lines.
+    const follows = hasPaperTotal(albaran)
+      ? paperTotalFollowsLines(albaran)
+      : null;
+    if (follows) {
+      const lines = albaran.lines.map((l) =>
+        l.id === lineId ? { ...l, ...updateData } : l,
+      );
+      await this.prisma.albaran.update({
+        where: { id: albaranId },
+        data: headerFromLines(lines, follows),
+      });
+    }
+
     // Sin total del papel (manual, o un papel que no lo trae), el total del
     // albarán sigue a sus líneas: se ajusta por lo que cambia esta línea.
     if (!hasPaperTotal(albaran) && line.lineStatus !== LineStatus.RECHAZADO) {
@@ -747,9 +768,24 @@ export class AlbaranesService {
         data: { quantity, lineAmount: newLineAmount, totalPrice },
       });
 
-      // Totales: mismo criterio que la corrección de precio. Con total del
-      // papel mandan los del papel. Un neto con descuento del papel no cambia
-      // con la cantidad; sin descuento, el neto sigue a cantidad × precio.
+      // Totales: con total del papel mandan los del papel, salvo que saliera
+      // de las líneas (cuadraba con ellas): entonces se recalcula con la
+      // cantidad corregida. Un neto con descuento del papel no cambia con la
+      // cantidad; sin descuento, el neto sigue a cantidad × precio.
+      const follows = hasPaperTotal(albaran)
+        ? paperTotalFollowsLines(albaran)
+        : null;
+      if (follows) {
+        const lines = albaran.lines.map((l) =>
+          l.id === lineId
+            ? { ...l, quantity, lineAmount: newLineAmount, totalPrice }
+            : l,
+        );
+        await tx.albaran.update({
+          where: { id: albaranId },
+          data: headerFromLines(lines, follows),
+        });
+      }
       if (!hasPaperTotal(albaran)) {
         const round2 = (n: number) => Math.round(n * 100) / 100;
         const grossDelta = round2((quantity - oldQuantity) * unitPrice);
