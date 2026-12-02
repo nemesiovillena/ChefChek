@@ -31,6 +31,10 @@ COPY requirements.txt .
 # Instalar dependencias Python
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Modelos de EasyOCR dentro de la imagen: si no, cada arranque los descarga
+# de internet antes de poder atender peticiones.
+RUN python -c "import easyocr; easyocr.Reader(['es', 'en'], gpu=False)"
+
 # Copiar aplicación
 COPY app/ ./app/
 
