@@ -2,17 +2,54 @@
 
 import Link from 'next/link';
 import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react';
+import { useNotification } from '@/components/notification-system';
+import { useConfirm } from '@/contexts/confirm.context';
 import { useModules } from '@/features/modules/hooks/use-modules';
-import { useTeamIncidents } from '@/hooks/use-team-incidents';
+import { useReviewIncident, useTeamIncidents } from '@/hooks/use-team-incidents';
 import { describeIncident, describeUnpublishedWeek } from '@/lib/check-in-incidents';
 import { formatDay } from '@/lib/check-in-punch';
 import type { TeamIncident, UnpublishedWeek } from '@/lib/check-in-types';
-import { cardCls, secondaryBtnCls } from './check-in-form-styles';
+import { cardCls, errorMessage, secondaryBtnCls } from './check-in-form-styles';
 import { RequestCard } from './check-in-requests-tab';
 import { ReviewRow } from './check-in-review-panel';
 import { workdayLink } from './check-in-unclosed-days-panel';
 
 const actionCls = 'inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--primary)] underline';
+
+/** Para lo que fue real (una jornada larga, por ejemplo) y no hay nada que corregir. */
+function MarkReviewedButton({ incident }: { incident: TeamIncident }) {
+  const confirm = useConfirm();
+  const notify = useNotification();
+  const review = useReviewIncident();
+
+  async function handleClick() {
+    const ok = await confirm({
+      title: `Dar por buena la incidencia de ${incident.employeeName}`,
+      description: `${formatDay(incident.date)}: ${describeIncident(incident)}. Dejará de salir en la lista. Los fichajes no cambian.`,
+      confirmText: 'Dar por buena',
+    });
+    if (!ok) return;
+    try {
+      await review.mutateAsync({
+        employeeId: incident.employeeId,
+        key: incident.key,
+      });
+      notify({ type: 'success', title: 'Incidencia revisada', message: '' });
+    } catch (error) {
+      notify({
+        type: 'error',
+        title: 'No se ha guardado',
+        message: errorMessage(error),
+      });
+    }
+  }
+
+  return (
+    <button type="button" onClick={handleClick} disabled={review.isPending} className={actionCls}>
+      Dar por buena
+    </button>
+  );
+}
 
 function IncidentRow({ incident, usesShifts }: { incident: TeamIncident; usesShifts: boolean }) {
   const shiftParams = new URLSearchParams({ dia: incident.date });
@@ -41,6 +78,7 @@ function IncidentRow({ incident, usesShifts }: { incident: TeamIncident; usesShi
             Registrar ausencia
           </Link>
         )}
+        {!incident.ongoing && <MarkReviewedButton incident={incident} />}
       </div>
     </li>
   );
@@ -135,7 +173,7 @@ export function CheckInIncidentsPanel() {
             <IncidentGroup title="Ahora" help="Está pasando en este momento." incidents={data.current} />
             <IncidentGroup
               title="Por corregir"
-              help="Último mes. Al corregir la jornada, el turno o la ausencia, desaparece de la lista."
+              help="Último mes. Al corregir la jornada, el turno o la ausencia, desaparece de la lista. Si no hay nada que corregir, dala por buena."
               incidents={data.toFix}
             />
             <UnpublishedWeeks weeks={data.unpublishedWeeks} />
