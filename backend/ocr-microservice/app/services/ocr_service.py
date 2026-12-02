@@ -2,6 +2,8 @@
 Servicio OCR con EasyOCR
 Reconocimiento de texto multiidioma con puntuación de confianza
 """
+import threading
+
 import numpy as np
 import easyocr
 import logging
@@ -25,6 +27,7 @@ class OCRService:
         self.language = language
         self.use_gpu = use_gpu
         self.ocr_reader = None
+        self._readtext_lock = threading.Lock()
         self._initialize_ocr()
 
     def _initialize_ocr(self):
@@ -62,7 +65,10 @@ class OCRService:
         try:
             # Ejecutar OCR
             # readtext devuelve: (bounding_boxes, text, confidence)
-            results = self.ocr_reader.readtext(image)
+            # Una lectura a la vez: el modelo es compartido y cada lectura ya
+            # usa todos los núcleos; en paralelo solo duplicaría memoria.
+            with self._readtext_lock:
+                results = self.ocr_reader.readtext(image)
 
             processing_time = time.time() - start_time
 

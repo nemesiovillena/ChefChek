@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .config import settings
 from .models import (
@@ -169,7 +170,10 @@ async def process_image(
         else:
             image_data = content
 
-        result = document_processor.process_image(
+        # En un hilo: si bloquea el bucle, /health no responde y Docker mata
+        # el contenedor a mitad de lectura (EasyOCR puede tardar minutos).
+        result = await run_in_threadpool(
+            document_processor.process_image,
             image_data=image_data,
             enable_preprocessing=enable_preprocessing,
             enable_validation=enable_validation,
@@ -257,7 +261,8 @@ async def process_pdf(
 
     try:
         # Procesar PDF
-        result = document_processor.process_pdf(
+        result = await run_in_threadpool(
+            document_processor.process_pdf,
             pdf_data=content,
             enable_preprocessing=enable_preprocessing,
             enable_validation=enable_validation,
@@ -336,9 +341,13 @@ async def process_catalog(
 
     try:
         if is_pdf:
-            result = catalog_service.extract_from_pdf(content, ai_model, ai_api_key)
+            result = await run_in_threadpool(
+                catalog_service.extract_from_pdf, content, ai_model, ai_api_key
+            )
         else:
-            result = catalog_service.extract_from_image(content, ai_model, ai_api_key)
+            result = await run_in_threadpool(
+                catalog_service.extract_from_image, content, ai_model, ai_api_key
+            )
 
         if not result["success"]:
             logger.warning(f"Extracción de catálogo falló: {result['error_message']}")
