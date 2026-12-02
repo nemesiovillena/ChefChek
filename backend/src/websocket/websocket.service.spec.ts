@@ -2,6 +2,11 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { WebSocketService } from "./websocket.service";
 import { WebSocketGateway } from "./websocket.gateway";
 
+const NOTIFICATION_SIGNAL = {
+  id: expect.any(String),
+  createdAt: expect.any(Date),
+};
+
 describe("WebSocketService", () => {
   let service: WebSocketService;
   let gateway: {
@@ -34,28 +39,30 @@ describe("WebSocketService", () => {
   });
 
   describe("Order Events", () => {
+    const createdAt = new Date("2026-12-02T10:00:00Z");
     const mockOrder = {
       id: "o1",
       orderNumber: "ORD-123",
       supplierName: "Proveedor",
+      status: "PENDING",
+      totalAmount: 812.4,
+      items: [{ productId: "p1", productName: "Harina", quantity: 3 }],
+      createdAt,
       tenantId: "t1",
     } as any;
+    const orderSignal = { id: "o1", status: "PENDING", createdAt };
 
     it("should broadcast orderCreated to kitchen and tenant notification", () => {
       service.broadcastOrderCreated(mockOrder);
       expect(gateway.broadcastToKitchen).toHaveBeenCalledWith(
         "t1",
         "orderCreated",
-        mockOrder,
+        orderSignal,
       );
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "INFO",
-          title: "Nueva orden creada",
-          tenantId: "t1",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
 
@@ -64,12 +71,12 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToKitchen).toHaveBeenCalledWith(
         "t1",
         "orderUpdated",
-        mockOrder,
+        orderSignal,
       );
       expect(gateway.broadcastToDashboard).toHaveBeenCalledWith(
         "t1",
         "orderUpdated",
-        mockOrder,
+        orderSignal,
       );
     });
 
@@ -78,15 +85,12 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToKitchen).toHaveBeenCalledWith(
         "t1",
         "orderApproved",
-        mockOrder,
+        orderSignal,
       );
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "SUCCESS",
-          title: "Orden aprobada",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
 
@@ -95,16 +99,25 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToKitchen).toHaveBeenCalledWith(
         "t1",
         "orderRejected",
-        mockOrder,
+        orderSignal,
       );
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "WARNING",
-          title: "Orden rechazada",
-        }),
+        NOTIFICATION_SIGNAL,
       );
+    });
+
+    it("no envía proveedor, artículos ni importes del pedido", () => {
+      service.broadcastOrderCreated(mockOrder);
+      const sent = JSON.stringify([
+        gateway.broadcastToKitchen.mock.calls,
+        gateway.broadcastToTenant.mock.calls,
+      ]);
+      expect(sent).not.toContain("Proveedor");
+      expect(sent).not.toContain("812.4");
+      expect(sent).not.toContain("Harina");
+      expect(sent).not.toContain("ORD-123");
     });
   });
 
@@ -175,10 +188,7 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "ERROR",
-          title: "Alerta de producción crítica",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
   });
@@ -203,10 +213,7 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "WARNING",
-          title: "Stock bajo",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
 
@@ -225,10 +232,7 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "ERROR",
-          title: "Stock crítico",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
 
@@ -275,31 +279,36 @@ describe("WebSocketService", () => {
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        expect.objectContaining({
-          type: "SUCCESS",
-          title: "Menú publicado",
-        }),
+        NOTIFICATION_SIGNAL,
       );
     });
 
-    it("should broadcast general notification", () => {
-      const mockNotif = { tenantId: "t1" } as any;
-      service.broadcastNotification(mockNotif);
+    const fullNotification = {
+      id: "a1",
+      type: "WARNING",
+      title: "Cambio de precio: Harina",
+      message: "De 1.20€ a 1.50€.",
+      entityType: "PURCHASE_ORDER",
+      entityId: "o1",
+      createdAt: new Date("2026-12-02T10:00:00Z"),
+      tenantId: "t1",
+    } as any;
+
+    it("el aviso a todo el restaurante solo lleva id y fecha", () => {
+      service.broadcastNotification(fullNotification);
       expect(gateway.broadcastToTenant).toHaveBeenCalledWith(
         "t1",
         "notification",
-        mockNotif,
+        { id: "a1", createdAt: fullNotification.createdAt },
       );
     });
 
-    it("should send notification to specific user", () => {
-      const mockNotif = { tenantId: "t1" } as any;
-      service.sendNotificationToUser("u1", mockNotif);
-      expect(gateway.sendToUser).toHaveBeenCalledWith(
-        "u1",
-        "notification",
-        mockNotif,
-      );
+    it("el aviso a un usuario tampoco lleva el contenido", () => {
+      service.sendNotificationToUser("u1", fullNotification);
+      expect(gateway.sendToUser).toHaveBeenCalledWith("u1", "notification", {
+        id: "a1",
+        createdAt: fullNotification.createdAt,
+      });
     });
 
     it("should broadcastError to tenant", () => {

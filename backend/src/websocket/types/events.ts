@@ -17,11 +17,13 @@ export interface ClientToServerEvents {
 // Server → Client Events
 export interface ServerToClientEvents {
   // Order events
-  orderCreated: (order: OrderEvent) => void;
-  orderUpdated: (order: OrderEvent) => void;
+  // Las salas las puede pedir cualquier usuario del tenant: los pedidos solo
+  // viajan como señal, sin proveedor, artículos ni importes.
+  orderCreated: (order: OrderSignal) => void;
+  orderUpdated: (order: OrderSignal) => void;
   orderDeleted: (orderId: string) => void;
-  orderApproved: (order: OrderEvent) => void;
-  orderRejected: (order: OrderEvent) => void;
+  orderApproved: (order: OrderSignal) => void;
+  orderRejected: (order: OrderSignal) => void;
 
   // Production events
   productionOrderCreated: (productionOrder: ProductionEvent) => void;
@@ -46,7 +48,9 @@ export interface ServerToClientEvents {
   // User events
   userJoined: (user: UserEvent) => void;
   userLeft: (user: UserEvent) => void;
-  notification: (notification: NotificationEvent) => void;
+  // Solo indica que hay avisos nuevos. El contenido se pide por GET /alerts,
+  // que filtra lo que cada rol puede ver.
+  notification: (notification: NotificationSignal) => void;
 
   // Error events
   error: (error: { message: string; code?: string }) => void;
@@ -75,6 +79,8 @@ export interface OrderEvent {
   createdAt: Date;
   tenantId: string;
 }
+
+export type OrderSignal = Pick<OrderEvent, "id" | "status" | "createdAt">;
 
 export interface ProductionEvent {
   id: string;
@@ -189,3 +195,5 @@ export interface NotificationEvent {
   expiresAt?: Date;
   tenantId: string;
 }
+
+export type NotificationSignal = Pick<NotificationEvent, "id" | "createdAt">;
