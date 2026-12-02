@@ -14,6 +14,8 @@ describe("findTablesLosingData", () => {
       .mockResolvedValue([
         edge("food_label_ingredient_lots", "foodLabelId", "food_labels"),
         edge("sessions", "userId", "users"),
+        edge("push_subscriptions", "userId", "users"),
+        edge("backup_destinations", "tenantId", "tenants"),
       ]),
     hasColumn: jest.fn().mockResolvedValue(true),
   } as unknown as BackupIntrospectionService;
@@ -51,7 +53,9 @@ describe("findTablesLosingData", () => {
     expect(db.$queryRawUnsafe).not.toHaveBeenCalled();
   });
 
-  it("no bloquea por las sesiones, que se cierran al restaurar usuarios", async () => {
-    await expect(check(["users"], [{ found: 1 }]).result).resolves.toEqual([]);
+  it("no bloquea por las tablas que la restauración aparta y repone", async () => {
+    await expect(
+      check(["users", "tenants"], [{ found: 1 }]).result,
+    ).resolves.toEqual([]);
   });
 });

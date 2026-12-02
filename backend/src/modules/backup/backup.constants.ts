@@ -41,6 +41,21 @@ export const EXCLUDED_TABLES = new Set<string>([
 ]);
 
 /**
+ * Tablas que no van en la copia pero cuyas filas dependen de tablas que sí se
+ * restauran (usuarios, restaurantes). Restaurar las conserva: se apartan antes
+ * de vaciar y se reponen al final, salvo las que apunten a un registro que la
+ * copia ya no tiene (p. ej. la sesión de un usuario que no existía entonces).
+ */
+export const PRESERVED_ON_RESTORE_TABLES = new Set<string>([
+  "sessions",
+  "push_subscriptions",
+  "push_deliveries",
+  "backup_encryption_keys",
+  "backup_destinations",
+  "backup_destination_uploads",
+]);
+
+/**
  * Tablas de catálogo/raíz que SÓLO aparecen en copias GLOBALES (SUPERADMIN):
  *  - `tenants`: la identidad del tenant; borrarla en un restore por tenant
  *    cascadería todos sus datos y rompería la sesión activa.
