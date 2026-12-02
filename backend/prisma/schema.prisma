@@ -4757,3 +4757,17 @@ enum PushDeliveryStatus {
   FAILED
   UNKNOWN // sin respuesta: pudo llegar, no se repite
 }
+
+// Incidencia de fichaje que gerencia ha revisado y da por buena (por ejemplo,
+// una jornada larga que fue real). Deja de salir en «Por corregir».
+// incidentKey = "{employeeId}:{clave de la incidencia}".
+model AttendanceIncidentReview {
+  id           String   @id @default(cuid())
+  tenantId     String
+  incidentKey  String
+  reviewedById String
+  reviewedAt   DateTime @default(now())
+
+  @@unique([tenantId, incidentKey])
+  @@map("attendance_incident_reviews")
+}
