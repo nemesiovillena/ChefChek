@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/auth.context';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { useAddSictedEntries, useSictedRun, useSictedTemplates, useSuperviseSictedRun } from '@/hooks/use-sicted';
-import type { ChecklistEntryInput } from '@/lib/sicted-types';
+import { missingRequiredItems, type ChecklistEntryInput, type ChecklistRunDetail } from '@/lib/sicted-types';
 import { SictedChecklistItemRow, type ChecklistItemDraft } from './sicted-checklist-item-row';
 import { SictedPerformerPicker, type SictedPerformer } from './sicted-performer-picker';
 
@@ -19,8 +19,11 @@ interface SictedRunChecklistProps {
   confirmValidate?: boolean;
   /** Tras validar o justificar la hoja (queda sellada): el contenedor decide a dónde volver. */
   onSupervised?: () => void;
-  /** Tras guardar marcas con éxito: p. ej. «Hojas de hoy» vuelve a la lista para seguir con otra hoja. */
-  onSaved?: () => void;
+  /**
+   * Tras guardar marcas con éxito, con la hoja ya actualizada: p. ej. «Hojas de hoy» vuelve a la
+   * lista para seguir con otra hoja y avisa de las tareas que faltan en esta.
+   */
+  onSaved?: (run: ChecklistRunDetail) => void;
 }
 
 /** Checklist de una hoja: marcar por ítem (adaptado al modo), corregir, validar. Orquesta las filas de ítems. */
@@ -153,11 +156,20 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
       return;
     }
     try {
-      await addEntries.mutateAsync({ runId, entries });
+      const saved = await addEntries.mutateAsync({ runId, entries });
       setDrafts({});
       setCorrectingItemId(null);
-      notify({ type: 'success', title: 'Guardado', message: `${entries.length} marca(s) registradas.` });
-      onSaved?.();
+      const missing = missingRequiredItems(saved);
+      if (missing.length > 0) {
+        notify({
+          type: 'warning',
+          title: `Guardado, pero ${missing.length === 1 ? 'falta 1 tarea' : `faltan ${missing.length} tareas`}`,
+          message: missing.map((item) => item.label).join(', '),
+        });
+      } else {
+        notify({ type: 'success', title: 'Guardado', message: `${entries.length} marca(s) registradas.` });
+      }
+      onSaved?.(saved);
     } catch (err) {
       notify({ type: 'error', title: 'Error al guardar', message: err instanceof Error ? err.message : 'Inténtalo de nuevo.' });
     }

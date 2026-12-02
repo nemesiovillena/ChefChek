@@ -20,6 +20,10 @@ const RUN_KEY = 'sicted-run';
 const PERFORMERS_KEY = 'sicted-performers';
 const MY_AREAS_KEY = 'sicted-my-areas';
 
+// Cada consulta de las hojas de hoy también las genera si faltan (escribe en
+// BD): 5 min bastan para el cambio de jornada sin cargar el servidor.
+const RUNS_TODAY_REFRESH_MS = 5 * 60 * 1000;
+
 // --- Plantillas (el Plan) -------------------------------------------------
 
 export function useSictedTemplates(area?: string) {
@@ -101,11 +105,17 @@ export function useImportSictedTemplates() {
 
 // --- Hojas (el Registro) ---------------------------------------------------
 
+/**
+ * Se refresca sola y al volver a la pantalla: en los equipos que quedan
+ * abiertos de un día para otro seguiría saliendo la jornada anterior.
+ */
 export function useSictedRunsToday(enabled = true) {
   return useQuery<ChecklistRunSummary[], Error>({
     queryKey: [RUNS_TODAY_KEY],
     queryFn: async () => (await apiClient.get(`${BASE_URL}/runs/today`)).data,
     enabled,
+    refetchInterval: RUNS_TODAY_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
   });
 }
 
