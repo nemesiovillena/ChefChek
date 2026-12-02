@@ -59,6 +59,8 @@ export function hasPaperTotal(albaran: { ocrRawData?: unknown }): boolean {
  * suele corregir un peso o cantidad mal leído. Si el papel traía un neto con
  * descuento, ese neto se respeta. «Coincidía» admite el redondeo del papel:
  * la IA deduce la cantidad del importe (723,30 / 550 = 1,315 kg → 723,25).
+ * Un neto mayor que el bruto no es un descuento sino un importe mal leído o
+ * que no siguió a una corrección anterior: también sigue al nuevo bruto.
  */
 export function netAfterGrossChange(
   oldNet: number | null,
@@ -68,7 +70,8 @@ export function netAfterGrossChange(
   if (oldNet === null) {
     return null;
   }
-  if (Math.abs(oldNet - oldGross) <= TOTAL_TOLERANCE) {
+  const isDiscount = Math.abs(oldNet) < Math.abs(oldGross) - TOTAL_TOLERANCE;
+  if (!isDiscount) {
     return Math.round(newGross * 100) / 100;
   }
   return oldNet;
