@@ -531,5 +531,53 @@ describe("E2E - Turnos: plan frente a real, avisos y coste", () => {
         await setPunch(true);
       }
     });
+
+    it("dar por buena una incidencia la quita de la lista y del número; solo gerencia puede", async () => {
+      const REVIEWS = `${INCIDENTS}/reviews`;
+      const before = body(await api(adminSession).get(INCIDENTS));
+      const target = before.toFix.find(
+        (i: any) => i.employeeId === luisId && i.date === day(1),
+      );
+      const payload = { employeeId: target.employeeId, key: target.key };
+
+      expect((await api(martaSession).post(REVIEWS, payload)).status).toBe(403);
+      expect(
+        (await api(sharedAdminSession).post(REVIEWS, payload)).status,
+      ).toBe(403);
+      expect(
+        (await api(otherAdminSession, otherSlug).post(REVIEWS, payload)).status,
+      ).toBe(404);
+      expect(
+        (
+          await api(adminSession).post(REVIEWS, {
+            ...payload,
+            key: "NO:EXISTE",
+          })
+        ).status,
+      ).toBe(404);
+      expect((await api(adminSession).post(REVIEWS, {})).status).toBe(400);
+
+      try {
+        expect((await api(adminSession).post(REVIEWS, payload)).status).toBe(
+          204,
+        );
+        const after = body(await api(adminSession).get(INCIDENTS));
+        expect(summary(after)).toEqual(
+          [
+            `${martaId}:${day(2)}:SIN_ENTRADA`,
+            `${luisId}:${day(0)}:SIN_ENTRADA`,
+          ].sort(),
+        );
+        expect(after.counts.total).toBe(before.counts.total - 1);
+        // Desde oficina tampoco sale.
+        expect(summary(body(await api(gestionSession).get(INCIDENTS)))).toEqual(
+          summary(after),
+        );
+      } finally {
+        await prisma.attendanceIncidentReview.deleteMany({
+          where: { tenantId },
+        });
+      }
+    });
   });
 });

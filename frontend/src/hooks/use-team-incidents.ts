@@ -5,7 +5,8 @@ import { useAuth } from '@/contexts/auth.context';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import type { TeamIncidents } from '@/lib/check-in-types';
-import { useApiQuery } from './use-api';
+import { useQueryClient } from '@tanstack/react-query';
+import { useApiMutation, useApiQuery } from './use-api';
 
 /** Cambia con los fichajes, las correcciones, los turnos y las ausencias. */
 export const TEAM_INCIDENTS_KEY = ['check-in', 'incidents'];
@@ -24,4 +25,12 @@ export function useTeamIncidents() {
     refetchInterval: 60_000,
   });
   return { ...query, allowed };
+}
+
+/** Da por buena una incidencia de «Por corregir»: sale de la lista y del número. */
+export function useReviewIncident() {
+  const queryClient = useQueryClient();
+  return useApiMutation<void, { employeeId: string; key: string }>('/v1/check-in/incidents/reviews', 'POST', {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TEAM_INCIDENTS_KEY }),
+  });
 }
