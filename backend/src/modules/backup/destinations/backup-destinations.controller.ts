@@ -1,0 +1,147 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { AuthGuard } from "../../../guards/auth.guard";
+import { RolesGuard } from "../../../guards/roles.guard";
+import { TenantGuard } from "../../../guards/tenant.guard";
+import {
+  RequireSection,
+  SectionAccessGuard,
+} from "../../../guards/section-access.guard";
+import { Roles } from "../../../decorators/roles.decorator";
+import { BackupService } from "../backup.service";
+import {
+  ConfirmBackupKeyDto,
+  ConnectBunnyDestinationDto,
+  CreateBackupKeyDto,
+} from "../dto/backup-destination.dto";
+import {
+  decryptWithRecoveryKey,
+  parseRecoveryKey,
+} from "./backup-encryption.util";
+import { BackupDestinationRunnerService } from "./backup-destination-runner.service";
+import { BackupDestinationsService } from "./backup-destinations.service";
+
+const RESTORE_MAX_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Copias en la cuenta del propio restaurante. El restaurante sale siempre de
+ * la sesión (req.tenantId), nunca del cuerpo ni de la URL.
+ */
+@Controller("api/v1/backup-destinations")
+@UseGuards(AuthGuard, TenantGuard, RolesGuard, SectionAccessGuard)
+@RequireSection("backups")
+@Roles("ADMIN", "OWNER")
+export class BackupDestinationsController {
+  constructor(
+    private readonly destinations: BackupDestinationsService,
+    private readonly runner: BackupDestinationRunnerService,
+    private readonly backups: BackupService,
+  ) {}
+
+  @Get()
+  async overview(@Req() req: any) {
+    return {
+      success: true,
+      data: await this.destinations.getOverview(req.tenantId),
+    };
+  }
+
+  @Post("key")
+  async createKey(@Req() req: any, @Body() dto: CreateBackupKeyDto) {
+    const data = await this.destinations.createKey(
+      req.tenantId,
+      req.user?.id ?? null,
+      dto.replace === true,
+    );
+    return { success: true, data };
+  }
+
+  @Post("key/confirm")
+  @HttpCode(HttpStatus.OK)
+  async confirmKey(@Req() req: any, @Body() dto: ConfirmBackupKeyDto) {
+    await this.destinations.confirmKey(
+      req.tenantId,
+      req.user?.id ?? null,
+      dto.recipient,
+    );
+    return { success: true };
+  }
+
+  @Post("bunny")
+  @HttpCode(HttpStatus.OK)
+  async connectBunny(@Req() req: any, @Body() dto: ConnectBunnyDestinationDto) {
+    const data = await this.destinations.connectBunny(
+      req.tenantId,
+      req.user?.id ?? null,
+      dto,
+    );
+    return { success: true, data };
+  }
+
+  @Post("bunny/test")
+  @HttpCode(HttpStatus.OK)
+  async testBunny(@Req() req: any) {
+    await this.destinations.testBunny(req.tenantId);
+    return { success: true };
+  }
+
+  @Delete("bunny")
+  async disconnectBunny(@Req() req: any) {
+    await this.destinations.disconnectBunny(req.tenantId, req.user?.id ?? null);
+    return { success: true };
+  }
+
+  @Post("run")
+  @HttpCode(HttpStatus.ACCEPTED)
+  async runNow(@Req() req: any) {
+    await this.runner.startManual(req.tenantId, req.user?.id ?? null);
+    return { success: true };
+  }
+
+  /**
+   * Restaura una copia descargada de la cuenta del restaurante (.age). La
+   * clave solo se usa en memoria para esta petición; luego sigue el mismo
+   * camino que cualquier copia subida (validaciones y copia previa).
+   */
+  @Post("restore")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: { fileSize: RESTORE_MAX_BYTES } }),
+  )
+  async restoreEncrypted(
+    @UploadedFile() file: Express.Multer.File,
+    @Body("recoveryKey") recoveryKey: string,
+    @Req() req: any,
+    @Query("includeEvidenceTables") includeEvidenceTables?: string,
+  ) {
+    if (!file?.buffer) {
+      return { success: false, error: "No se recibió ningún archivo." };
+    }
+    const identity = parseRecoveryKey(String(recoveryKey ?? ""));
+    const decrypted = await decryptWithRecoveryKey(file.buffer, identity);
+    const payload = await this.backups.parseUpload(decrypted);
+    const data = await this.backups.restoreFromPayload(
+      payload,
+      "TENANT",
+      req.tenantId,
+      req.tenantSlug,
+      req.user?.id ?? null,
+      undefined,
+      `Restaurado desde copia cifrada: ${file.originalname}`,
+      includeEvidenceTables === "true",
+    );
+    return { success: true, data };
+  }
+}

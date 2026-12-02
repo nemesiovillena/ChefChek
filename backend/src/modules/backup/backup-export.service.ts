@@ -30,6 +30,8 @@ export interface ExportResult {
   storageKey: string | null;
   /** Tablas que NO se respaldaron por carecer de regla de scope. */
   coverageGap: string[];
+  /** El .json.gz guardado, para enviarlo también a la cuenta del restaurante. */
+  content: Buffer;
 }
 
 interface SnapshotResult {
@@ -117,6 +119,7 @@ export class BackupExportService {
       filename,
       storageKey,
       coverageGap,
+      content,
     };
   }
 

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { PrismaService } from "../../common/services/prisma.service";
 import { BunnyStorageService } from "../../common/bunny/bunny-storage.service";
-import { Backup, Prisma } from "@prisma/client";
+import { Backup, BackupType, Prisma } from "@prisma/client";
 import {
   BACKUP_DIR,
   BACKUP_SCHEMA_VERSION,
@@ -119,6 +119,62 @@ export class BackupService {
       });
     } catch (e) {
       await this.fail(backupId, e);
+    }
+  }
+
+  /**
+   * Copia del restaurante hecha en el momento, guardada como las demás en el
+   * Bunny de ChefChek. Devuelve el archivo para enviarlo además a la cuenta
+   * del restaurante.
+   */
+  async exportTenantNow(
+    tenantId: string,
+    tenantSlug: string | null,
+    userId: string | null,
+    type: BackupType,
+    notes: string,
+  ): Promise<{ backupId: string; filename: string; content: Buffer }> {
+    const backup = await this.prisma.backup.create({
+      data: {
+        tenantId,
+        scope: "TENANT",
+        kind: "EXPORT",
+        type,
+        status: "RUNNING",
+        format: "json",
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+        createdBy: userId,
+        notes,
+      },
+    });
+    try {
+      const result = await this.exportService.run(
+        backup.id,
+        "TENANT",
+        tenantId,
+        tenantSlug,
+      );
+      await this.prisma.backup.update({
+        where: { id: backup.id },
+        data: {
+          status: "COMPLETED",
+          filename: result.filename,
+          storageKey: result.storageKey,
+          fileSizeBytes: BigInt(result.sizeBytes),
+          rowCount: result.rowCount,
+          checksum: result.checksum,
+          completedAt: new Date(),
+        },
+      });
+      this.progress.clear(backup.id);
+      return {
+        backupId: backup.id,
+        filename: result.filename,
+        content: result.content,
+      };
+    } catch (e) {
+      await this.fail(backup.id, e);
+      throw e;
     }
   }
 

@@ -33,6 +33,11 @@ export const EXCLUDED_TABLES = new Set<string>([
   "push_subscriptions", // direcciones de envío de avisos a cada dispositivo
   "push_deliveries", // control de avisos ya enviados: transitorio
   "_prisma_migrations", // metadatos de migraciones de Prisma
+  // Destinos y clave de las copias del propio restaurante: restaurar una copia
+  // antigua no debe revivir una conexión desconectada ni cambiar la clave.
+  "backup_encryption_keys",
+  "backup_destinations",
+  "backup_destination_uploads",
 ]);
 
 /**
