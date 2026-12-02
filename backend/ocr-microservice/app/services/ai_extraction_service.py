@@ -181,7 +181,9 @@ SUPPORTED_MODELS = {
 OPENROUTER_MODEL_IDS = {
     "openrouter-gpt-4o-mini": "openai/gpt-4o-mini",
     "openrouter-claude-haiku": "anthropic/claude-haiku-4.5",
-    "openrouter-gemini-flash": "google/gemini-2.5-flash",
+    # google/gemini-2.5-flash retirado de OpenRouter (404 desde 2026-12-02).
+    # 3.1-flash-lite: misma lectura que 3.5-flash en albaranes reales, 4x más rápido.
+    "openrouter-gemini-flash": "google/gemini-3.1-flash-lite",
     "openrouter-llama": "meta-llama/llama-4-maverick",
 }
 
