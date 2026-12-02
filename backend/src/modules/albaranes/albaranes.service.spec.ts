@@ -645,6 +645,29 @@ describe("AlbaranesService", () => {
       });
     });
 
+    it("un neto mayor que el bruto no es descuento: sigue a la cantidad", async () => {
+      // 14149 corregido antes del arreglo: neto 723,30 con bruto 223,30.
+      prisma.albaran.findFirst.mockResolvedValue(albaran());
+      prisma.albaranLine.findFirst.mockResolvedValue({
+        ...existingLine,
+        quantity: 0.406,
+        unitPrice: 550,
+        lineAmount: 223.3,
+        totalPrice: 723.3,
+      });
+      prisma.albaranLine.update.mockResolvedValue({ id: "l1" });
+
+      await service.updateLine(
+        "alb-1",
+        "l1",
+        { quantity: "0.41" } as any,
+        "t1",
+      );
+
+      const { data } = prisma.albaranLine.update.mock.calls[0][0];
+      expect(data.totalPrice).toBe(225.5);
+    });
+
     it("respeta el neto con descuento del papel al cambiar la cantidad", async () => {
       prisma.albaran.findFirst.mockResolvedValue(albaran());
       prisma.albaranLine.findFirst.mockResolvedValue({
