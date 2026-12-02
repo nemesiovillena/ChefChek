@@ -594,6 +594,57 @@ describe("AlbaranesService", () => {
       expect(prisma.albaran.update).not.toHaveBeenCalled();
     });
 
+    it("total del papel que salió de las líneas: sigue a la cantidad corregida", async () => {
+      const truffle = {
+        id: "l1",
+        albaranId: "alb-1",
+        quantity: 1.315,
+        unitPrice: 550,
+        vatPercent: 10,
+        lineAmount: 723.25,
+        totalPrice: 723.3,
+      };
+      prisma.albaran.findFirst.mockResolvedValue(
+        albaran({
+          total: 795.63,
+          vatTotal: 0,
+          ocrRawData: {
+            total_amount: 795.63,
+            products: [
+              {
+                quantity: 1.315,
+                unit_price: 550,
+                vat_percent: 10,
+                total_price: 723.3,
+              },
+            ],
+          },
+          lines: [truffle],
+        }),
+      );
+      prisma.albaranLine.findFirst.mockResolvedValue(truffle);
+      prisma.albaranLine.update.mockResolvedValue({ id: "l1" });
+
+      await service.updateLine(
+        "alb-1",
+        "l1",
+        { quantity: "0.406" } as any,
+        "t1",
+      );
+
+      const { data } = prisma.albaranLine.update.mock.calls[0][0];
+      expect(data.totalPrice).toBe(223.3);
+      expect(prisma.albaran.update).toHaveBeenCalledWith({
+        where: { id: "alb-1" },
+        data: {
+          grossAmount: 223.3,
+          base: 223.3,
+          vatTotal: 22.33,
+          total: 245.63,
+        },
+      });
+    });
+
     it("respeta el neto con descuento del papel al cambiar la cantidad", async () => {
       prisma.albaran.findFirst.mockResolvedValue(albaran());
       prisma.albaranLine.findFirst.mockResolvedValue({
