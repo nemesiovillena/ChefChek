@@ -47,7 +47,7 @@ export function SictedMaintenancePlanEditor({ onSaved, onCancel }: SictedMainten
 
   return (
     <form onSubmit={handleSubmit} className="mb-4 space-y-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
-      <select value={assetId} onChange={(e) => setAssetId(e.target.value)} className={inputCls} style={{ colorScheme: 'light dark' }}>
+      <select value={assetId} onChange={(e) => setAssetId(e.target.value)} className={inputCls}>
         <option value="">Elige un equipo…</option>
         {(assets ?? []).map((a) => (
           <option key={a.id} value={a.id}>

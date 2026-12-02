@@ -71,7 +71,7 @@ export default function SictedAuditoriaPage() {
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="text-sm">
             <span className="block text-[var(--on-surface-variant)]">Plantilla</span>
-            <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${inputCls} mt-1`} style={{ colorScheme: 'light dark' }}>
+            <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${inputCls} mt-1`}>
               <option value="">Elige una plantilla…</option>
               {(templates ?? []).map((t) => (
                 <option key={t.id} value={t.id}>
@@ -82,7 +82,7 @@ export default function SictedAuditoriaPage() {
           </label>
           <label className="text-sm">
             <span className="block text-[var(--on-surface-variant)]">Mes</span>
-            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} mt-1`} style={{ colorScheme: 'light dark' }} />
+            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} mt-1`} />
           </label>
           <button
             type="button"

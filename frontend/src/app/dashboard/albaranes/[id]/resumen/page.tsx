@@ -348,7 +348,7 @@ export default function AlbaranResumenPage() {
                           type="date"
                           value={dateDraft}
                           onChange={(e) => setDateDraft(e.target.value)}
-                          className="rounded-md border border-line bg-transparent px-2 py-1 text-base [color-scheme:light] dark:[color-scheme:dark]"
+                          className="rounded-md border border-line bg-transparent px-2 py-1 text-base"
                         />
                         <Button size="sm" onClick={handleSaveDate} disabled={savingDate || !dateDraft}>
                           {savingDate ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Guardar'}

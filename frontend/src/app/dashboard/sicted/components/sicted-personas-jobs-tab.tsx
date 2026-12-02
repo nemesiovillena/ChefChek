@@ -123,7 +123,6 @@ function AssignPersonRow({ profile, canManage }: { profile: JobProfile; canManag
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
             className="min-h-[36px] rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-2 text-sm"
-            style={{ colorScheme: 'light dark' }}
           >
             <option value="">Asignar persona…</option>
             {(unassigned ?? []).map((u) => (

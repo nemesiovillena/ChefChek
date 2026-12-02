@@ -68,7 +68,6 @@ export function SictedAssetEditor({ asset, onSaved, onCancel }: SictedAssetEdito
         value={form.category}
         onChange={(e) => set('category', e.target.value as ChecklistAssetInput['category'])}
         className={inputCls}
-        style={{ colorScheme: 'light dark' }}
       >
         {CHECKLIST_ASSET_CATEGORIES.map((c) => (
           <option key={c} value={c}>

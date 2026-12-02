@@ -272,7 +272,6 @@ function SictedPlanContent() {
           onChange={(e) => setZone(e.target.value)}
           aria-label="Filtrar por zona"
           className="mb-4 min-h-[48px] w-full rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 text-base"
-          style={{ colorScheme: 'light dark' }}
         >
           <option value="">Todas las zonas ({templates?.length ?? 0})</option>
           {zones.map((z) => (
