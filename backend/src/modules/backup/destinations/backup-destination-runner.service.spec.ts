@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { BackupDestinationRunnerService } from "./backup-destination-runner.service";
 import {
   decryptWithRecoveryKey,
@@ -5,6 +6,8 @@ import {
 } from "./backup-encryption.util";
 import { TenantBunnyError } from "./tenant-bunny-storage.client";
 import { GoogleDriveError } from "./tenant-google-drive.client";
+import { TenantFiles } from "./backup-tenant-files.service";
+import { unpackFilesArchive } from "./backup-tenant-files.util";
 
 describe("Copia en la cuenta del restaurante", () => {
   let prisma: any;
@@ -14,9 +17,31 @@ describe("Copia en la cuenta del restaurante", () => {
   let driveClient: { upload: jest.Mock };
   let drive: { clientFor: jest.Mock; folderOf: jest.Mock };
   let alerts: { uploadFailed: jest.Mock; uploadRecovered: jest.Mock };
+  let tenantFiles: { collect: jest.Mock };
   let runner: BackupDestinationRunnerService;
   let pair: { identity: string; recipient: string };
   const archive = Buffer.from("contenido .json.gz");
+
+  const withFiles = (warning: string | null = null): TenantFiles => ({
+    archive: {
+      format: "chefchek-archivos",
+      version: 1,
+      tenantId: "t1",
+      createdAt: "2026-12-02T04:15:00.000Z",
+      files: [
+        {
+          kind: "public",
+          key: "uploads/recipes/a.jpg",
+          sha256: "s",
+          size: 3,
+          data: "YWJj",
+        },
+      ],
+      missing: [],
+    },
+    fingerprint: "huella-1",
+    warning,
+  });
 
   const destination = (lastError: string | null = null) => ({
     id: "d1",
@@ -79,12 +104,14 @@ describe("Copia en la cuenta del restaurante", () => {
       clientFor: jest.fn().mockReturnValue(driveClient),
       folderOf: jest.fn().mockReturnValue("folder-1"),
     };
+    tenantFiles = { collect: jest.fn().mockResolvedValue(null) };
     runner = new BackupDestinationRunnerService(
       prisma,
       backups as never,
       destinations as never,
       alerts as never,
       drive as never,
+      tenantFiles as never,
     );
   });
 
@@ -257,6 +284,73 @@ describe("Copia en la cuenta del restaurante", () => {
       expect.stringContaining("Vuelve a conectar"),
     );
     expect(alerts.uploadFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("sube también las imágenes, cifradas y aparte, y guarda su huella", async () => {
+    tenantFiles.collect.mockResolvedValue(withFiles());
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(client.upload).toHaveBeenCalledTimes(2);
+    const [key, body] = client.upload.mock.calls[1];
+    expect(key).toMatch(
+      /^chefchek-copias\/\d{4}-\d{2}\/casa_2026-12-02T04-15-00-000Z_archivos\.json\.gz\.age$/,
+    );
+    const archive = await unpackFilesArchive(
+      await decryptWithRecoveryKey(body, pair.identity),
+    );
+    expect(archive?.files.map((f) => f.key)).toEqual(["uploads/recipes/a.jpg"]);
+    expect(prisma.backupDestination.updateMany).toHaveBeenCalledWith({
+      where: { id: "d1" },
+      data: { filesFingerprint: "huella-1" },
+    });
+    expect(lastUploadUpdate().status).toBe("COMPLETED");
+  });
+
+  it("si las imágenes no han cambiado, no las vuelve a subir", async () => {
+    tenantFiles.collect.mockResolvedValue(withFiles());
+    prisma.backupDestination.findMany.mockResolvedValue([
+      { ...destination(), filesFingerprint: "huella-1" },
+    ]);
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(client.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("si fallan las imágenes, la copia de datos vale y se avisa una vez", async () => {
+    tenantFiles.collect.mockRejectedValue(
+      new BadRequestException("Las imágenes y adjuntos ocupan más de 200 MB."),
+    );
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(lastUploadUpdate().status).toBe("COMPLETED");
+    expect(prisma.backupDestination.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "d1" },
+      data: expect.objectContaining({
+        runningSince: null,
+        lastError: expect.stringContaining("200 MB"),
+      }),
+    });
+    expect(alerts.uploadFailed).toHaveBeenCalledWith(
+      "t1",
+      "BUNNY",
+      expect.stringContaining("imágenes"),
+    );
+  });
+
+  it("avisa de las imágenes que faltan aunque suba las demás", async () => {
+    tenantFiles.collect.mockResolvedValue(withFiles("Faltan 2 imagen(es)."));
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(client.upload).toHaveBeenCalledTimes(2);
+    expect(alerts.uploadFailed).toHaveBeenCalledWith(
+      "t1",
+      "BUNNY",
+      "Faltan 2 imagen(es).",
+    );
   });
 
   it("la copia programada no hace nada fuera de producción", async () => {
