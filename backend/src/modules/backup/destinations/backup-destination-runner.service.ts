@@ -7,6 +7,11 @@ import { encryptForRecipient } from "./backup-encryption.util";
 import { BackupDestinationAlertsService } from "./backup-destination-alerts.service";
 import { BackupDestinationsService } from "./backup-destinations.service";
 import { TenantBunnyError } from "./tenant-bunny-storage.client";
+import {
+  BackupGoogleDriveService,
+  DRIVE_FOLDER_NAME,
+} from "./backup-google-drive.service";
+import { GoogleDriveError } from "./tenant-google-drive.client";
 
 export type DestinationRunTrigger = "SCHEDULED" | "MANUAL";
 
@@ -17,7 +22,8 @@ const RETRY_DELAYS_MS = [30_000, 2 * 60_000];
 /**
  * Copia diaria en la cuenta de cada restaurante. Se hace la copia una vez, se
  * guarda primero en el Bunny de ChefChek (como cualquier otra) y después se
- * cifra y se sube a su zona. Si falla su zona, la de ChefChek ya está hecha.
+ * cifra y se sube a cada destino suyo (Bunny, Google Drive). Si falla uno, la
+ * de ChefChek ya está hecha y los demás destinos siguen.
  */
 @Injectable()
 export class BackupDestinationRunnerService {
@@ -29,6 +35,7 @@ export class BackupDestinationRunnerService {
     private readonly backups: BackupService,
     private readonly destinations: BackupDestinationsService,
     private readonly alerts: BackupDestinationAlertsService,
+    private readonly drive: BackupGoogleDriveService,
   ) {}
 
   // De madrugada en España, después del volcado del servidor (03:30 UTC).
@@ -43,7 +50,8 @@ export class BackupDestinationRunnerService {
       const pending = await this.prisma.backupDestination.findMany({
         where: { enabled: true, tenant: { isActive: true, deletedAt: null } },
         select: { tenantId: true },
-        orderBy: { createdAt: "asc" },
+        distinct: ["tenantId"],
+        orderBy: { tenantId: "asc" },
       });
       // Uno detrás de otro: exportar un restaurante usa bastante memoria.
       for (const { tenantId } of pending) {
@@ -60,14 +68,14 @@ export class BackupDestinationRunnerService {
 
   /** «Copiar ahora»: responde enseguida y la copia sigue en segundo plano. */
   async startManual(tenantId: string, userId: string | null): Promise<void> {
-    const destination = await this.lock(tenantId);
-    if (!destination) {
+    const destinations = await this.lock(tenantId);
+    if (destinations.length === 0) {
       throw new BadRequestException(
-        "Ya hay una copia en curso o no hay ninguna zona conectada.",
+        "Ya hay una copia en curso o no hay ningún destino conectado.",
       );
     }
-    void this.runLocked(destination, userId, "MANUAL").catch((error) =>
-      this.logger.error(`Copia manual fallida: ${errorName(error)}`),
+    void this.runLocked(tenantId, destinations, userId, "MANUAL").catch(
+      (error) => this.logger.error(`Copia manual fallida: ${errorName(error)}`),
     );
   }
 
@@ -76,19 +84,21 @@ export class BackupDestinationRunnerService {
     userId: string | null,
     trigger: DestinationRunTrigger,
   ): Promise<void> {
-    const destination = await this.lock(tenantId);
-    if (destination) {
-      await this.runLocked(destination, userId, trigger);
+    const destinations = await this.lock(tenantId);
+    if (destinations.length > 0) {
+      await this.runLocked(tenantId, destinations, userId, trigger);
     }
   }
 
-  /** Bloqueo en BD: solo una copia a la vez por restaurante. */
-  private async lock(tenantId: string): Promise<BackupDestination | null> {
+  /**
+   * Bloqueo en BD: solo una copia a la vez por restaurante. Se bloquean a la
+   * vez todos sus destinos y se devuelven los que ha bloqueado esta llamada.
+   */
+  private async lock(tenantId: string): Promise<BackupDestination[]> {
     const now = new Date();
     const { count } = await this.prisma.backupDestination.updateMany({
       where: {
         tenantId,
-        provider: "BUNNY",
         enabled: true,
         OR: [
           { runningSince: null },
@@ -98,84 +108,155 @@ export class BackupDestinationRunnerService {
       data: { runningSince: now, lastAttemptAt: now },
     });
     if (count === 0) {
-      return null;
+      return [];
     }
-    return this.prisma.backupDestination.findUnique({
-      where: { tenantId_provider: { tenantId, provider: "BUNNY" } },
+    return this.prisma.backupDestination.findMany({
+      where: { tenantId, enabled: true, runningSince: now },
+      orderBy: { createdAt: "asc" },
     });
   }
 
+  /**
+   * Una sola exportación y un solo cifrado para todos los destinos. Cada
+   * destino se sube por separado: si falla uno, los demás siguen.
+   */
   private async runLocked(
-    destination: BackupDestination,
+    tenantId: string,
+    destinations: BackupDestination[],
     userId: string | null,
     trigger: DestinationRunTrigger,
   ): Promise<void> {
-    const { tenantId } = destination;
-    const upload = await this.prisma.backupDestinationUpload.create({
-      data: {
-        tenantId,
-        destinationId: destination.id,
-        provider: "BUNNY",
-        status: "RUNNING",
-        trigger,
-      },
-    });
+    const uploads = await Promise.all(
+      destinations.map((destination) =>
+        this.prisma.backupDestinationUpload.create({
+          data: {
+            tenantId,
+            destinationId: destination.id,
+            provider: destination.provider,
+            status: "RUNNING",
+            trigger,
+          },
+        }),
+      ),
+    );
+    let prepared: { encrypted: Buffer; filename: string; backupId: string };
     try {
-      const tenant = await this.prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { slug: true },
-      });
-      const recipient = await this.destinations.requireRecipient(tenantId);
-      // Antes de exportar: si la contraseña guardada no se puede leer, no hay copia que subir.
-      const client = this.destinations.clientFor(destination);
-      const exported = await this.backups.exportTenantNow(
-        tenantId,
-        tenant?.slug ?? null,
-        userId,
-        trigger === "SCHEDULED" ? "AUTO_SCHEDULED" : "MANUAL",
-        "Copia para la cuenta del restaurante",
+      prepared = await this.prepare(tenantId, userId, trigger);
+    } catch (error) {
+      await Promise.all(
+        destinations.map((destination, i) =>
+          this.finishFailed(destination, uploads[i].id, error),
+        ),
       );
-      const encrypted = await encryptForRecipient(exported.content, recipient);
+      throw error;
+    }
+
+    let failed: unknown = null;
+    // Uno detrás de otro: así la memoria no se multiplica por destino.
+    for (const [i, destination] of destinations.entries()) {
+      try {
+        await this.uploadTo(destination, uploads[i].id, prepared);
+      } catch (error) {
+        failed = error;
+        await this.finishFailed(destination, uploads[i].id, error);
+      }
+    }
+    if (failed) {
+      throw failed;
+    }
+  }
+
+  private async prepare(
+    tenantId: string,
+    userId: string | null,
+    trigger: DestinationRunTrigger,
+  ) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { slug: true },
+    });
+    const recipient = await this.destinations.requireRecipient(tenantId);
+    const exported = await this.backups.exportTenantNow(
+      tenantId,
+      tenant?.slug ?? null,
+      userId,
+      trigger === "SCHEDULED" ? "AUTO_SCHEDULED" : "MANUAL",
+      "Copia para la cuenta del restaurante",
+    );
+    const encrypted = await encryptForRecipient(exported.content, recipient);
+    return {
+      encrypted,
+      filename: `${exported.filename}.age`,
+      backupId: exported.backupId,
+    };
+  }
+
+  private async uploadTo(
+    destination: BackupDestination,
+    uploadId: string,
+    prepared: { encrypted: Buffer; filename: string; backupId: string },
+  ): Promise<void> {
+    const { encrypted, filename, backupId } = prepared;
+    let storageKey: string;
+    let sha256: string;
+    if (destination.provider === "GOOGLE_DRIVE") {
+      const client = this.drive.clientFor(destination);
+      const folderId = this.drive.folderOf(destination);
+      const result = await withRetries(() =>
+        client.upload(filename, folderId, encrypted),
+      );
+      storageKey = `${DRIVE_FOLDER_NAME}/${filename}`;
+      sha256 = result.sha256;
+    } else {
+      const client = this.destinations.clientFor(destination);
       // Nombre con fecha y hora: nunca se sobrescribe una copia anterior.
       const month = new Date().toISOString().slice(0, 7);
-      const storageKey = `chefchek-copias/${month}/${exported.filename}.age`;
-      const { sha256 } = await withRetries(() =>
+      storageKey = `chefchek-copias/${month}/${filename}`;
+      ({ sha256 } = await withRetries(() =>
         client.upload(storageKey, encrypted),
+      ));
+    }
+    await this.prisma.backupDestinationUpload.update({
+      where: { id: uploadId },
+      data: {
+        status: "COMPLETED",
+        backupId,
+        storageKey,
+        sizeBytes: BigInt(encrypted.length),
+        sha256,
+        completedAt: new Date(),
+      },
+    });
+    await this.release(destination.id, {
+      lastSuccessAt: new Date(),
+      lastError: null,
+    });
+    if (destination.lastError) {
+      await this.alerts.uploadRecovered(
+        destination.tenantId,
+        destination.provider,
       );
-      await this.prisma.backupDestinationUpload.update({
-        where: { id: upload.id },
-        data: {
-          status: "COMPLETED",
-          backupId: exported.backupId,
-          storageKey,
-          sizeBytes: BigInt(encrypted.length),
-          sha256,
-          completedAt: new Date(),
-        },
-      });
-      await this.release(destination.id, {
-        lastSuccessAt: new Date(),
-        lastError: null,
-      });
-      if (destination.lastError) {
-        await this.alerts.uploadRecovered(tenantId);
-      }
-    } catch (error) {
-      const reason = publicReason(error);
-      await this.prisma.backupDestinationUpload.update({
-        where: { id: upload.id },
-        data: {
-          status: "FAILED",
-          errorMessage: reason,
-          completedAt: new Date(),
-        },
-      });
-      await this.release(destination.id, { lastError: reason });
-      // Un aviso por racha de fallos, no uno cada noche.
-      if (!destination.lastError) {
-        await this.alerts.uploadFailed(tenantId, reason);
-      }
-      throw error;
+    }
+  }
+
+  private async finishFailed(
+    destination: BackupDestination,
+    uploadId: string,
+    error: unknown,
+  ): Promise<void> {
+    const reason = publicReason(error);
+    await this.prisma.backupDestinationUpload.update({
+      where: { id: uploadId },
+      data: { status: "FAILED", errorMessage: reason, completedAt: new Date() },
+    });
+    await this.release(destination.id, { lastError: reason });
+    // Un aviso por racha de fallos, no uno cada noche.
+    if (!destination.lastError) {
+      await this.alerts.uploadFailed(
+        destination.tenantId,
+        destination.provider,
+        reason,
+      );
     }
   }
 
@@ -198,8 +279,14 @@ async function withRetries<T>(task: () => Promise<T>): Promise<T> {
       return await task();
     } catch (error) {
       const status =
-        error instanceof TenantBunnyError ? error.status : undefined;
-      const retryable = status === undefined || status >= 500;
+        error instanceof TenantBunnyError || error instanceof GoogleDriveError
+          ? error.status
+          : undefined;
+      const accessLost =
+        error instanceof GoogleDriveError && error.needsReconnect;
+      const retryable =
+        !accessLost &&
+        (status === undefined || status === 429 || status >= 500);
       if (!retryable || attempt >= RETRY_DELAYS_MS.length) {
         throw error;
       }
@@ -214,6 +301,7 @@ async function withRetries<T>(task: () => Promise<T>): Promise<T> {
 function publicReason(error: unknown): string {
   if (
     error instanceof TenantBunnyError ||
+    error instanceof GoogleDriveError ||
     error instanceof BadRequestException
   ) {
     return error.message;

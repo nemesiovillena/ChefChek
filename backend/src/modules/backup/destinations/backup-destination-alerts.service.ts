@@ -11,7 +11,17 @@ export type DestinationConfigChange =
   | "KEY_REPLACED"
   | "BUNNY_CONNECTED"
   | "BUNNY_CHANGED"
-  | "BUNNY_DISCONNECTED";
+  | "BUNNY_DISCONNECTED"
+  | "DRIVE_CONNECTED"
+  | "DRIVE_CHANGED"
+  | "DRIVE_DISCONNECTED";
+
+export type DestinationProvider = "BUNNY" | "GOOGLE_DRIVE";
+
+const PROVIDER_LABEL: Record<DestinationProvider, string> = {
+  BUNNY: "vuestro Bunny",
+  GOOGLE_DRIVE: "vuestro Google Drive",
+};
 
 const CONFIG_MESSAGES: Record<
   DestinationConfigChange,
@@ -41,6 +51,21 @@ const CONFIG_MESSAGES: Record<
     message:
       "Las copias ya no se guardan en vuestro Bunny. Las que ya estaban allí no se han borrado.",
   },
+  DRIVE_CONNECTED: {
+    title: "Copias conectadas a vuestro Google Drive",
+    message:
+      "Desde esta noche, la copia diaria se guarda también en Google Drive.",
+  },
+  DRIVE_CHANGED: {
+    title: "Destino de las copias cambiado",
+    message:
+      "Se ha vuelto a conectar Google Drive, quizá con otra cuenta de Google.",
+  },
+  DRIVE_DISCONNECTED: {
+    title: "Copias desconectadas de Google Drive",
+    message:
+      "Las copias ya no se guardan en vuestro Google Drive. Las que ya estaban allí no se han borrado.",
+  },
 };
 
 /**
@@ -64,23 +89,33 @@ export class BackupDestinationAlertsService {
   ): Promise<void> {
     const { title, message } = CONFIG_MESSAGES[change];
     await this.audit(tenantId, userId, change);
-    await this.notify(tenantId, title, message, "WARNING", userId);
+    const provider = change.startsWith("DRIVE_") ? "GOOGLE_DRIVE" : "BUNNY";
+    await this.notify(tenantId, provider, title, message, "WARNING", userId);
   }
 
-  async uploadFailed(tenantId: string, reason: string): Promise<void> {
+  async uploadFailed(
+    tenantId: string,
+    provider: DestinationProvider,
+    reason: string,
+  ): Promise<void> {
     await this.notify(
       tenantId,
-      "Falló la copia en vuestro Bunny",
+      provider,
+      `Falló la copia en ${PROVIDER_LABEL[provider]}`,
       `La copia de ChefChek sí se ha hecho; la de vuestra cuenta no. Motivo: ${reason}`,
       "ERROR",
       null,
     );
   }
 
-  async uploadRecovered(tenantId: string): Promise<void> {
+  async uploadRecovered(
+    tenantId: string,
+    provider: DestinationProvider,
+  ): Promise<void> {
     await this.notify(
       tenantId,
-      "Copia en vuestro Bunny restablecida",
+      provider,
+      `Copia en ${PROVIDER_LABEL[provider]} restablecida`,
       "La copia de hoy se ha guardado bien en vuestra cuenta.",
       "SUCCESS",
       null,
@@ -89,6 +124,7 @@ export class BackupDestinationAlertsService {
 
   private async notify(
     tenantId: string,
+    provider: DestinationProvider,
     title: string,
     message: string,
     severity: string,
@@ -103,7 +139,7 @@ export class BackupDestinationAlertsService {
         userId: userId ?? undefined,
         entityType: BACKUP_DESTINATION_ALERT_TYPE,
         // La campana solo enlaza avisos con entidad: aquí, el proveedor.
-        entityId: "BUNNY",
+        entityId: provider,
       });
     } catch (error) {
       this.logger.warn(

@@ -39,3 +39,13 @@ export class ConnectBunnyDestinationDto {
   @MaxLength(200)
   alertEmail?: string;
 }
+
+export class CompleteGoogleDriveDto {
+  @IsString()
+  @MaxLength(2000)
+  code!: string;
+
+  @IsString()
+  @MaxLength(200)
+  state!: string;
+}
