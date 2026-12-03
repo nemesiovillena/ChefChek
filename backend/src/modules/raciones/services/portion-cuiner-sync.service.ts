@@ -81,7 +81,7 @@ export class PortionCuinerSyncService {
       });
     }
     for (const result of dto.pushResults ?? []) {
-      await this.recordPushResult(tenantId, result);
+      await this.recordPushResult(tenantId, result, dto.snapshot);
     }
     let cursor: number | null = null;
     if (dto.cursorFrom !== undefined && dto.cursorTo !== undefined) {
@@ -107,6 +107,7 @@ export class PortionCuinerSyncService {
   private async recordPushResult(
     tenantId: string,
     result: NonNullable<PortionCuinerSyncDto["pushResults"]>[number],
+    snapshot: PortionCuinerSyncDto["snapshot"],
   ) {
     const where = { tenantId, id: { in: result.ids }, sentAt: null };
     if (result.ok) {
@@ -126,9 +127,16 @@ export class PortionCuinerSyncService {
     }
     const counter = await this.prisma.portionCounter.findFirst({
       where: { tenantId, id: result.counterId },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        dishes: { where: { tipo: "P" }, select: { producto: true } },
+      },
     });
-    if (counter) {
+    // Si Cuiner no lleva contador para ninguno de sus platos, el contador vive
+    // solo en ChefChek: no hay nada que cargar a mano y avisar sería ruido.
+    // El error queda guardado en el envío.
+    if (counter && !this.cuinerHasNoCounter(counter.dishes, snapshot)) {
       await this.notifications.createNotification(tenantId, {
         type: "PORTIONS_MISMATCH",
         title: `No se pudo cargar en Cuiner: ${counter.name}`,
@@ -138,6 +146,25 @@ export class PortionCuinerSyncService {
         entityId: counter.id,
       });
     }
+  }
+
+  /**
+   * Cierto solo si la foto que acaba de mandar el conector incluye todos los
+   * platos del contador y ninguno tiene contador (ni piezas) en Cuiner. Sin
+   * foto no se puede saber, y se avisa como siempre.
+   */
+  private cuinerHasNoCounter(
+    dishes: { producto: string }[],
+    snapshot: PortionCuinerSyncDto["snapshot"],
+  ): boolean {
+    if (!snapshot?.length || !dishes.length) {
+      return false;
+    }
+    const byPlato = new Map(snapshot.map((s) => [s.plato, s]));
+    return dishes.every((d) => {
+      const s = byPlato.get(d.producto);
+      return !!s && (s.quedan ?? null) === null && (s.piezas ?? null) === null;
+    });
   }
 
   /**
