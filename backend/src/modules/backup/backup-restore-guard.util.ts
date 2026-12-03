@@ -1,11 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { BackupIntrospectionService } from "./backup-introspection.service";
+import { PRESERVED_ON_RESTORE_TABLES } from "./backup.constants";
 import { buildScopeClause } from "./backup-scope.util";
 import { quoteSqlIdent } from "./backup-sql-identifier.util";
 import { BackupScope } from "./dto/backup.dto";
-
-/** Tablas que sí pueden perderse: al restaurar usuarios se cierran sesiones. */
-const DISPOSABLE_TABLES = new Set<string>(["sessions"]);
 
 type RawQueryClient = Pick<Prisma.TransactionClient, "$queryRawUnsafe">;
 
@@ -19,7 +17,8 @@ async function getExposedEdges(
     (e) =>
       touched.has(e.toTable) &&
       !touched.has(e.fromTable) &&
-      !DISPOSABLE_TABLES.has(e.fromTable),
+      // Estas se apartan y se reponen: ver restorePreservedRows.
+      !PRESERVED_ON_RESTORE_TABLES.has(e.fromTable),
   );
 }
 
