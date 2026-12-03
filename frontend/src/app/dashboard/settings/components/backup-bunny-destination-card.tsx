@@ -8,10 +8,8 @@ import {
   type BackupDestinationsOverview,
   useConnectBunny,
   useDisconnectBunny,
-  useRunDestinationBackup,
   useTestBunny,
 } from '@/hooks/use-backup-destinations';
-import { BackupDestinationUploads } from './backup-destination-uploads';
 
 const inputCls =
   'w-full min-h-11 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-sm text-[var(--on-surface)] outline-none focus:border-[var(--primary)]';
@@ -31,7 +29,6 @@ export function BackupBunnyDestinationCard({ overview }: { overview: BackupDesti
   const connect = useConnectBunny();
   const test = useTestBunny();
   const disconnect = useDisconnectBunny();
-  const runNow = useRunDestinationBackup();
   const bunny = overview.bunny;
   const keyReady = Boolean(overview.key.confirmedAt);
   const [editing, setEditing] = useState(false);
@@ -87,13 +84,13 @@ export function BackupBunnyDestinationCard({ overview }: { overview: BackupDesti
       },
     });
 
-  const total = Number(overview.uploadedTotal.bytes);
+  const total = Number(bunny?.uploadedTotal.bytes ?? 0);
 
   return (
     <div className="rounded-xl border border-[var(--outline-variant)] p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--on-surface)]">
         <CloudUpload aria-hidden className="h-4 w-4 text-[var(--primary)]" />
-        2. Tu cuenta de Bunny
+        Tu cuenta de Bunny
       </h3>
 
       {!keyReady && (
@@ -128,7 +125,7 @@ export function BackupBunnyDestinationCard({ overview }: { overview: BackupDesti
             <div>
               <dt className="text-xs text-[var(--on-surface-variant)]">Subidas a tu cuenta</dt>
               <dd className="text-[var(--on-surface)]">
-                {overview.uploadedTotal.count} copias · {(total / 1024 / 1024).toFixed(1)} MB
+                {bunny.uploadedTotal.count} copias · {(total / 1024 / 1024).toFixed(1)} MB
               </dd>
             </div>
             <div>
@@ -147,15 +144,6 @@ export function BackupBunnyDestinationCard({ overview }: { overview: BackupDesti
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={bunny.running || runNow.isPending}
-              onClick={() => void run(() => runNow.mutateAsync(), 'Copia en marcha', 'No se pudo empezar la copia')}
-              className={primaryBtn}
-            >
-              {(bunny.running || runNow.isPending) && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
-              {bunny.running ? 'Copiando…' : 'Copiar ahora'}
-            </button>
-            <button
-              type="button"
               disabled={test.isPending}
               onClick={() => void run(() => test.mutateAsync(), 'La conexión funciona', 'La prueba ha fallado')}
               className={secondaryBtn}
@@ -170,7 +158,6 @@ export function BackupBunnyDestinationCard({ overview }: { overview: BackupDesti
               Desconectar
             </button>
           </div>
-          <BackupDestinationUploads uploads={overview.uploads} />
         </div>
       )}
 

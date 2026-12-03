@@ -1,6 +1,11 @@
 'use client';
 
-import type { BackupDestinationUpload } from '@/hooks/use-backup-destinations';
+import type { BackupDestinationProvider, BackupDestinationUpload } from '@/hooks/use-backup-destinations';
+
+const PROVIDER_LABEL: Record<BackupDestinationProvider, string> = {
+  BUNNY: 'Bunny',
+  GOOGLE_DRIVE: 'Google Drive',
+};
 
 const STATUS_LABEL: Record<BackupDestinationUpload['status'], string> = {
   RUNNING: 'En curso',
@@ -15,11 +20,12 @@ export function BackupDestinationUploads({ uploads }: { uploads: BackupDestinati
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[32rem] text-left text-xs">
+      <table className="w-full min-w-[38rem] text-left text-xs">
         <caption className="sr-only">Últimas copias enviadas a tu cuenta</caption>
         <thead className="text-[var(--on-surface-variant)]">
           <tr>
             <th className="py-1 pr-3 font-medium">Fecha</th>
+            <th className="py-1 pr-3 font-medium">Destino</th>
             <th className="py-1 pr-3 font-medium">Tipo</th>
             <th className="py-1 pr-3 font-medium">Estado</th>
             <th className="py-1 pr-3 text-right font-medium">Tamaño</th>
@@ -31,6 +37,7 @@ export function BackupDestinationUploads({ uploads }: { uploads: BackupDestinati
               <td className="py-1.5 pr-3 tabular-nums">
                 {new Date(u.createdAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
               </td>
+              <td className="py-1.5 pr-3">{PROVIDER_LABEL[u.provider]}</td>
               <td className="py-1.5 pr-3">{u.trigger === 'MANUAL' ? 'Manual' : 'Diaria'}</td>
               <td className="py-1.5 pr-3">
                 {STATUS_LABEL[u.status]}

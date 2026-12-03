@@ -14,6 +14,7 @@ import { BackupDestinationsController } from "./destinations/backup-destinations
 import { BackupDestinationsService } from "./destinations/backup-destinations.service";
 import { BackupDestinationRunnerService } from "./destinations/backup-destination-runner.service";
 import { BackupDestinationAlertsService } from "./destinations/backup-destination-alerts.service";
+import { BackupGoogleDriveService } from "./destinations/backup-google-drive.service";
 
 @Module({
   imports: [PrismaModule, AuthModule, MailModule],
@@ -32,6 +33,7 @@ import { BackupDestinationAlertsService } from "./destinations/backup-destinatio
     BackupDestinationsService,
     BackupDestinationRunnerService,
     BackupDestinationAlertsService,
+    BackupGoogleDriveService,
   ],
   exports: [BackupService],
 })

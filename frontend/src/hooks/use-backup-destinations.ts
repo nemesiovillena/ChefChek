@@ -6,9 +6,24 @@ import { apiClient } from '@/lib/api-client';
 const BASE = '/v1/backup-destinations';
 const KEY = ['backup-destinations'];
 
+export type BackupDestinationProvider = 'BUNNY' | 'GOOGLE_DRIVE';
+
+export interface BackupDestinationStatus {
+  region: string;
+  /** Bunny: nombre de la zona. Google Drive: correo de la cuenta. */
+  zoneName: string;
+  alertEmail: string | null;
+  running: boolean;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  connectedAt: string;
+  uploadedTotal: { count: number; bytes: string };
+}
+
 export interface BackupDestinationUpload {
   id: string;
-  provider: 'BUNNY';
+  provider: BackupDestinationProvider;
   status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   trigger: 'SCHEDULED' | 'MANUAL';
   sizeBytes: string | null;
@@ -21,18 +36,12 @@ export interface BackupDestinationUpload {
 export interface BackupDestinationsOverview {
   regions: { id: string; label: string }[];
   key: { recipient: string | null; confirmedAt: string | null; pending: boolean };
-  bunny: {
-    region: string;
-    zoneName: string;
-    alertEmail: string | null;
-    running: boolean;
-    lastAttemptAt: string | null;
-    lastSuccessAt: string | null;
-    lastError: string | null;
-    connectedAt: string;
-  } | null;
+  bunny: BackupDestinationStatus | null;
+  googleDrive: BackupDestinationStatus | null;
+  /** El servidor tiene configurada la app de Google. */
+  googleDriveAvailable: boolean;
+  running: boolean;
   uploads: BackupDestinationUpload[];
-  uploadedTotal: { count: number; bytes: string };
 }
 
 export interface CreatedBackupKey {
@@ -53,7 +62,7 @@ export function useBackupDestinations(enabled: boolean) {
   return useApiQuery<BackupDestinationsOverview>(KEY, BASE, {
     enabled,
     // Mientras sube una copia, el estado cambia solo.
-    refetchInterval: (query) => (query.state.data?.bunny?.running ? 5000 : false),
+    refetchInterval: (query) => (query.state.data?.running ? 5000 : false),
   });
 }
 
@@ -71,6 +80,15 @@ export const useConfirmBackupKey = () =>
 export const useConnectBunny = () => useDestinationMutation<BackupDestinationsOverview, ConnectBunnyInput>('/bunny', 'POST');
 export const useTestBunny = () => useDestinationMutation<void, void>('/bunny/test', 'POST');
 export const useDisconnectBunny = () => useDestinationMutation<void, void>('/bunny', 'DELETE');
+export const useStartGoogleDrive = () =>
+  useDestinationMutation<{ url: string }, void>('/google-drive/start', 'POST');
+export const useCompleteGoogleDrive = () =>
+  useDestinationMutation<BackupDestinationsOverview, { code: string; state: string }>(
+    '/google-drive/callback',
+    'POST',
+  );
+export const useTestGoogleDrive = () => useDestinationMutation<void, void>('/google-drive/test', 'POST');
+export const useDisconnectGoogleDrive = () => useDestinationMutation<void, void>('/google-drive', 'DELETE');
 export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
 
 /** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */

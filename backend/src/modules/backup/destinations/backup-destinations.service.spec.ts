@@ -46,14 +46,13 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
       },
       backupDestination: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
         delete: jest.fn(),
       },
       backupDestinationUpload: {
         findMany: jest.fn().mockResolvedValue([]),
-        aggregate: jest
-          .fn()
-          .mockResolvedValue({ _sum: { sizeBytes: null }, _count: 0 }),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
     };
     bunny = { isChefChekZone: jest.fn().mockReturnValue(false) };
@@ -128,17 +127,20 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
     await connect();
     const secret = prisma.backupDestination.upsert.mock.calls[0][0].create
       .secretEncrypted as string;
-    prisma.backupDestination.findUnique.mockResolvedValue({
-      region: "de",
-      zoneName: "copias-casa",
-      secretEncrypted: secret,
-      alertEmail: null,
-      runningSince: null,
-      lastAttemptAt: null,
-      lastSuccessAt: null,
-      lastError: null,
-      createdAt: new Date(),
-    });
+    prisma.backupDestination.findMany.mockResolvedValue([
+      {
+        provider: "BUNNY",
+        region: "de",
+        zoneName: "copias-casa",
+        secretEncrypted: secret,
+        alertEmail: null,
+        runningSince: null,
+        lastAttemptAt: null,
+        lastSuccessAt: null,
+        lastError: null,
+        createdAt: new Date(),
+      },
+    ]);
 
     const overview = JSON.stringify(await service.getOverview("t1"));
     expect(overview).not.toContain(secret);

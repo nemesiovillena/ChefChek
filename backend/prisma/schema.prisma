@@ -3276,9 +3276,12 @@ model BackupDestination {
   id              String                    @id @default(cuid())
   tenantId        String
   provider        BackupDestinationProvider
+  // Bunny: región y nombre de la zona. Google Drive: "google" y el correo de la cuenta.
   region          String
   zoneName        String
-  // Cifrado con encryptSecret; nunca sale del backend.
+  // Google Drive: carpeta creada por ChefChek donde se guardan las copias.
+  folderId        String?
+  // Cifrado con encryptSecret (contraseña de Bunny o permiso de Google); nunca sale del backend.
   secretEncrypted String                    @db.Text
   alertEmail      String?
   enabled         Boolean                   @default(true)
@@ -3324,6 +3327,7 @@ model BackupDestinationUpload {
 
 enum BackupDestinationProvider {
   BUNNY
+  GOOGLE_DRIVE
 }
 
 enum BackupType {

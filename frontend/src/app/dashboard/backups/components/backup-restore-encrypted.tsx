@@ -19,8 +19,8 @@ const buttonCls =
   'inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--outline-variant)] px-4 py-2 text-sm font-medium text-[var(--on-surface)] hover:bg-[var(--surface-container-low)] disabled:opacity-50';
 
 /**
- * Restaura una copia cifrada (.age) descargada de la cuenta de Bunny del
- * restaurante. La clave solo viaja en esta petición: ChefChek no la guarda.
+ * Restaura una copia cifrada (.age) descargada de la cuenta de Bunny o del
+ * Google Drive del restaurante. La clave solo viaja en esta petición: ChefChek no la guarda.
  */
 export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -61,10 +61,10 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
     <div className="rounded-2xl border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-4">
       <p className="flex items-center gap-2 text-sm font-medium text-[var(--on-surface)]">
         <LockKeyhole aria-hidden className="h-4 w-4 text-[var(--primary)]" />
-        Restaurar una copia de tu cuenta de Bunny
+        Restaurar una copia de tu Bunny o tu Google Drive
       </p>
       <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-        Descarga de Bunny el archivo .age y usa tu clave de recuperación. La conexión con Bunny se configura en{' '}
+        Descarga el archivo .age de Bunny o de la carpeta «ChefChek copias» de tu Google Drive y usa tu clave de recuperación. Las conexiones se configuran en{' '}
         <Link href="/dashboard/settings" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
           Configuración → Copias de seguridad
         </Link>
