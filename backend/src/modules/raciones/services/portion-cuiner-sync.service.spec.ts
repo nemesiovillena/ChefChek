@@ -155,6 +155,29 @@ describe("PortionCuinerSyncService", () => {
     ]);
   });
 
+  it("si Cuiner no lleva contador para el plato, la carga fallida no avisa", async () => {
+    pushes.push({ id: "x1", quantity: 4, sentAt: null, error: null });
+    await sync.ingest(T, {
+      ...snapshot(12),
+      snapshot: [{ plato: "00745", quedan: null, piezas: null }],
+      pushResults: [
+        {
+          counterId: "pc1",
+          ids: ["x1"],
+          ok: false,
+          error:
+            "Ningún plato enlazado tiene contador en el Contador de platos de Cuiner.",
+        },
+      ],
+    });
+    expect(prisma.portionCuinerPush.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ error: expect.any(String) }),
+      }),
+    );
+    expect(notifications.createNotification).not.toHaveBeenCalled();
+  });
+
   it("no compara con una foto que va por delante del historial", async () => {
     await sync.ingest(T, { ...snapshot(3), complete: false });
     expect(prisma.portionCounter.update).not.toHaveBeenCalled();
