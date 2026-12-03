@@ -33,6 +33,26 @@ export const EXCLUDED_TABLES = new Set<string>([
   "push_subscriptions", // direcciones de envío de avisos a cada dispositivo
   "push_deliveries", // control de avisos ya enviados: transitorio
   "_prisma_migrations", // metadatos de migraciones de Prisma
+  // Destinos y clave de las copias del propio restaurante: restaurar una copia
+  // antigua no debe revivir una conexión desconectada ni cambiar la clave.
+  "backup_encryption_keys",
+  "backup_destinations",
+  "backup_destination_uploads",
+]);
+
+/**
+ * Tablas que no van en la copia pero cuyas filas dependen de tablas que sí se
+ * restauran (usuarios, restaurantes). Restaurar las conserva: se apartan antes
+ * de vaciar y se reponen al final, salvo las que apunten a un registro que la
+ * copia ya no tiene (p. ej. la sesión de un usuario que no existía entonces).
+ */
+export const PRESERVED_ON_RESTORE_TABLES = new Set<string>([
+  "sessions",
+  "push_subscriptions",
+  "push_deliveries",
+  "backup_encryption_keys",
+  "backup_destinations",
+  "backup_destination_uploads",
 ]);
 
 /**

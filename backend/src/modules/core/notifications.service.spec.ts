@@ -241,7 +241,10 @@ describe("NotificationsService", () => {
         message: "Notifications retrieved successfully",
       });
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-        where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
+        where: {
+          tenantId: "tenant-1",
+          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+        },
         orderBy: { createdAt: "desc" },
         take: 50,
       });
@@ -262,7 +265,7 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP"] },
+          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
           userId: "user-1",
         },
         orderBy: { createdAt: "desc" },
@@ -276,7 +279,10 @@ describe("NotificationsService", () => {
       await service.getUserNotifications("tenant-1", undefined, 10);
 
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-        where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
+        where: {
+          tenantId: "tenant-1",
+          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+        },
         orderBy: { createdAt: "desc" },
         take: 10,
       });
@@ -298,7 +304,7 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP"] },
+          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
           NOT: {
             OR: [
               { type: { in: ["PRICE_CHANGE", "PRICE_AGREEMENT_DEVIATION"] } },
@@ -586,7 +592,10 @@ describe("NotificationsService", () => {
         await service.getUserNotifications("tenant-1");
 
         expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
-          where: { tenantId: "tenant-1", type: { notIn: ["SERVER_BACKUP"] } },
+          where: {
+            tenantId: "tenant-1",
+            type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+          },
           orderBy: { createdAt: "desc" },
           take: 50,
         });

@@ -132,4 +132,21 @@ describe("AttendanceIncidentsService", () => {
       onlyPending: true,
     });
   });
+
+  it("lleva los fichajes de la incidencia y la zona horaria, sin los de otros días", async () => {
+    const arrival = new Date("2026-11-20T10:50:00Z"); // 11:50 en Madrid
+    prisma.timePunch.findMany.mockResolvedValue([
+      {
+        id: "p0",
+        employeeId: "e1",
+        type: "OUT",
+        occurredAt: new Date("2026-11-19T16:00:00Z"),
+      },
+      { id: "p1", employeeId: "e1", type: "IN", occurredAt: arrival },
+    ]);
+    const [incident] = await service.forTeam(TENANT, NOW);
+    expect(incident.type).toBe("RETRASO");
+    expect(incident.timezone).toBe("Europe/Madrid");
+    expect(incident.punches).toEqual([{ type: "IN", occurredAt: arrival }]);
+  });
 });

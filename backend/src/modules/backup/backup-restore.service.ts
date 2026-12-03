@@ -16,6 +16,10 @@ import {
   findTablesLosingData,
   getExposedTables,
 } from "./backup-restore-guard.util";
+import {
+  restorePreservedRows,
+  setAsidePreservedRows,
+} from "./backup-preserved-rows.util";
 
 /** Límite de parámetros por sentencia (Prisma admite 32767; usamos margen). */
 const MAX_PARAMS_PER_STMT = 10_000;
@@ -84,6 +88,14 @@ export class BackupRestoreService {
       await this.lockTables(tx, [...tablesToTouch, ...exposed]);
       await this.assertNoDataLoss(tx, tablesToTouch, scope, tenantId);
 
+      // Sesiones, avisos al móvil y destinos de copias no van en la copia: se
+      // apartan para que restaurar no cierre la sesión de todo el restaurante.
+      const preserved = await setAsidePreservedRows(
+        tx,
+        this.introspection,
+        tablesToTouch,
+      );
+
       // 1) DELETE en orden topológico inverso (hijos antes que padres).
       for (const table of [...tablesToTouch].reverse()) {
         const scopeRes = await buildScopeClause(
@@ -118,6 +130,8 @@ export class BackupRestoreService {
           step: `Restaurando ${table} (${rows.length})`,
         });
       }
+
+      await restorePreservedRows(tx, preserved);
 
       // 3) Una copia de restaurante no puede escribir fuera de él.
       if (scope === "TENANT") {

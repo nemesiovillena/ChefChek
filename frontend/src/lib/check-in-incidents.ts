@@ -1,4 +1,4 @@
-import { formatTime } from './check-in-punch';
+import { formatDay, formatTime, formatTimeIn, PUNCH_LABELS } from './check-in-punch';
 import type { TeamIncident, TeamIncidentCounts, UnpublishedWeek } from './check-in-types';
 
 /** 25 -> "25 min"; 120 -> "2 h"; 95 -> "1 h 35 min". */
@@ -49,4 +49,19 @@ export function summarizeIncidents(counts: TeamIncidentCounts): string {
     counts.late > 0 && `${counts.late} con retraso`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'Sin incidencias';
+}
+
+/**
+ * Lo fichado, para decidir sin abrir la jornada:
+ * "Entrada 11:27 · Salida vie, 28 nov 02:48". Lo de otro día lleva la fecha.
+ */
+export function describeIncidentPunches(incident: TeamIncident): string {
+  if (incident.punches.length === 0) return 'Sin fichajes';
+  return incident.punches
+    .map(({ type, occurredAt }) => {
+      const date = new Date(occurredAt).toLocaleDateString('en-CA', { timeZone: incident.timezone });
+      const day = date === incident.date ? '' : `${formatDay(date)} `;
+      return `${PUNCH_LABELS[type]} ${day}${formatTimeIn(occurredAt, incident.timezone)}`;
+    })
+    .join(' · ');
 }

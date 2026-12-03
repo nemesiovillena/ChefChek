@@ -6,7 +6,7 @@ import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useReviewIncident, useTeamIncidents } from '@/hooks/use-team-incidents';
-import { describeIncident, describeUnpublishedWeek } from '@/lib/check-in-incidents';
+import { describeIncident, describeIncidentPunches, describeUnpublishedWeek } from '@/lib/check-in-incidents';
 import { formatDay } from '@/lib/check-in-punch';
 import type { TeamIncident, UnpublishedWeek } from '@/lib/check-in-types';
 import { cardCls, errorMessage, secondaryBtnCls } from './check-in-form-styles';
@@ -25,7 +25,7 @@ function MarkReviewedButton({ incident }: { incident: TeamIncident }) {
   async function handleClick() {
     const ok = await confirm({
       title: `Dar por buena la incidencia de ${incident.employeeName}`,
-      description: `${formatDay(incident.date)}: ${describeIncident(incident)}. Dejará de salir en la lista. Los fichajes no cambian.`,
+      description: `${formatDay(incident.date)}: ${describeIncident(incident)}. Fichajes: ${describeIncidentPunches(incident)}. Dejará de salir en la lista. Los fichajes no cambian.`,
       confirmText: 'Dar por buena',
     });
     if (!ok) return;
@@ -64,6 +64,7 @@ function IncidentRow({ incident, usesShifts }: { incident: TeamIncident; usesShi
         {describeIncident(incident)}
         {incident.pendingCorrection && ' · corrección pedida, pendiente de respuesta'}
       </p>
+      <p className="text-sm text-[var(--on-surface)]">{describeIncidentPunches(incident)}</p>
       <div className="flex flex-wrap gap-x-4">
         <Link href={workdayLink(incident.date, incident.employeeId)} className={actionCls}>
           Ver jornada

@@ -91,7 +91,7 @@ function DayRow({
           : undefined
       }
       className={`scroll-mt-24 py-3 transition-colors duration-500 ${
-        highlighted ? '-mx-2 rounded-lg bg-[var(--error-container)] px-2' : ''
+        highlighted ? '-mx-2 rounded-lg bg-[var(--secondary-container)] px-2' : ''
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -250,12 +250,25 @@ export function CheckInMonthView({
    * Lleva al primer día con incidencia y lo resalta un momento: si el día ya
    * está a la vista, el desplazamiento no se nota y el resaltado indica cuál es.
    */
+  /**
+   * El resaltado solo dice «este es el día»: no es una incidencia, así que se
+   * quita a los pocos segundos. Las incidencias se ven en rojo dentro del día.
+   */
+  function fadeHighlight(date: string) {
+    setTimeout(() => setHighlightedDate((current) => (current === date ? null : current)), HIGHLIGHT_MS);
+  }
+
+  function scrolledToFocus(date: string) {
+    setPendingScroll(undefined);
+    fadeHighlight(date);
+  }
+
   function goToFirstIncidence() {
     const day = state.days.find(hasIncidence);
     if (!day) return;
     document.getElementById(dayAnchorId(day.date))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setHighlightedDate(day.date);
-    setTimeout(() => setHighlightedDate((current) => (current === day.date ? null : current)), HIGHLIGHT_MS);
+    fadeHighlight(day.date);
   }
 
   return (
@@ -322,7 +335,7 @@ export function CheckInMonthView({
                   state={state}
                   mode={mode}
                   highlighted={row.date === highlightedDate}
-                  onScrolledTo={row.date === pendingScroll ? () => setPendingScroll(undefined) : undefined}
+                  onScrolledTo={row.date === pendingScroll ? () => scrolledToFocus(row.date) : undefined}
                 />
               ) : (
                 <AbsenceRow key={row.date} absence={absenceByDate.get(row.date) as WorkdayAbsence} />

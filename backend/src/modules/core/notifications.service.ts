@@ -14,6 +14,8 @@ export const COST_ALERT_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 export const SERVER_BACKUP_ALERT_TYPE = "SERVER_BACKUP";
+/** Copias en la cuenta del restaurante: fallos y cambios de configuración. */
+export const BACKUP_DESTINATION_ALERT_TYPE = "BACKUP_DESTINATION";
 
 /**
  * Tipos de `Alert` reservados a OWNER/ADMIN. `Alert` es común a todo el
@@ -21,6 +23,7 @@ export const SERVER_BACKUP_ALERT_TYPE = "SERVER_BACKUP";
  */
 export const MANAGER_ONLY_ALERT_TYPES: readonly string[] = [
   SERVER_BACKUP_ALERT_TYPE,
+  BACKUP_DESTINATION_ALERT_TYPE,
 ];
 
 const MANAGER_ROLES: UserRole[] = [UserRole.OWNER, UserRole.ADMIN];
