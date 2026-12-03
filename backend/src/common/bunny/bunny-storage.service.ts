@@ -131,6 +131,16 @@ export class BunnyStorageService implements OnModuleInit {
     await this.put(zone, key, body, contentType || "application/octet-stream");
   }
 
+  /** Lee una imagen de la zona pública; `null` si no existe. */
+  async readImage(key: string): Promise<Buffer | null> {
+    return this.getIfExists(this.requireZone(this.imageZone, "imágenes"), key);
+  }
+
+  /** Lee un archivo de la zona privada; `null` si no existe. */
+  async readPrivateFile(key: string): Promise<Buffer | null> {
+    return this.getIfExists(this.requireZone(this.backupZone, "backups"), key);
+  }
+
   async downloadBackup(key: string): Promise<Buffer> {
     const zone = this.requireZone(this.backupZone, "backups");
     return this.get(zone, key);
@@ -211,6 +221,22 @@ export class BunnyStorageService implements OnModuleInit {
     const res = await fetch(this.url(zone, key), {
       headers: { AccessKey: zone.password },
     });
+    if (!res.ok) {
+      throw new Error(`Bunny GET ${key} → ${res.status}`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  private async getIfExists(
+    zone: ZoneConfig,
+    key: string,
+  ): Promise<Buffer | null> {
+    const res = await fetch(this.url(zone, key), {
+      headers: { AccessKey: zone.password },
+    });
+    if (res.status === 404) {
+      return null;
+    }
     if (!res.ok) {
       throw new Error(`Bunny GET ${key} → ${res.status}`);
     }

@@ -12,7 +12,7 @@ import { generateUploadFilename } from "./upload-filename.util";
  * privado nunca debe quedar alcanzable así; se lee solo a través del
  * endpoint de descarga autenticado (`sicted-maintenance.controller.ts`).
  */
-const PRIVATE_ATTACHMENTS_DIR = "private-uploads";
+export const PRIVATE_ATTACHMENTS_DIR = "private-uploads";
 
 export interface StoredAttachment {
   storageKey: string;
@@ -69,7 +69,7 @@ export async function storePrivateAttachment(
 const BACKUP_FOLDERS = new Set(["backups", "server-pg-dumps"]);
 
 /** True si la ruta es `<categoría>/<tenantId>/<archivo>` de ese tenant. */
-function isOwnAttachment(storageKey: string, tenantId: string): boolean {
+export function isOwnAttachment(storageKey: string, tenantId: string): boolean {
   const parts = storageKey.split(/[/\\]/);
   return (
     parts.length === 3 &&
