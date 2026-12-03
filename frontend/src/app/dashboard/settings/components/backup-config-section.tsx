@@ -8,6 +8,8 @@ import { ServerBackupStatusView } from '@/app/dashboard/backups/components/serve
 import { useBackupDestinations } from '@/hooks/use-backup-destinations';
 import { BackupRecoveryKeyCard } from './backup-recovery-key-card';
 import { BackupBunnyDestinationCard } from './backup-bunny-destination-card';
+import { BackupGoogleDriveDestinationCard } from './backup-google-drive-destination-card';
+import { BackupDestinationRunPanel } from './backup-destination-run-panel';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 
@@ -32,8 +34,8 @@ export function BackupConfigSection() {
       <ServerBackupStatusView status={data} isError={isError} />
       <h3 className="mt-6 text-base font-semibold text-[var(--on-surface)]">Copia en tu propia cuenta</h3>
       <p className="mb-3 mt-1 text-sm text-[var(--on-surface-variant)]">
-        Además de las copias de ChefChek, puedes guardar cada noche una copia cifrada en tu cuenta de Bunny. Así tienes
-        tus datos aunque ChefChek no esté disponible. El coste de Bunny corre de tu cuenta.
+        Además de las copias de ChefChek, puedes guardar cada noche una copia cifrada en tu cuenta de Bunny, en tu
+        Google Drive o en los dos. Así tienes tus datos aunque ChefChek no esté disponible. El espacio corre de tu cuenta.
       </p>
       {destinations.isError && (
         <p role="alert" className="text-sm text-[var(--error)]">
@@ -43,7 +45,12 @@ export function BackupConfigSection() {
       {destinations.data && (
         <div className="space-y-3">
           <BackupRecoveryKeyCard overview={destinations.data} />
+          <h4 className="pt-2 text-sm font-semibold text-[var(--on-surface)]">
+            2. Dónde guardarlas: Bunny, Google Drive o los dos
+          </h4>
           <BackupBunnyDestinationCard overview={destinations.data} />
+          <BackupGoogleDriveDestinationCard overview={destinations.data} />
+          <BackupDestinationRunPanel overview={destinations.data} />
         </div>
       )}
       <Link

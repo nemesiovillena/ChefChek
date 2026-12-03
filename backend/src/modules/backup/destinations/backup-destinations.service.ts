@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { BackupDestinationProvider } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { BunnyStorageService } from "../../../common/bunny/bunny-storage.service";
@@ -45,24 +46,44 @@ export class BackupDestinationsService {
     private readonly alerts: BackupDestinationAlertsService,
   ) {}
 
-  /** Estado para la pantalla. Nunca incluye la contraseña. */
-  async getOverview(tenantId: string) {
-    const [key, destination, uploads, totals] = await Promise.all([
+  /** Estado para la pantalla. Nunca incluye contraseñas ni permisos. */
+  async getOverview(tenantId: string, googleDriveAvailable = false) {
+    const [key, destinations, uploads, totals] = await Promise.all([
       this.prisma.backupEncryptionKey.findUnique({ where: { tenantId } }),
-      this.prisma.backupDestination.findUnique({
-        where: { tenantId_provider: { tenantId, provider: "BUNNY" } },
-      }),
+      this.prisma.backupDestination.findMany({ where: { tenantId } }),
       this.prisma.backupDestinationUpload.findMany({
         where: { tenantId },
         orderBy: { createdAt: "desc" },
         take: RECENT_UPLOADS,
       }),
-      this.prisma.backupDestinationUpload.aggregate({
-        where: { tenantId, provider: "BUNNY", status: "COMPLETED" },
+      this.prisma.backupDestinationUpload.groupBy({
+        by: ["provider"],
+        where: { tenantId, status: "COMPLETED" },
         _sum: { sizeBytes: true },
         _count: true,
       }),
     ]);
+    const describe = (provider: BackupDestinationProvider) => {
+      const destination = destinations.find((d) => d.provider === provider);
+      if (!destination) {
+        return null;
+      }
+      const total = totals.find((t) => t.provider === provider);
+      return {
+        region: destination.region,
+        zoneName: destination.zoneName,
+        alertEmail: destination.alertEmail,
+        running: Boolean(destination.runningSince),
+        lastAttemptAt: destination.lastAttemptAt?.toISOString() ?? null,
+        lastSuccessAt: destination.lastSuccessAt?.toISOString() ?? null,
+        lastError: destination.lastError,
+        connectedAt: destination.createdAt.toISOString(),
+        uploadedTotal: {
+          count: total?._count ?? 0,
+          bytes: (total?._sum.sizeBytes ?? BigInt(0)).toString(),
+        },
+      };
+    };
     return {
       regions: Object.entries(BUNNY_STORAGE_REGIONS).map(([id, r]) => ({
         id,
@@ -73,18 +94,10 @@ export class BackupDestinationsService {
         confirmedAt: key?.confirmedAt?.toISOString() ?? null,
         pending: Boolean(key?.pendingRecipient),
       },
-      bunny: destination
-        ? {
-            region: destination.region,
-            zoneName: destination.zoneName,
-            alertEmail: destination.alertEmail,
-            running: Boolean(destination.runningSince),
-            lastAttemptAt: destination.lastAttemptAt?.toISOString() ?? null,
-            lastSuccessAt: destination.lastSuccessAt?.toISOString() ?? null,
-            lastError: destination.lastError,
-            connectedAt: destination.createdAt.toISOString(),
-          }
-        : null,
+      bunny: describe("BUNNY"),
+      googleDrive: describe("GOOGLE_DRIVE"),
+      googleDriveAvailable,
+      running: destinations.some((d) => Boolean(d.runningSince)),
       uploads: uploads.map((u) => ({
         id: u.id,
         provider: u.provider,
@@ -96,10 +109,6 @@ export class BackupDestinationsService {
         createdAt: u.createdAt.toISOString(),
         completedAt: u.completedAt?.toISOString() ?? null,
       })),
-      uploadedTotal: {
-        count: totals._count,
-        bytes: (totals._sum.sizeBytes ?? BigInt(0)).toString(),
-      },
     };
   }
 
@@ -241,7 +250,6 @@ export class BackupDestinationsService {
         existing ? "BUNNY_CHANGED" : "BUNNY_CONNECTED",
       );
     }
-    return this.getOverview(tenantId);
   }
 
   /** Vuelve a probar la zona guardada, sin cambiar nada. */

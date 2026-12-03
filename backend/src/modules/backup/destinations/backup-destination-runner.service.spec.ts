@@ -4,12 +4,15 @@ import {
   generateBackupKeyPair,
 } from "./backup-encryption.util";
 import { TenantBunnyError } from "./tenant-bunny-storage.client";
+import { GoogleDriveError } from "./tenant-google-drive.client";
 
 describe("Copia en la cuenta del restaurante", () => {
   let prisma: any;
   let backups: { exportTenantNow: jest.Mock };
   let client: { upload: jest.Mock };
   let destinations: { requireRecipient: jest.Mock; clientFor: jest.Mock };
+  let driveClient: { upload: jest.Mock };
+  let drive: { clientFor: jest.Mock; folderOf: jest.Mock };
   let alerts: { uploadFailed: jest.Mock; uploadRecovered: jest.Mock };
   let runner: BackupDestinationRunnerService;
   let pair: { identity: string; recipient: string };
@@ -18,9 +21,21 @@ describe("Copia en la cuenta del restaurante", () => {
   const destination = (lastError: string | null = null) => ({
     id: "d1",
     tenantId: "t1",
+    provider: "BUNNY",
     region: "de",
     zoneName: "copias-casa",
+    folderId: null,
     secretEncrypted: "x",
+    lastError,
+  });
+  const driveDestination = (lastError: string | null = null) => ({
+    id: "d2",
+    tenantId: "t1",
+    provider: "GOOGLE_DRIVE",
+    region: "google",
+    zoneName: "cocina@example.com",
+    folderId: "folder-1",
+    secretEncrypted: "y",
     lastError,
   });
 
@@ -33,11 +48,14 @@ describe("Copia en la cuenta del restaurante", () => {
       tenant: { findUnique: jest.fn().mockResolvedValue({ slug: "casa" }) },
       backupDestination: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findUnique: jest.fn().mockResolvedValue(destination()),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([destination()]),
       },
       backupDestinationUpload: {
-        create: jest.fn().mockResolvedValue({ id: "up1" }),
+        create: jest
+          .fn()
+          .mockImplementation(({ data }) =>
+            Promise.resolve({ id: `up-${data.destinationId}` }),
+          ),
         update: jest.fn(),
       },
     };
@@ -54,16 +72,28 @@ describe("Copia en la cuenta del restaurante", () => {
       clientFor: jest.fn().mockReturnValue(client),
     };
     alerts = { uploadFailed: jest.fn(), uploadRecovered: jest.fn() };
+    driveClient = {
+      upload: jest.fn().mockResolvedValue({ fileId: "f1", sha256: "def" }),
+    };
+    drive = {
+      clientFor: jest.fn().mockReturnValue(driveClient),
+      folderOf: jest.fn().mockReturnValue("folder-1"),
+    };
     runner = new BackupDestinationRunnerService(
       prisma,
       backups as never,
       destinations as never,
       alerts as never,
+      drive as never,
     );
   });
 
   const lastUploadUpdate = () =>
     prisma.backupDestinationUpload.update.mock.calls.at(-1)[0].data;
+  const uploadUpdateFor = (id: string) =>
+    prisma.backupDestinationUpload.update.mock.calls.find(
+      (call: any[]) => call[0].where.id === `up-${id}`,
+    )[0].data;
 
   it("sube la copia cifrada, con nombre propio, y la deja registrada", async () => {
     await runner.runForTenant("t1", null, "SCHEDULED");
@@ -92,6 +122,7 @@ describe("Copia en la cuenta del restaurante", () => {
 
   it("no empieza otra copia si ya hay una en curso", async () => {
     prisma.backupDestination.updateMany.mockResolvedValue({ count: 0 });
+    prisma.backupDestination.findMany.mockResolvedValue([]);
 
     await runner.runForTenant("t1", null, "SCHEDULED");
     await expect(runner.startManual("t1", "u1")).rejects.toThrow("en curso");
@@ -117,12 +148,16 @@ describe("Copia en la cuenta del restaurante", () => {
       where: { id: "d1" },
       data: { lastError: "Bunny rechazó la contraseña.", runningSince: null },
     });
-    expect(alerts.uploadFailed).toHaveBeenCalledTimes(1);
+    expect(alerts.uploadFailed).toHaveBeenCalledWith(
+      "t1",
+      "BUNNY",
+      "Bunny rechazó la contraseña.",
+    );
 
     // La noche siguiente sigue fallando: no se repite el aviso.
-    prisma.backupDestination.findUnique.mockResolvedValue(
+    prisma.backupDestination.findMany.mockResolvedValue([
       destination("Bunny rechazó la contraseña."),
-    );
+    ]);
     await expect(
       runner.runForTenant("t1", null, "SCHEDULED"),
     ).rejects.toThrow();
@@ -130,11 +165,11 @@ describe("Copia en la cuenta del restaurante", () => {
   });
 
   it("avisa cuando vuelve a funcionar tras un fallo", async () => {
-    prisma.backupDestination.findUnique.mockResolvedValue(
+    prisma.backupDestination.findMany.mockResolvedValue([
       destination("fallo anterior"),
-    );
+    ]);
     await runner.runForTenant("t1", null, "SCHEDULED");
-    expect(alerts.uploadRecovered).toHaveBeenCalledWith("t1");
+    expect(alerts.uploadRecovered).toHaveBeenCalledWith("t1", "BUNNY");
   });
 
   it("reintenta los cortes de red antes de darla por fallida", async () => {
@@ -171,8 +206,61 @@ describe("Copia en la cuenta del restaurante", () => {
     expect(alerts.uploadFailed).toHaveBeenCalledTimes(1);
   });
 
+  it("con Bunny y Drive exporta una vez y sube el mismo archivo cifrado a los dos", async () => {
+    prisma.backupDestination.findMany.mockResolvedValue([
+      destination(),
+      driveDestination(),
+    ]);
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(backups.exportTenantNow).toHaveBeenCalledTimes(1);
+    const [name, folder, driveBody] = driveClient.upload.mock.calls[0];
+    expect(name).toBe("casa_2026-12-02T04-15-00-000Z.json.gz.age");
+    expect(folder).toBe("folder-1");
+    expect(driveBody).toBe(client.upload.mock.calls[0][1]);
+    expect(await decryptWithRecoveryKey(driveBody, pair.identity)).toEqual(
+      archive,
+    );
+    expect(uploadUpdateFor("d2")).toEqual(
+      expect.objectContaining({
+        status: "COMPLETED",
+        storageKey: "ChefChek copias/casa_2026-12-02T04-15-00-000Z.json.gz.age",
+      }),
+    );
+  });
+
+  it("si falla Drive, Bunny se guarda igual y el aviso dice cuál falló", async () => {
+    prisma.backupDestination.findMany.mockResolvedValue([
+      driveDestination(),
+      destination(),
+    ]);
+    driveClient.upload.mockRejectedValue(
+      new GoogleDriveError(
+        "Google ha retirado el permiso de ChefChek. Vuelve a conectar Google Drive.",
+        400,
+        true,
+      ),
+    );
+
+    await expect(
+      runner.runForTenant("t1", null, "SCHEDULED"),
+    ).rejects.toThrow();
+
+    // Sin permiso no se reintenta: haría falta volver a conectar.
+    expect(driveClient.upload).toHaveBeenCalledTimes(1);
+    expect(uploadUpdateFor("d1").status).toBe("COMPLETED");
+    expect(uploadUpdateFor("d2").status).toBe("FAILED");
+    expect(alerts.uploadFailed).toHaveBeenCalledWith(
+      "t1",
+      "GOOGLE_DRIVE",
+      expect.stringContaining("Vuelve a conectar"),
+    );
+    expect(alerts.uploadFailed).toHaveBeenCalledTimes(1);
+  });
+
   it("la copia programada no hace nada fuera de producción", async () => {
     await runner.runScheduled();
-    expect(prisma.backupDestination.findMany).not.toHaveBeenCalled();
+    expect(prisma.backupDestination.updateMany).not.toHaveBeenCalled();
   });
 });

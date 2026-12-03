@@ -23,6 +23,7 @@ import {
 import { Roles } from "../../../decorators/roles.decorator";
 import { BackupService } from "../backup.service";
 import {
+  CompleteGoogleDriveDto,
   ConfirmBackupKeyDto,
   ConnectBunnyDestinationDto,
   CreateBackupKeyDto,
@@ -33,6 +34,7 @@ import {
 } from "./backup-encryption.util";
 import { BackupDestinationRunnerService } from "./backup-destination-runner.service";
 import { BackupDestinationsService } from "./backup-destinations.service";
+import { BackupGoogleDriveService } from "./backup-google-drive.service";
 
 const RESTORE_MAX_BYTES = 200 * 1024 * 1024;
 
@@ -49,14 +51,16 @@ export class BackupDestinationsController {
     private readonly destinations: BackupDestinationsService,
     private readonly runner: BackupDestinationRunnerService,
     private readonly backups: BackupService,
+    private readonly drive: BackupGoogleDriveService,
   ) {}
+
+  private overviewFor(tenantId: string) {
+    return this.destinations.getOverview(tenantId, this.drive.isAvailable());
+  }
 
   @Get()
   async overview(@Req() req: any) {
-    return {
-      success: true,
-      data: await this.destinations.getOverview(req.tenantId),
-    };
+    return { success: true, data: await this.overviewFor(req.tenantId) };
   }
 
   @Post("key")
@@ -83,12 +87,12 @@ export class BackupDestinationsController {
   @Post("bunny")
   @HttpCode(HttpStatus.OK)
   async connectBunny(@Req() req: any, @Body() dto: ConnectBunnyDestinationDto) {
-    const data = await this.destinations.connectBunny(
+    await this.destinations.connectBunny(
       req.tenantId,
       req.user?.id ?? null,
       dto,
     );
-    return { success: true, data };
+    return { success: true, data: await this.overviewFor(req.tenantId) };
   }
 
   @Post("bunny/test")
@@ -101,6 +105,38 @@ export class BackupDestinationsController {
   @Delete("bunny")
   async disconnectBunny(@Req() req: any) {
     await this.destinations.disconnectBunny(req.tenantId, req.user?.id ?? null);
+    return { success: true };
+  }
+
+  /** Dirección de Google para dar permiso; el navegador va allí. */
+  @Post("google-drive/start")
+  @HttpCode(HttpStatus.OK)
+  async startGoogleDrive(@Req() req: any) {
+    const data = await this.drive.start(req.tenantId, req.user.id);
+    return { success: true, data };
+  }
+
+  /** Vuelta de Google: la pantalla de retorno envía el código y el `state`. */
+  @Post("google-drive/callback")
+  @HttpCode(HttpStatus.OK)
+  async completeGoogleDrive(
+    @Req() req: any,
+    @Body() dto: CompleteGoogleDriveDto,
+  ) {
+    await this.drive.complete(req.tenantId, req.user.id, dto.code, dto.state);
+    return { success: true, data: await this.overviewFor(req.tenantId) };
+  }
+
+  @Post("google-drive/test")
+  @HttpCode(HttpStatus.OK)
+  async testGoogleDrive(@Req() req: any) {
+    await this.drive.test(req.tenantId);
+    return { success: true };
+  }
+
+  @Delete("google-drive")
+  async disconnectGoogleDrive(@Req() req: any) {
+    await this.drive.disconnect(req.tenantId, req.user?.id ?? null);
     return { success: true };
   }
 
