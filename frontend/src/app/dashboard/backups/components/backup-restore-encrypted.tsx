@@ -76,9 +76,9 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
         Restaurar una copia de tu Bunny o tu Google Drive
       </p>
       <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-        Descarga el archivo .age de Bunny o de la carpeta «ChefChek copias» de tu Google Drive y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. Las conexiones se configuran en{' '}
-        <Link href="/dashboard/settings" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
-          Configuración → Copias de seguridad
+        Descarga el archivo .age de Bunny o de la carpeta «ChefChek copias» de tu Google Drive y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
+        <Link href="#copias-propias" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
+          Dónde guardar tus copias
         </Link>
         .
       </p>

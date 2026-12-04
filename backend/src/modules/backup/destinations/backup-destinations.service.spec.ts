@@ -46,6 +46,7 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
       },
       backupDestination: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
         delete: jest.fn(),
@@ -112,6 +113,22 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
     bunny.isChefChekZone.mockReturnValue(true);
     await expect(connect()).rejects.toThrow("es de ChefChek");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("no conecta Bunny si las copias ya van a Google Drive", async () => {
+    prisma.backupDestination.findFirst.mockResolvedValue({
+      provider: "GOOGLE_DRIVE",
+    });
+    await expect(connect()).rejects.toThrow(
+      "Ya guardas las copias en Google Drive",
+    );
+    expect(prisma.backupDestination.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: "t1", provider: { not: "BUNNY" } },
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prisma.backupDestination.upsert).not.toHaveBeenCalled();
   });
 
   it("exige una clave confirmada antes de conectar", async () => {
