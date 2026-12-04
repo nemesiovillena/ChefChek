@@ -6,7 +6,7 @@ import { KeyRound, Loader2, LockKeyhole } from 'lucide-react';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { useInvalidateQueries } from '@/hooks/use-api';
-import { restoreFromEncryptedFile } from '@/hooks/use-backup-destinations';
+import { isFilesArchiveName, restoreFromEncryptedFile } from '@/hooks/use-backup-destinations';
 
 interface Props {
   baseUrl: string;
@@ -32,21 +32,33 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
   const notify = useNotification();
   const invalidate = useInvalidateQueries();
 
+  const filesOnly = file ? isFilesArchiveName(file.name) : false;
+
   const start = () =>
     confirm({
-      title: 'Restaurar copia cifrada',
-      description:
-        'Se reemplazarán TODOS los datos actuales por los de la copia. Antes se crea automáticamente una copia previa por si necesitas deshacer.',
-      confirmText: 'Restaurar',
-      variant: 'destructive',
+      title: filesOnly ? 'Recuperar imágenes y adjuntos' : 'Restaurar copia cifrada',
+      description: filesOnly
+        ? 'Se devolverán a ChefChek las imágenes y adjuntos que falten. Los que ya están no se tocan y los datos no cambian.'
+        : 'Se reemplazarán TODOS los datos actuales por los de la copia. Antes se crea automáticamente una copia previa por si necesitas deshacer.',
+      confirmText: filesOnly ? 'Recuperar' : 'Restaurar',
+      variant: filesOnly ? 'info' : 'destructive',
       onConfirm: async () => {
         if (!file) return;
         setUploadPct(0);
         try {
           const res = await restoreFromEncryptedFile(file, recoveryKey, setUploadPct);
-          invalidate([['backups', baseUrl]]);
           setFile(null);
           setRecoveryKey('');
+          if (res.files) {
+            const { restored, alreadyPresent, skipped } = res.files;
+            notify({
+              type: 'success',
+              title: 'Imágenes y adjuntos recuperados',
+              message: `Recuperados: ${restored}. Ya estaban: ${alreadyPresent}.${skipped ? ` Descartados por no ser de este restaurante o estar dañados: ${skipped}.` : ''}`,
+            });
+            return;
+          }
+          invalidate([['backups', baseUrl]]);
           onRestoreStarted(res.id);
         } catch (e) {
           notify({ type: 'error', title: 'No se pudo restaurar', message: (e as Error).message });
@@ -64,9 +76,9 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
         Restaurar una copia de tu Bunny o tu Google Drive
       </p>
       <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-        Descarga el archivo .age de Bunny o de la carpeta «ChefChek copias» de tu Google Drive y usa tu clave de recuperación. Las conexiones se configuran en{' '}
-        <Link href="/dashboard/settings" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
-          Configuración → Copias de seguridad
+        Descarga el archivo .age de Bunny o de la carpeta «ChefChek copias» de tu Google Drive y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
+        <Link href="#copias-propias" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
+          Dónde guardar tus copias
         </Link>
         .
       </p>

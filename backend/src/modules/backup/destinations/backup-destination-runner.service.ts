@@ -12,8 +12,28 @@ import {
   DRIVE_FOLDER_NAME,
 } from "./backup-google-drive.service";
 import { GoogleDriveError } from "./tenant-google-drive.client";
+import {
+  BackupTenantFilesService,
+  TenantFiles,
+} from "./backup-tenant-files.service";
+import { packFilesArchive } from "./backup-tenant-files.util";
 
 export type DestinationRunTrigger = "SCHEDULED" | "MANUAL";
+
+interface PreparedCopy {
+  encrypted: Buffer;
+  filename: string;
+  backupId: string;
+}
+
+/** Imágenes y adjuntos: el paquete se cifra solo si algún destino lo necesita. */
+interface PreparedFiles {
+  files: TenantFiles | null;
+  /** Por qué no se pudieron preparar; la copia de datos sigue igual. */
+  problem: string | null;
+  encrypted?: Buffer;
+  filename: string;
+}
 
 /** Más que la copia más lenta: pasado este tiempo, el bloqueo se considera huérfano. */
 const LOCK_EXPIRES_MS = 2 * 60 * 60_000;
@@ -36,6 +56,7 @@ export class BackupDestinationRunnerService {
     private readonly destinations: BackupDestinationsService,
     private readonly alerts: BackupDestinationAlertsService,
     private readonly drive: BackupGoogleDriveService,
+    private readonly tenantFiles: BackupTenantFilesService,
   ) {}
 
   // De madrugada en España, después del volcado del servidor (03:30 UTC).
@@ -139,9 +160,9 @@ export class BackupDestinationRunnerService {
         }),
       ),
     );
-    let prepared: { encrypted: Buffer; filename: string; backupId: string };
+    let prepared: PreparedCopy & { files: PreparedFiles };
     try {
-      prepared = await this.prepare(tenantId, userId, trigger);
+      prepared = await this.prepare(tenantId, userId, trigger, destinations);
     } catch (error) {
       await Promise.all(
         destinations.map((destination, i) =>
@@ -170,7 +191,8 @@ export class BackupDestinationRunnerService {
     tenantId: string,
     userId: string | null,
     trigger: DestinationRunTrigger,
-  ) {
+    destinations: BackupDestination[],
+  ): Promise<PreparedCopy & { files: PreparedFiles }> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { slug: true },
@@ -184,38 +206,70 @@ export class BackupDestinationRunnerService {
       "Copia para la cuenta del restaurante",
     );
     const encrypted = await encryptForRecipient(exported.content, recipient);
+    const files = await this.prepareFiles(
+      tenantId,
+      exported.content,
+      exported.filename,
+      recipient,
+      destinations,
+    );
     return {
       encrypted,
       filename: `${exported.filename}.age`,
       backupId: exported.backupId,
+      files,
     };
+  }
+
+  private async prepareFiles(
+    tenantId: string,
+    exportedGz: Buffer,
+    exportedName: string,
+    recipient: string,
+    destinations: BackupDestination[],
+  ): Promise<PreparedFiles> {
+    // Mismo nombre que la copia de datos del mismo momento.
+    const filename = `${exportedName.replace(/\.json\.gz$/, "")}_archivos.json.gz.age`;
+    try {
+      const files = await this.tenantFiles.collect(tenantId, exportedGz);
+      const needed =
+        files !== null &&
+        files.archive.files.length > 0 &&
+        destinations.some((d) => d.filesFingerprint !== files.fingerprint);
+      return {
+        files,
+        problem: null,
+        filename,
+        encrypted: needed
+          ? await encryptForRecipient(
+              await packFilesArchive(files.archive),
+              recipient,
+            )
+          : undefined,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Imágenes del restaurante ${tenantId} sin preparar: ${errorName(error)}`,
+      );
+      return {
+        files: null,
+        problem: `Las imágenes y adjuntos no se han copiado. ${publicReason(error)}`,
+        filename,
+      };
+    }
   }
 
   private async uploadTo(
     destination: BackupDestination,
     uploadId: string,
-    prepared: { encrypted: Buffer; filename: string; backupId: string },
+    prepared: PreparedCopy & { files: PreparedFiles },
   ): Promise<void> {
     const { encrypted, filename, backupId } = prepared;
-    let storageKey: string;
-    let sha256: string;
-    if (destination.provider === "GOOGLE_DRIVE") {
-      const client = this.drive.clientFor(destination);
-      const folderId = this.drive.folderOf(destination);
-      const result = await withRetries(() =>
-        client.upload(filename, folderId, encrypted),
-      );
-      storageKey = `${DRIVE_FOLDER_NAME}/${filename}`;
-      sha256 = result.sha256;
-    } else {
-      const client = this.destinations.clientFor(destination);
-      // Nombre con fecha y hora: nunca se sobrescribe una copia anterior.
-      const month = new Date().toISOString().slice(0, 7);
-      storageKey = `chefchek-copias/${month}/${filename}`;
-      ({ sha256 } = await withRetries(() =>
-        client.upload(storageKey, encrypted),
-      ));
-    }
+    const { storageKey, sha256 } = await this.put(
+      destination,
+      filename,
+      encrypted,
+    );
     await this.prisma.backupDestinationUpload.update({
       where: { id: uploadId },
       data: {
@@ -227,16 +281,81 @@ export class BackupDestinationRunnerService {
         completedAt: new Date(),
       },
     });
+    // Los datos ya están a salvo: un problema con los archivos se avisa
+    // como error del destino, pero no anula la copia de datos.
+    const filesProblem = await this.uploadFiles(destination, prepared.files);
     await this.release(destination.id, {
       lastSuccessAt: new Date(),
-      lastError: null,
+      lastError: filesProblem,
     });
-    if (destination.lastError) {
+    if (filesProblem && !destination.lastError) {
+      await this.alerts.uploadFailed(
+        destination.tenantId,
+        destination.provider,
+        filesProblem,
+      );
+    } else if (!filesProblem && destination.lastError) {
       await this.alerts.uploadRecovered(
         destination.tenantId,
         destination.provider,
       );
     }
+  }
+
+  /**
+   * Sube el paquete de imágenes y adjuntos si cambió desde la última vez.
+   * Cada paquete lleva fecha: nunca se sobrescribe ni se borra uno anterior,
+   * así que un archivo borrado en ChefChek sigue en los paquetes antiguos.
+   */
+  private async uploadFiles(
+    destination: BackupDestination,
+    prepared: PreparedFiles,
+  ): Promise<string | null> {
+    const { files, problem } = prepared;
+    if (problem || !files) {
+      return problem;
+    }
+    if (
+      prepared.encrypted &&
+      destination.filesFingerprint !== files.fingerprint
+    ) {
+      try {
+        await this.put(destination, prepared.filename, prepared.encrypted);
+      } catch (error) {
+        return `Las imágenes y adjuntos no se han copiado. ${publicReason(error)}`;
+      }
+      await this.prisma.backupDestination.updateMany({
+        where: { id: destination.id },
+        data: { filesFingerprint: files.fingerprint },
+      });
+    }
+    return files.warning;
+  }
+
+  private async put(
+    destination: BackupDestination,
+    filename: string,
+    content: Buffer,
+  ): Promise<{ storageKey: string; sha256: string }> {
+    if (destination.provider === "GOOGLE_DRIVE") {
+      const client = this.drive.clientFor(destination);
+      const folderId = this.drive.folderOf(destination);
+      const result = await withRetries(() =>
+        client.upload(filename, folderId, content),
+      );
+      return {
+        storageKey: `${DRIVE_FOLDER_NAME}/${filename}`,
+        sha256: result.sha256,
+      };
+    }
+    const client = this.destinations.clientFor(destination);
+    // Nombre con fecha y hora: nunca se sobrescribe una copia anterior.
+    const month = new Date().toISOString().slice(0, 7);
+    const storageKey = `chefchek-copias/${month}/${filename}`;
+    const { sha256 } = await withRetries(() =>
+      client.upload(storageKey, content),
+    );
+    return { storageKey, sha256 };
   }
 
   private async finishFailed(

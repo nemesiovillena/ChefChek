@@ -16,6 +16,7 @@ import { BackupRestoreFile } from './components/backup-restore-file';
 import { BackupRestoreEncrypted } from './components/backup-restore-encrypted';
 import { BackupJobProgress } from './components/backup-job-progress';
 import { ServerBackupPanel } from './components/server-backup-panel';
+import { BackupOwnDestinationsSection } from './components/backup-own-destinations-section';
 
 const ADMIN_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
 
@@ -115,6 +116,7 @@ export default function BackupsPage() {
       </div>
 
       <ServerBackupPanel baseUrl={baseUrl} />
+      {user?.role !== 'SUPERADMIN' && <BackupOwnDestinationsSection />}
 
       {exportJobId && (
         <div className="mb-4">
