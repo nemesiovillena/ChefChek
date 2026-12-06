@@ -1,6 +1,6 @@
 import { salaTaskDayLabel, type SalaTask } from '@/hooks/use-sala-tasks';
 
-/** «HOY», «MAÑANA», «JUEVES»… para las de los próximos 7 días; nada para el resto. */
+/** «HOY», «MAÑANA», «JUEVES»… para esta semana y la que viene (lunes a domingo); nada para el resto. */
 export function SalaTaskDayChip({ task }: { task: SalaTask }) {
   const label = salaTaskDayLabel(task);
   if (!label) return null;

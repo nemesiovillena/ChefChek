@@ -74,49 +74,71 @@ export function compareSalaTasksByEventDate(a: SalaTask, b: SalaTask): number {
     : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 }
 
-// «Esta semana» = hoy y los 6 días siguientes (no de lunes a domingo: un
-// sábado se sigue viendo hasta el viernes siguiente).
-const WEEK_DAYS = 7;
+// Semanas de lunes a domingo, como las vive sala: «Esta semana» acaba el
+// domingo, «Semana que viene» es el lunes-domingo siguiente y el resto va a
+// «Más adelante». Lo anterior a hoy, aunque sea de esta semana, va a «Pasadas».
+const DAY_MS = 86_400_000;
 const WEEKDAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
-/** Días entre hoy y el día del evento (negativo = pasado), en hora local. */
-function daysFromToday(eventDate: string): number {
-  const event = new Date(eventDate);
-  event.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((event.getTime() - today.getTime()) / 86_400_000);
+function startOfDay(date: Date): Date {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day;
 }
 
-/** «Hoy», «Mañana» o el día de la semana si cae en los próximos 7 días; si no, null. */
+/** Lunes 00:00 (hora local) de la semana del día dado. */
+function startOfWeek(date: Date): Date {
+  const day = startOfDay(date);
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  return day;
+}
+
+/**
+ * Posición del evento respecto a hoy: días (negativo = pasado) y semanas de
+ * lunes a domingo (0 = esta, 1 = la que viene). Math.round absorbe la hora
+ * de diferencia de los cambios de horario.
+ */
+function eventPosition(eventDate: string): { days: number; weeks: number } {
+  const event = new Date(eventDate);
+  const now = new Date();
+  return {
+    days: Math.round((startOfDay(event).getTime() - startOfDay(now).getTime()) / DAY_MS),
+    weeks: Math.round((startOfWeek(event).getTime() - startOfWeek(now).getTime()) / (7 * DAY_MS)),
+  };
+}
+
+/** «Hoy», «Mañana» o el día de la semana para esta semana y la que viene; si no, null. */
 export function salaTaskDayLabel(task: SalaTask): string | null {
-  const days = daysFromToday(task.eventDate);
-  if (days < 0 || days >= WEEK_DAYS) return null;
+  const { days, weeks } = eventPosition(task.eventDate);
+  if (days < 0 || weeks > 1) return null;
   if (days === 0) return 'Hoy';
   if (days === 1) return 'Mañana';
   return WEEKDAY_NAMES[new Date(task.eventDate).getDay()];
 }
 
 export interface SalaTaskSection {
-  key: 'week' | 'later' | 'past';
+  key: 'week' | 'next-week' | 'later' | 'past';
   label: string;
   tasks: SalaTask[];
 }
 
 /**
  * Parte una lista ya ordenada (compareSalaTasksByEventDate) en bloques
- * «Esta semana», «Más adelante» y «Pasadas», sin los vacíos. El orden de la
- * lista ya los deja seguidos, así que cada bloque conserva su orden.
+ * «Esta semana», «Semana que viene», «Más adelante» y «Pasadas», sin los
+ * vacíos. El orden de la lista ya los deja seguidos, así que cada bloque
+ * conserva su orden.
  */
 export function groupSalaTasksByWeek(tasks: SalaTask[]): SalaTaskSection[] {
   const sections: SalaTaskSection[] = [
     { key: 'week', label: 'Esta semana', tasks: [] },
+    { key: 'next-week', label: 'Semana que viene', tasks: [] },
     { key: 'later', label: 'Más adelante', tasks: [] },
     { key: 'past', label: 'Pasadas', tasks: [] },
   ];
   for (const task of tasks) {
-    const days = daysFromToday(task.eventDate);
-    sections[days < 0 ? 2 : days < WEEK_DAYS ? 0 : 1].tasks.push(task);
+    const { days, weeks } = eventPosition(task.eventDate);
+    const index = days < 0 ? 3 : weeks === 0 ? 0 : weeks === 1 ? 1 : 2;
+    sections[index].tasks.push(task);
   }
   return sections.filter((section) => section.tasks.length > 0);
 }
