@@ -28,6 +28,7 @@ describe("DTOs de sala-tasks con el ValidationPipe real", () => {
       const result = (await transform(CreateSalaTaskDto, {
         title: "Reserva",
         eventDate: "2026-09-15",
+        mealService: "MEDIODIA",
         customerName: "",
         customerPhone: "",
         customerEmail: "",
@@ -49,6 +50,7 @@ describe("DTOs de sala-tasks con el ValidationPipe real", () => {
         transform(CreateSalaTaskDto, {
           title: "Reserva",
           eventDate: "2026-09-15",
+          mealService: "MEDIODIA",
           customerEmail: "no-es-un-email",
         }),
       ).rejects.toThrow(BadRequestException);
@@ -58,6 +60,7 @@ describe("DTOs de sala-tasks con el ValidationPipe real", () => {
       const result = (await transform(CreateSalaTaskDto, {
         title: "Reserva",
         eventDate: "2026-09-15",
+        mealService: "MEDIODIA",
         customerEmail: "cliente@example.com",
       })) as CreateSalaTaskDto;
 
@@ -78,7 +81,11 @@ describe("DTOs de sala-tasks con el ValidationPipe real", () => {
   });
 
   describe("comensales (texto libre)", () => {
-    const base = { title: "Reserva", eventDate: "2026-09-15" };
+    const base = {
+      title: "Reserva",
+      eventDate: "2026-09-15",
+      mealService: "NOCHE",
+    };
 
     it("acepta texto como «17 adultos y 5 niños» y lo recorta", async () => {
       const result = (await transform(CreateSalaTaskDto, {
@@ -118,6 +125,29 @@ describe("DTOs de sala-tasks con el ValidationPipe real", () => {
       await expect(
         transform(CreateSalaTaskDto, { ...base, guestCount: "x".repeat(101) }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("servicio (mediodía o noche)", () => {
+    const base = { title: "Reserva", eventDate: "2026-09-15" };
+
+    it("es obligatorio al crear", async () => {
+      await expect(transform(CreateSalaTaskDto, base)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it("rechaza valores que no sean MEDIODIA o NOCHE", async () => {
+      await expect(
+        transform(CreateSalaTaskDto, { ...base, mealService: "TARDE" }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("es opcional al editar (notificaciones antiguas sin servicio)", async () => {
+      const result = (await transform(UpdateSalaTaskDto, {
+        title: "Otra",
+      })) as UpdateSalaTaskDto;
+      expect(result.mealService).toBeUndefined();
     });
   });
 });

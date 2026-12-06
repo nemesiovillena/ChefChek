@@ -797,6 +797,9 @@ model SalaTask {
   tenantId      String
   title         String
   eventDate     DateTime
+  // MEDIODIA | NOCHE: obligatorio al crear; las antiguas quedan sin indicar.
+  // Ordena dentro del mismo día (mediodía primero).
+  mealService   String?
   guestCount    String? // texto libre: «17 adultos y 5 niños»
   customerName  String?
   customerPhone String?
