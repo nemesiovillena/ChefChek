@@ -96,6 +96,7 @@ export function GestionDashboardView() {
               delta={data.deltas.voidedTotal}
               compareText={compareText(formatEuros(data.compareKpis.voidedTotal))}
               higherIsWorse
+              link={{ href: '/dashboard/gestion/anulaciones', label: 'Ver qué se anuló' }}
             />
             <KpiCard
               label="Invitaciones (uds.)"

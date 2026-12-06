@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/dashboard/gestion/resultados', label: 'Resultados' },
   { href: '/dashboard/gestion/informes', label: 'Informes' },
   { href: '/dashboard/gestion/tickets', label: 'Tickets' },
+  { href: '/dashboard/gestion/anulaciones', label: 'Anulaciones' },
 ];
 
 /**
