@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { presetRange } from '@/lib/cuiner-sales-report-ranges';
+import { inputCls, labelCls } from '@/app/dashboard/check-in/components/check-in-form-styles';
 import { type VoidLine, type VoidsTotals, useGestionVoids } from '../api/gestion-api';
+import { type VoidOutcome, filterVoidDays } from '../gestion-voids-filter';
 import { formatEuros, formatQty } from '../gestion-format';
 import { TicketDetailDialog } from './ticket-detail-dialog';
 
@@ -73,6 +75,11 @@ export function GestionVoidsView() {
   ref.setDate(ref.getDate() + weekOffset * 7);
   const range = presetRange('thisWeek', ref);
   const { data, isLoading, isFetching, error } = useGestionVoids(range);
+  const [waiter, setWaiter] = useState('');
+  const [outcome, setOutcome] = useState<VoidOutcome>('all');
+  const filtered = waiter !== '' || outcome !== 'all';
+  const days = useMemo(() => (data ? filterVoidDays(data.days, waiter, outcome) : []), [data, waiter, outcome]);
+  const shown = days.reduce((t, d) => ({ lines: t.lines + d.lines, total: t.total + d.total }), { lines: 0, total: 0 });
 
   return (
     <div className="space-y-5">
@@ -123,9 +130,38 @@ export function GestionVoidsView() {
             </div>
           </div>
 
-          {data.days.length === 0 ? (
+          {data.days.length > 0 && (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex min-w-[12rem] flex-col">
+                <span className={labelCls}>Camarero</span>
+                <select className={inputCls} value={waiter} onChange={(e) => setWaiter(e.target.value)}>
+                  <option value="">Todos</option>
+                  {data.waiters.map((w) => (
+                    <option key={w.name} value={w.name}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-w-[12rem] flex-col">
+                <span className={labelCls}>Qué pasó</span>
+                <select className={inputCls} value={outcome} onChange={(e) => setOutcome(e.target.value as VoidOutcome)}>
+                  <option value="all">Todo</option>
+                  <option value="corrected">Corregido</option>
+                  <option value="removed">Quitado de la cuenta</option>
+                </select>
+              </label>
+              {filtered && (
+                <p className="pb-3 text-sm tabular-nums text-[var(--on-surface-variant)]">
+                  Mostrando {lines(shown.lines)} · {formatEuros(shown.total)}
+                </p>
+              )}
+            </div>
+          )}
+
+          {days.length === 0 ? (
             <p className={`${cardCls} text-center text-sm text-[var(--on-surface-variant)]`}>
-              Ninguna anulación esta semana.
+              {data.days.length === 0 ? 'Ninguna anulación esta semana.' : 'Ninguna anulación con estos filtros.'}
             </p>
           ) : (
             <div className={`${cardCls} overflow-x-auto`}>
@@ -139,7 +175,7 @@ export function GestionVoidsView() {
                   <span className="text-right">Importe</span>
                   <span>Qué pasó</span>
                 </div>
-                {data.days.map((day) => (
+                {days.map((day) => (
                   <section key={day.date} aria-label={dayTitle(day.date)}>
                     <div className="flex justify-between pb-1 pt-4 text-sm font-semibold text-[var(--on-surface)]">
                       <span>{dayTitle(day.date)}</span>
