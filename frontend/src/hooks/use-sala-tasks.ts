@@ -74,6 +74,53 @@ export function compareSalaTasksByEventDate(a: SalaTask, b: SalaTask): number {
     : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 }
 
+// «Esta semana» = hoy y los 6 días siguientes (no de lunes a domingo: un
+// sábado se sigue viendo hasta el viernes siguiente).
+const WEEK_DAYS = 7;
+const WEEKDAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+/** Días entre hoy y el día del evento (negativo = pasado), en hora local. */
+function daysFromToday(eventDate: string): number {
+  const event = new Date(eventDate);
+  event.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((event.getTime() - today.getTime()) / 86_400_000);
+}
+
+/** «Hoy», «Mañana» o el día de la semana si cae en los próximos 7 días; si no, null. */
+export function salaTaskDayLabel(task: SalaTask): string | null {
+  const days = daysFromToday(task.eventDate);
+  if (days < 0 || days >= WEEK_DAYS) return null;
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Mañana';
+  return WEEKDAY_NAMES[new Date(task.eventDate).getDay()];
+}
+
+export interface SalaTaskSection {
+  key: 'week' | 'later' | 'past';
+  label: string;
+  tasks: SalaTask[];
+}
+
+/**
+ * Parte una lista ya ordenada (compareSalaTasksByEventDate) en bloques
+ * «Esta semana», «Más adelante» y «Pasadas», sin los vacíos. El orden de la
+ * lista ya los deja seguidos, así que cada bloque conserva su orden.
+ */
+export function groupSalaTasksByWeek(tasks: SalaTask[]): SalaTaskSection[] {
+  const sections: SalaTaskSection[] = [
+    { key: 'week', label: 'Esta semana', tasks: [] },
+    { key: 'later', label: 'Más adelante', tasks: [] },
+    { key: 'past', label: 'Pasadas', tasks: [] },
+  ];
+  for (const task of tasks) {
+    const days = daysFromToday(task.eventDate);
+    sections[days < 0 ? 2 : days < WEEK_DAYS ? 0 : 1].tasks.push(task);
+  }
+  return sections.filter((section) => section.tasks.length > 0);
+}
+
 export function useSalaTasks(enabled: boolean = true) {
   return useApiQuery<SalaTask[]>(QUERY_KEY, '/v1/sala-tasks', { enabled });
 }

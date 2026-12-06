@@ -21,7 +21,13 @@ import {
   useReorderProductionTasks,
 } from '@/hooks/use-dashboard-kpis';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
-import { compareSalaTasksByEventDate, useSalaTasks, type SalaTask } from '@/hooks/use-sala-tasks';
+import {
+  compareSalaTasksByEventDate,
+  groupSalaTasksByWeek,
+  useSalaTasks,
+  type SalaTask,
+} from '@/hooks/use-sala-tasks';
+import { SalaTaskSectionHeader } from '@/components/sala-tasks/sala-task-week-markers';
 import { useRowsThatFit } from '@/hooks/use-rows-that-fit';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
@@ -495,8 +501,13 @@ export default function DashboardPage() {
             Cargando notificaciones...
           </div>
         ) : activeSalaTasks.length > 0 ? (
-          activeSalaTasks.map((task) => (
-            <SalaTaskRow key={task.id} task={task} onClick={() => setEditingSalaTask(task)} />
+          groupSalaTasksByWeek(activeSalaTasks).map((section) => (
+            <div key={section.key} className="divide-y divide-surface-variant">
+              <SalaTaskSectionHeader label={section.label} className="px-stack-md @md:px-stack-lg pt-stack-md pb-stack-xs" />
+              {section.tasks.map((task) => (
+                <SalaTaskRow key={task.id} task={task} onClick={() => setEditingSalaTask(task)} />
+              ))}
+            </div>
           ))
         ) : (
           <div className="p-stack-lg text-center text-on-surface-variant font-label-md text-label-md">

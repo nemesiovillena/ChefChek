@@ -30,8 +30,9 @@ export const dynamic = 'force-dynamic';
 type BoardStatus = Exclude<SalaTaskStatus, 'EN_CURSO'>;
 
 // Las completadas se acumulan para siempre: solo esa columna va paginada.
-const COLUMNS: { status: BoardStatus; title: string; paginate?: boolean }[] = [
-  { status: 'PENDIENTE', title: 'Pendiente' },
+// Las pendientes se separan por semana; las completadas no (ya pasaron).
+const COLUMNS: { status: BoardStatus; title: string; paginate?: boolean; groupByWeek?: boolean }[] = [
+  { status: 'PENDIENTE', title: 'Pendiente', groupByWeek: true },
   { status: 'COMPLETADO', title: 'Completado', paginate: true },
 ];
 
@@ -142,6 +143,7 @@ export default function SalaNotificacionesPage() {
                 tasks={grouped[column.status]}
                 onTaskClick={setEditingTask}
                 paginate={column.paginate}
+                groupByWeek={column.groupByWeek}
               />
             ))}
           </div>
