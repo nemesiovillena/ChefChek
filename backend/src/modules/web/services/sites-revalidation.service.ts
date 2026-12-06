@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 /**
- * Avisa a la app pública (`sites/`) de que los datos de un restaurante han
+ * Avisa a la app pública (`sites/`) de que la web de unos dominios ha
  * cambiado, para que regenere sus páginas. Si no está configurada o falla,
  * solo se registra: la web se actualiza igualmente al caducar su caché.
  */
@@ -9,10 +9,10 @@ import { Injectable, Logger } from "@nestjs/common";
 export class SitesRevalidationService {
   private readonly logger = new Logger(SitesRevalidationService.name);
 
-  async revalidateTenant(tenantSlug: string): Promise<void> {
+  async revalidateHosts(hosts: string[]): Promise<void> {
     const url = process.env.SITES_REVALIDATE_URL;
     const secret = process.env.SITES_REVALIDATE_SECRET;
-    if (!url || !secret) {
+    if (!url || !secret || hosts.length === 0) {
       return;
     }
     try {
@@ -22,17 +22,17 @@ export class SitesRevalidationService {
           "Content-Type": "application/json",
           "x-revalidate-secret": secret,
         },
-        body: JSON.stringify({ tenant: tenantSlug }),
+        body: JSON.stringify({ hosts }),
         signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) {
         this.logger.warn(
-          `Revalidación de ${tenantSlug}: HTTP ${response.status}`,
+          `Revalidación de ${hosts.join(", ")}: HTTP ${response.status}`,
         );
       }
     } catch (error) {
       this.logger.warn(
-        `Revalidación de ${tenantSlug} fallida: ${(error as Error).message}`,
+        `Revalidación de ${hosts.join(", ")} fallida: ${(error as Error).message}`,
       );
     }
   }

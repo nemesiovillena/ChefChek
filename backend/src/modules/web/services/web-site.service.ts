@@ -107,15 +107,11 @@ export class WebSiteService {
 
     // La web vieja y la nueva dejan de estar en caché: si cambió el dominio,
     // el antiguo debe dejar de responder ya.
-    this.forgetHost(current.customDomain);
-    this.forgetHost(site.customDomain);
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { slug: true },
-    });
-    if (tenant) {
-      void this.revalidation.revalidateTenant(tenant.slug);
-    }
+    const hosts = [
+      ...new Set([current.customDomain, site.customDomain].filter(Boolean)),
+    ] as string[];
+    hosts.forEach((host) => this.resolveCache.delete(host));
+    void this.revalidation.revalidateHosts(hosts);
 
     return this.toView(site);
   }
@@ -238,12 +234,6 @@ export class WebSiteService {
         key in changes ? changes[key] : base[key] !== false,
       ]),
     );
-  }
-
-  private forgetHost(host: string | null) {
-    if (host) {
-      this.resolveCache.delete(host);
-    }
   }
 
   private toView(site: WebSite) {

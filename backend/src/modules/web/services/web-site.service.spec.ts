@@ -32,7 +32,7 @@ describe("WebSiteService", () => {
     webSite: { upsert: jest.fn(), update: jest.fn(), findUnique: jest.fn() },
     tenant: { findUnique: jest.fn() },
   };
-  const revalidation = { revalidateTenant: jest.fn() };
+  const revalidation = { revalidateHosts: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -43,7 +43,6 @@ describe("WebSiteService", () => {
       ...baseRow,
       ...data,
     }));
-    prisma.tenant.findUnique.mockResolvedValue({ slug: "warynessy" });
   });
 
   describe("resolveHost", () => {
@@ -130,7 +129,7 @@ describe("WebSiteService", () => {
   });
 
   describe("update", () => {
-    it("normaliza el dominio y revalida la web", async () => {
+    it("normaliza el dominio y revalida el dominio viejo y el nuevo", async () => {
       const view = await service.update(TENANT, {
         customDomain: "https://Carta.Ejemplo.com/es",
       });
@@ -140,7 +139,10 @@ describe("WebSiteService", () => {
         }),
       );
       expect(view.customDomain).toBe("carta.ejemplo.com");
-      expect(revalidation.revalidateTenant).toHaveBeenCalledWith("warynessy");
+      expect(revalidation.revalidateHosts).toHaveBeenCalledWith([
+        "chefchek.warynessy.com",
+        "carta.ejemplo.com",
+      ]);
     });
 
     it("rechaza dominios inválidos o de ChefChek", async () => {
