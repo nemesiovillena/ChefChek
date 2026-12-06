@@ -4,6 +4,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { SALA_MEAL_SERVICE_LABELS, type SalaTask } from '@/hooks/use-sala-tasks';
 import { CalendarDays, User, Users } from 'lucide-react';
+import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
 
 interface SalaTaskCardProps {
   task: SalaTask;
@@ -33,7 +34,8 @@ export function SalaTaskCard({ task, onClick }: SalaTaskCardProps) {
       }`}
     >
       <h4 className="font-body-lg text-body-lg text-primary truncate">{task.title}</h4>
-      <div className="flex items-center gap-stack-sm mt-stack-xs text-on-surface-variant">
+      <div className="flex flex-wrap items-center gap-x-stack-sm gap-y-1 mt-stack-xs text-on-surface-variant">
+        <SalaTaskDayChip task={task} />
         {/* Fecha en negrita y con más contraste: es lo primero que se busca. */}
         <span className="font-label-sm text-label-sm font-bold text-on-surface flex items-center gap-1 whitespace-nowrap">
           <CalendarDays aria-hidden className="h-[14px] w-[14px]" />

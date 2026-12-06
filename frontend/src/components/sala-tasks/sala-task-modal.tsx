@@ -119,6 +119,15 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  // El título sigue al nombre mientras no se haya cambiado a mano (vacío o
+  // igual al nombre anterior): así no hay que escribir el nombre dos veces.
+  const handleCustomerNameChange = (name: string) => {
+    setForm((prev) => {
+      const followsName = !prev.title.trim() || prev.title === (prev.customerName ?? '');
+      return { ...prev, customerName: name, ...(followsName && { title: name }) };
+    });
+  };
+
   const handleSave = async () => {
     // El servicio también es obligatorio al editar: una notificación antigua
     // sin él se completa al guardarla.
@@ -196,13 +205,33 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="sala-task-customer">Nombre y apellidos</Label>
+              <Input
+                id="sala-task-customer"
+                value={form.customerName ?? ''}
+                onChange={(e) => handleCustomerNameChange(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sala-task-phone">Teléfono</Label>
+              <Input
+                id="sala-task-phone"
+                type="tel"
+                value={form.customerPhone ?? ''}
+                onChange={(e) => handleChange('customerPhone', e.target.value)}
+              />
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="sala-task-title">Título *</Label>
             <Input
               id="sala-task-title"
               value={form.title}
               onChange={(e) => handleChange('title', e.target.value)}
-              placeholder="Ej. Comida de empresa 25 pax"
+              placeholder="Se rellena con el nombre; cámbialo si quieres"
             />
           </div>
 
@@ -255,26 +284,6 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
               autoComplete="off"
               data-lpignore="true"
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="sala-task-customer">Nombre y apellidos</Label>
-              <Input
-                id="sala-task-customer"
-                value={form.customerName ?? ''}
-                onChange={(e) => handleChange('customerName', e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sala-task-phone">Teléfono</Label>
-              <Input
-                id="sala-task-phone"
-                type="tel"
-                value={form.customerPhone ?? ''}
-                onChange={(e) => handleChange('customerPhone', e.target.value)}
-              />
-            </div>
           </div>
 
           <div className="space-y-1.5">

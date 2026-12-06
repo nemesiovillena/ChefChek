@@ -2,6 +2,7 @@
 
 import { SALA_MEAL_SERVICE_LABELS, type SalaTask } from '@/hooks/use-sala-tasks';
 import { User, Users } from 'lucide-react';
+import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
 
 interface SalaTaskRowProps {
   task: SalaTask;
@@ -47,6 +48,7 @@ export function SalaTaskRow({ task, onClick }: SalaTaskRowProps) {
             <span className="truncate">{task.guestCount}</span>
           </span>
         )}
+        <SalaTaskDayChip task={task} />
         <span className="font-label-md text-label-md font-bold text-secondary whitespace-nowrap">
           {eventDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
           {task.mealService && ` · ${SALA_MEAL_SERVICE_LABELS[task.mealService]}`}

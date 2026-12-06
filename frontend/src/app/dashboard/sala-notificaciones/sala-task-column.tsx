@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import type { SalaTask, SalaTaskStatus } from '@/hooks/use-sala-tasks';
+import { groupSalaTasksByWeek, type SalaTask, type SalaTaskStatus } from '@/hooks/use-sala-tasks';
+import { SalaTaskSectionHeader } from '@/components/sala-tasks/sala-task-week-markers';
 import PaginationControls from '@/components/shared/pagination-controls';
 import { SalaTaskCard } from './sala-task-card';
 
@@ -15,9 +16,11 @@ interface SalaTaskColumnProps {
   onTaskClick: (task: SalaTask) => void;
   /** Muestra las tareas por páginas (la columna de completadas crece sin fin). */
   paginate?: boolean;
+  /** Separa en bloques «Esta semana», «Más adelante» y «Pasadas». */
+  groupByWeek?: boolean;
 }
 
-export function SalaTaskColumn({ status, title, tasks, onTaskClick, paginate = false }: SalaTaskColumnProps) {
+export function SalaTaskColumn({ status, title, tasks, onTaskClick, paginate = false, groupByWeek = false }: SalaTaskColumnProps) {
   // Droppable propio en la columna: permite soltar una card sobre una
   // columna vacía (o en el hueco tras la última card), no solo sobre otra card.
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -49,6 +52,15 @@ export function SalaTaskColumn({ status, title, tasks, onTaskClick, paginate = f
           <p className="text-center font-label-sm text-label-sm text-on-surface-variant py-stack-lg">
             Sin notificaciones
           </p>
+        ) : groupByWeek ? (
+          groupSalaTasksByWeek(visibleTasks).map((section) => (
+            <div key={section.key} className="space-y-stack-sm">
+              <SalaTaskSectionHeader label={section.label} className="pt-stack-xs" />
+              {section.tasks.map((task) => (
+                <SalaTaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
+              ))}
+            </div>
+          ))
         ) : (
           visibleTasks.map((task) => (
             <SalaTaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
