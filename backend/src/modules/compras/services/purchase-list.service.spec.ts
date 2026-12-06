@@ -1,5 +1,5 @@
 import { Test } from "@nestjs/testing";
-import { NotFoundException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { PurchaseListService } from "./purchase-list.service";
 import { PurchaseOrderService } from "./purchase-order.service";
 import { PrismaService } from "../../../common/services/prisma.service";
@@ -161,6 +161,42 @@ describe("PurchaseListService", () => {
         }),
         list.id,
       );
+    });
+
+    it("lista vacía y sin selección → 400, no crea un pedido sin líneas", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue({
+        ...list,
+        items: [],
+      });
+      prismaMock.stock.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.generateOrder(tenantId, list.id, "u1", {}),
+      ).rejects.toThrow(BadRequestException);
+      expect(orderServiceMock.create).not.toHaveBeenCalled();
+    });
+
+    it("los artículos seleccionados que no estaban pasan a la lista, sin cantidad", async () => {
+      prismaMock.purchaseList.findFirst.mockResolvedValue({
+        ...list,
+        items: [{ productId: "p1", defaultQuantity: 2, sortOrder: 3 }],
+      });
+      orderServiceMock.create.mockResolvedValue({ id: "o1" });
+
+      await service.generateOrder(tenantId, list.id, "u1", {
+        items: [
+          { productId: "p1", quantity: 1 },
+          { productId: "p9", quantity: 5 },
+        ],
+      });
+
+      expect(prismaMock.purchaseList.update).toHaveBeenCalledWith({
+        where: { id: list.id },
+        data: expect.objectContaining({
+          draftSavedAt: null,
+          items: { create: [{ productId: "p9", sortOrder: 4 }] },
+        }),
+      });
     });
 
     it("sin selección → toda la lista con cantidades sugeridas por stock", async () => {
