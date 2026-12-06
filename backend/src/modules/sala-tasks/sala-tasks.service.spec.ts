@@ -2,7 +2,11 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { NotFoundException, BadRequestException } from "@nestjs/common";
 import { SalaTasksService } from "./sala-tasks.service";
 import { PrismaService } from "../../common/services/prisma.service";
-import { SalaTaskStatus, UpdateSalaTaskDto } from "./dto/sala-task.dto";
+import {
+  SalaMealService,
+  SalaTaskStatus,
+  UpdateSalaTaskDto,
+} from "./dto/sala-task.dto";
 
 describe("SalaTasksService", () => {
   let service: SalaTasksService;
@@ -43,6 +47,7 @@ describe("SalaTasksService", () => {
       const result = await service.create(TENANT_ID, "user-1", {
         title: "Comida empresa",
         eventDate: new Date("2026-09-01"),
+        mealService: SalaMealService.MEDIODIA,
       });
 
       expect(mockPrismaService.salaTask.findFirst).toHaveBeenCalledWith(
@@ -54,6 +59,7 @@ describe("SalaTasksService", () => {
         expect.objectContaining({
           data: expect.objectContaining({
             tenantId: TENANT_ID,
+            mealService: SalaMealService.MEDIODIA,
             status: SalaTaskStatus.PENDIENTE,
             sortOrder: 1,
             createdBy: "user-1",
@@ -73,6 +79,7 @@ describe("SalaTasksService", () => {
       await service.create(TENANT_ID, "user-1", {
         title: "Reserva",
         eventDate: new Date("2026-09-01"),
+        mealService: SalaMealService.MEDIODIA,
       });
 
       expect(mockPrismaService.salaTask.create).toHaveBeenCalledWith(
