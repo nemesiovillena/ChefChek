@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 
 interface Props {
@@ -9,10 +10,12 @@ interface Props {
   compareText?: string;
   /** true si subir es malo (anulaciones): invierte el color, no la flecha. */
   higherIsWorse?: boolean;
+  /** Enlace al detalle de la cifra, debajo de la comparación. */
+  link?: { href: string; label: string };
 }
 
 /** Tarjeta de KPI: cifra grande + variación con flecha y signo (nunca solo color). */
-export function KpiCard({ label, value, delta, compareText, higherIsWorse }: Props) {
+export function KpiCard({ label, value, delta, compareText, higherIsWorse, link }: Props) {
   const good = delta != null && delta !== 0 && (delta > 0) !== !!higherIsWorse;
   const tone =
     delta == null || delta === 0
@@ -32,6 +35,11 @@ export function KpiCard({ label, value, delta, compareText, higherIsWorse }: Pro
         </div>
       )}
       {compareText && <div className="mt-0.5 text-xs text-[var(--on-surface-variant)]">{compareText}</div>}
+      {link && (
+        <Link href={link.href} className="mt-2 inline-block text-sm font-medium text-[var(--primary)] hover:underline">
+          {link.label}
+        </Link>
+      )}
     </div>
   );
 }

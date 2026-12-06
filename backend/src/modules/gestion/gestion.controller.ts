@@ -73,6 +73,7 @@ import {
 import { GestionTableExportService } from "./gestion-table-export.service";
 import { GestionMenuEngineeringService } from "./gestion-menu-engineering.service";
 import { GestionTicketsService } from "./gestion-tickets.service";
+import { GestionVoidsService } from "./gestion-voids.service";
 import { GESTION_CONTENT_TYPES } from "./gestion-table.types";
 
 interface AuthedRequest {
@@ -124,6 +125,7 @@ export class GestionController {
     private readonly balanceImport: GestionBalanceImportService,
     private readonly ticketReports: GestionTicketReportsService,
     private readonly tickets: GestionTicketsService,
+    private readonly voids: GestionVoidsService,
     private readonly tableExport: GestionTableExportService,
     private readonly salesReport: CuinerSalesReportService,
     private readonly salesReportExport: CuinerSalesReportExportService,
@@ -339,6 +341,12 @@ export class GestionController {
     return (PROFITABILITY_REPORT_KEYS as readonly string[]).includes(key)
       ? this.profitability.build(tenantId, key, q)
       : this.reports.build(tenantId, key, q);
+  }
+
+  /** Anulaciones del TPV línea a línea: corregidas, quitadas y por camarero. */
+  @Get("voids")
+  getVoids(@Req() req: AuthedRequest, @Query() q: GestionRangeDto) {
+    return this.voids.summary(req.tenantId, { from: q.from, to: q.to });
   }
 
   @Get("tickets")
