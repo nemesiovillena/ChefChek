@@ -166,6 +166,42 @@ export function useGestionTicket(id: number | null) {
   });
 }
 
+export interface VoidsTotals {
+  total: number;
+  lines: number;
+}
+
+export interface VoidLine {
+  ticketId: number;
+  line: number;
+  openedAt: string | null;
+  table: string | null;
+  waiter: string | null;
+  name: string;
+  units: number;
+  total: number;
+  /** Unidades cobradas del mismo producto en el ticket; null si no se volvió a marcar. */
+  chargedUnits: number | null;
+}
+
+export interface VoidsSummary {
+  range: DateRange;
+  totals: VoidsTotals;
+  corrected: VoidsTotals;
+  removed: VoidsTotals;
+  waiters: (VoidsTotals & { name: string })[];
+  days: (VoidsTotals & { date: string; items: VoidLine[] })[];
+}
+
+/** Anulaciones del TPV línea a línea en un periodo (pestaña «Anulaciones»). */
+export function useGestionVoids(range: DateRange) {
+  return useQuery<VoidsSummary, Error>({
+    queryKey: [ROOT, 'voids', range],
+    queryFn: async () => (await apiClient.get(`${GESTION_BASE}/voids`, { params: range })).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export type MenuClass = 'estrella' | 'caballo' | 'puzzle' | 'perro';
 
 export interface ProfitabilitySummary {

@@ -16,6 +16,7 @@ import { GestionDashboardService } from "./gestion-dashboard.service";
 import { GestionReportsService } from "./gestion-reports.service";
 import { GestionTableExportService } from "./gestion-table-export.service";
 import { GestionTicketsService } from "./gestion-tickets.service";
+import { GestionVoidsService } from "./gestion-voids.service";
 import { GestionSeasonalityService } from "./gestion-seasonality.service";
 import { GestionResultsService } from "./gestion-results.service";
 import { GestionExpensesService } from "./gestion-expenses.service";
@@ -39,6 +40,7 @@ import { GestionMenuEngineeringService } from "./gestion-menu-engineering.servic
     GestionDashboardService,
     GestionReportsService,
     GestionTicketsService,
+    GestionVoidsService,
     GestionTableExportService,
     GestionProfitabilityService,
     GestionProfitabilityReportsService,
