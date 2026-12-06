@@ -46,6 +46,16 @@ test("live notifications refresh the bell from the server list", async ({
         checkedAt: new Date().toISOString(),
         lastGoodAt: null,
       };
+    } else if (pathname.endsWith("/v1/backup-destinations")) {
+      data = {
+        regions: [],
+        key: { recipient: null, confirmedAt: null, pending: false },
+        bunny: null,
+        googleDrive: null,
+        googleDriveAvailable: false,
+        running: false,
+        uploads: [],
+      };
     } else if (pathname.endsWith("/v1/alerts")) {
       alertRequests += 1;
       data = alerts;
