@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { PurchaseOrderService } from "./purchase-order.service";
 import {
@@ -230,6 +234,11 @@ export class PurchaseListService {
         ),
       }));
     }
+    if (lines.length === 0) {
+      throw new BadRequestException(
+        "La lista no tiene artículos. Marca alguno y pon su cantidad.",
+      );
+    }
 
     // Solo las notas libres de la lista: la instrucción fija al proveedor
     // (Ajustes → Compras) no se congela en el pedido, se añade en vivo al
@@ -253,10 +262,38 @@ export class PurchaseListService {
     // transferidas arriba: se limpian de la lista reutilizable para que no
     // reaparezcan en el próximo pedido generado desde el mismo checklist. Por
     // lo mismo, el checklist guardado deja de estar pendiente.
-    if (list.notes || list.additionalItems || list.draftSavedAt) {
+    // Los artículos pedidos que aún no estaban en la lista (añadidos con el
+    // buscador sin guardar el checklist) pasan a formar parte de ella, sin
+    // cantidad, para que aparezcan la próxima vez que se abra.
+    const listedIds = new Set(list.items.map((i) => i.productId));
+    const newIds = [...new Set(lines.map((l) => l.productId))].filter(
+      (productId) => !listedIds.has(productId),
+    );
+    const nextSortOrder =
+      list.items.reduce((max, i) => Math.max(max, i.sortOrder ?? 0), -1) + 1;
+    if (
+      list.notes ||
+      list.additionalItems ||
+      list.draftSavedAt ||
+      newIds.length > 0
+    ) {
       await this.prisma.purchaseList.update({
         where: { id: list.id },
-        data: { notes: null, additionalItems: null, draftSavedAt: null },
+        data: {
+          notes: null,
+          additionalItems: null,
+          draftSavedAt: null,
+          ...(newIds.length > 0
+            ? {
+                items: {
+                  create: newIds.map((productId, index) => ({
+                    productId,
+                    sortOrder: nextSortOrder + index,
+                  })),
+                },
+              }
+            : {}),
+        },
       });
     }
 

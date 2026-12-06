@@ -631,8 +631,14 @@ function ListEditor({
           </button>
           <button
             onClick={() => generate(false)}
-            disabled={generateMut.isPending}
-            title="Toda la lista con cantidades sugeridas según stock mín/máx"
+            // Usa los artículos guardados en la lista: sin ninguno, el pedido
+            // saldría vacío.
+            disabled={generateMut.isPending || list.items.length === 0}
+            title={
+              list.items.length === 0
+                ? 'La lista no tiene artículos guardados'
+                : 'Toda la lista con cantidades sugeridas según stock mín/máx'
+            }
             className="flex items-center gap-2 rounded-xl border border-[var(--outline-variant)] px-4 py-2 text-sm font-medium text-[var(--on-surface)] hover:bg-[var(--surface-container-low)] disabled:opacity-50"
           >
             <Wand2 className="h-4 w-4" />
