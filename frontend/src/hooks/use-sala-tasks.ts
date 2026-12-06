@@ -74,6 +74,22 @@ export function compareSalaTasksByEventDate(a: SalaTask, b: SalaTask): number {
     : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 }
 
+// El formulario ya no pide título: se guarda igual al nombre. Las antiguas
+// pueden no tener nombre («Arroz y pata para 8») o un título distinto
+// («Bautizo 53 per»): ese título se sigue mostrando, debajo del nombre.
+
+/** Encabezado de la tarjeta: el nombre del cliente o, si no hay, el título antiguo. */
+export function salaTaskDisplayName(task: SalaTask): string {
+  return task.customerName?.trim() || task.title;
+}
+
+/** Título antiguo distinto del nombre (solo notificaciones anteriores al cambio); si no, null. */
+export function salaTaskLegacyTitle(task: SalaTask): string | null {
+  const name = task.customerName?.trim();
+  const title = task.title.trim();
+  return name && title && title !== name ? title : null;
+}
+
 // Semanas de lunes a domingo, como las vive sala: «Esta semana» acaba el
 // domingo, «Semana que viene» es el lunes-domingo siguiente y el resto va a
 // «Más adelante». Lo anterior a hoy, aunque sea de esta semana, va a «Pasadas».

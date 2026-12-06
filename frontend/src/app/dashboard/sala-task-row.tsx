@@ -1,7 +1,12 @@
 'use client';
 
-import { SALA_MEAL_SERVICE_LABELS, type SalaTask } from '@/hooks/use-sala-tasks';
-import { User, Users } from 'lucide-react';
+import {
+  SALA_MEAL_SERVICE_LABELS,
+  salaTaskDisplayName,
+  salaTaskLegacyTitle,
+  type SalaTask,
+} from '@/hooks/use-sala-tasks';
+import { Users } from 'lucide-react';
 import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
 import { SalaTaskNotes } from '@/components/sala-tasks/sala-task-notes';
 
@@ -15,6 +20,7 @@ interface SalaTaskRowProps {
 // /dashboard/sala-notificaciones permite arrastrar entre columnas de estado).
 export function SalaTaskRow({ task, onClick }: SalaTaskRowProps) {
   const eventDate = new Date(task.eventDate);
+  const legacyTitle = salaTaskLegacyTitle(task);
 
   return (
     <div
@@ -29,12 +35,11 @@ export function SalaTaskRow({ task, onClick }: SalaTaskRowProps) {
         <div className="min-w-0">
           {/* Card estrecha: el nombre del evento puede ocupar 2 líneas antes de cortarse. */}
           <h4 className="font-body-lg text-body-lg text-primary line-clamp-2 break-words @md:line-clamp-none @md:truncate">
-            {task.title}
+            {salaTaskDisplayName(task)}
           </h4>
-          {task.customerName && (
-            <p className="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1 mt-0.5 truncate">
-              <User aria-hidden className="h-[14px] w-[14px] shrink-0" />
-              <span className="truncate">{task.customerName}</span>
+          {legacyTitle && (
+            <p className="font-label-sm text-label-sm text-on-surface-variant mt-0.5 truncate" title={legacyTitle}>
+              {legacyTitle}
             </p>
           )}
           <SalaTaskNotes task={task} />
