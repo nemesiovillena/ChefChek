@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { SALA_MEAL_SERVICE_LABELS, type SalaTask } from '@/hooks/use-sala-tasks';
 import { CalendarDays, User, Users } from 'lucide-react';
 import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
+import { SalaTaskNotes } from '@/components/sala-tasks/sala-task-notes';
 
 interface SalaTaskCardProps {
   task: SalaTask;
@@ -55,6 +56,7 @@ export function SalaTaskCard({ task, onClick }: SalaTaskCardProps) {
           {task.customerName}
         </p>
       )}
+      <SalaTaskNotes task={task} />
     </div>
   );
 }
