@@ -18,6 +18,12 @@ export enum SalaTaskStatus {
   COMPLETADO = "COMPLETADO",
 }
 
+/** Servicio del evento: ordena dentro del mismo día (mediodía primero). */
+export enum SalaMealService {
+  MEDIODIA = "MEDIODIA",
+  NOCHE = "NOCHE",
+}
+
 /**
  * `@IsOptional()` solo omite la validación cuando el valor es undefined/null
  * — un '' (campo de texto opcional dejado en blanco por el cliente) sigue
@@ -47,6 +53,9 @@ export class CreateSalaTaskDto {
   @Type(() => Date)
   @IsDate()
   eventDate!: Date;
+
+  @IsEnum(SalaMealService)
+  mealService!: SalaMealService;
 
   /** Texto libre: «17 adultos y 5 niños». Acepta número de clientes antiguos. */
   @IsOptional()
@@ -99,6 +108,10 @@ export class UpdateSalaTaskDto {
   @Type(() => Date)
   @IsDate()
   eventDate?: Date;
+
+  @IsOptional()
+  @IsEnum(SalaMealService)
+  mealService?: SalaMealService;
 
   /** Texto libre: «17 adultos y 5 niños». Acepta número de clientes antiguos. */
   @IsOptional()

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Moon, Sun } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -28,6 +28,8 @@ import {
   useCreateSalaTask,
   useUpdateSalaTask,
   useDeleteSalaTask,
+  SALA_MEAL_SERVICE_LABELS,
+  type SalaMealService,
   type SalaTask,
   type SalaTaskInput,
   type SalaTaskStatus,
@@ -46,6 +48,7 @@ function emptyFormState(): SalaTaskInput {
   return {
     title: '',
     eventDate: '',
+    mealService: null,
     guestCount: '',
     customerName: '',
     customerPhone: '',
@@ -61,6 +64,7 @@ function taskToFormState(task: SalaTask): SalaTaskInput {
   return {
     title: task.title,
     eventDate: toDateInputValue(task.eventDate),
+    mealService: task.mealService,
     guestCount: task.guestCount ?? '',
     customerName: task.customerName ?? '',
     customerPhone: task.customerPhone ?? '',
@@ -116,11 +120,13 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
   };
 
   const handleSave = async () => {
-    if (!form.title.trim() || !form.eventDate) {
+    // El servicio también es obligatorio al editar: una notificación antigua
+    // sin él se completa al guardarla.
+    if (!form.title.trim() || !form.eventDate || !form.mealService) {
       addNotification({
         type: 'error',
         title: 'Faltan datos',
-        message: 'Título y fecha del evento son obligatorios.',
+        message: 'Título, fecha y servicio (mediodía o noche) son obligatorios.',
       });
       return;
     }
@@ -215,17 +221,40 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sala-task-guests">Comensales</Label>
-              <Input
-                id="sala-task-guests"
-                value={form.guestCount ?? ''}
-                onChange={(e) => handleChange('guestCount', e.target.value)}
-                placeholder="Ej. 17 adultos y 5 niños"
-                maxLength={100}
-                autoComplete="off"
-                data-lpignore="true"
-              />
+              <Label id="sala-task-service-label">Servicio *</Label>
+              <div role="group" aria-labelledby="sala-task-service-label" className="grid grid-cols-2 gap-2">
+                {(Object.keys(SALA_MEAL_SERVICE_LABELS) as SalaMealService[]).map((service) => {
+                  const Icon = service === 'MEDIODIA' ? Sun : Moon;
+                  const selected = form.mealService === service;
+                  return (
+                    <Button
+                      key={service}
+                      type="button"
+                      variant={selected ? 'default' : 'outline'}
+                      aria-pressed={selected}
+                      onClick={() => handleChange('mealService', service)}
+                      className="px-2"
+                    >
+                      <Icon aria-hidden className="mr-1.5 h-4 w-4" />
+                      {SALA_MEAL_SERVICE_LABELS[service]}
+                    </Button>
+                  );
+                })}
+              </div>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="sala-task-guests">Comensales</Label>
+            <Input
+              id="sala-task-guests"
+              value={form.guestCount ?? ''}
+              onChange={(e) => handleChange('guestCount', e.target.value)}
+              placeholder="Ej. 17 adultos y 5 niños"
+              maxLength={100}
+              autoComplete="off"
+              data-lpignore="true"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">

@@ -32,6 +32,7 @@ export class SalaTasksService {
         tenantId,
         title: dto.title,
         eventDate: dto.eventDate,
+        mealService: dto.mealService,
         guestCount: dto.guestCount,
         customerName: dto.customerName,
         customerPhone: dto.customerPhone,
@@ -76,6 +77,9 @@ export class SalaTasksService {
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.eventDate !== undefined && { eventDate: dto.eventDate }),
+        ...(dto.mealService !== undefined && {
+          mealService: dto.mealService,
+        }),
         ...(dto.guestCount !== undefined && { guestCount: dto.guestCount }),
         ...(dto.customerName !== undefined && {
           customerName: dto.customerName,

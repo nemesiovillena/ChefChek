@@ -4,10 +4,19 @@ import { useApiQuery } from './use-api';
 
 export type SalaTaskStatus = 'PENDIENTE' | 'EN_CURSO' | 'COMPLETADO';
 
+/** Servicio del evento. Obligatorio al crear; las notificaciones antiguas no lo tienen. */
+export type SalaMealService = 'MEDIODIA' | 'NOCHE';
+
+export const SALA_MEAL_SERVICE_LABELS: Record<SalaMealService, string> = {
+  MEDIODIA: 'Mediodía',
+  NOCHE: 'Noche',
+};
+
 export interface SalaTask {
   id: string;
   title: string;
   eventDate: string;
+  mealService: SalaMealService | null;
   guestCount: string | null;
   customerName: string | null;
   customerPhone: string | null;
@@ -24,6 +33,7 @@ export interface SalaTask {
 export interface SalaTaskInput {
   title: string;
   eventDate: string;
+  mealService: SalaMealService | null;
   guestCount?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
@@ -38,8 +48,14 @@ const QUERY_KEY = ['sala-tasks'];
 
 // Orden por cercanía a hoy: primero los eventos de hoy en adelante (el más
 // próximo arriba) y después los ya pasados (el más reciente arriba), para que
-// un evento antiguo sin cerrar no tape lo que viene. Empates por orden de
-// creación. Rige en la card del dashboard y en las columnas del Kanban.
+// un evento antiguo sin cerrar no tape lo que viene. Dentro del mismo día va
+// primero el mediodía y después la noche (las antiguas sin servicio, entre
+// medias); también en los pasados. Empates por orden de creación. Rige en la
+// card del dashboard y en las columnas del Kanban.
+const MEAL_SERVICE_RANK: Record<SalaMealService, number> = { MEDIODIA: 0, NOCHE: 2 };
+const mealServiceRank = (task: SalaTask): number =>
+  task.mealService ? MEAL_SERVICE_RANK[task.mealService] : 1;
+
 export function compareSalaTasksByEventDate(a: SalaTask, b: SalaTask): number {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -51,8 +67,10 @@ export function compareSalaTasksByEventDate(a: SalaTask, b: SalaTask): number {
 
   if (aPast !== bPast) return aPast ? 1 : -1;
   const byDate = aPast ? bTime - aTime : aTime - bTime;
-  return byDate !== 0
-    ? byDate
+  if (byDate !== 0) return byDate;
+  const byService = mealServiceRank(a) - mealServiceRank(b);
+  return byService !== 0
+    ? byService
     : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 }
 
