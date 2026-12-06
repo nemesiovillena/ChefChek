@@ -30,6 +30,8 @@ import {
   useDeleteSalaTask,
   SALA_MEAL_SERVICE_LABELS,
   type SalaMealService,
+  salaTaskDisplayName,
+  salaTaskLegacyTitle,
   type SalaTask,
   type SalaTaskInput,
   type SalaTaskStatus,
@@ -66,7 +68,8 @@ function taskToFormState(task: SalaTask): SalaTaskInput {
     eventDate: toDateInputValue(task.eventDate),
     mealService: task.mealService,
     guestCount: task.guestCount ?? '',
-    customerName: task.customerName ?? '',
+    // Antiguas sin nombre: el título hace de nombre (ya no hay campo título).
+    customerName: task.customerName?.trim() || task.title,
     customerPhone: task.customerPhone ?? '',
     customerEmail: task.customerEmail ?? '',
     menuNotes: task.menuNotes ?? '',
@@ -119,23 +122,15 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  // El título sigue al nombre mientras no se haya cambiado a mano (vacío o
-  // igual al nombre anterior): así no hay que escribir el nombre dos veces.
-  const handleCustomerNameChange = (name: string) => {
-    setForm((prev) => {
-      const followsName = !prev.title.trim() || prev.title === (prev.customerName ?? '');
-      return { ...prev, customerName: name, ...(followsName && { title: name }) };
-    });
-  };
-
   const handleSave = async () => {
     // El servicio también es obligatorio al editar: una notificación antigua
     // sin él se completa al guardarla.
-    if (!form.title.trim() || !form.eventDate || !form.mealService) {
+    const name = form.customerName?.trim() ?? '';
+    if (!name || !form.eventDate || !form.mealService) {
       addNotification({
         type: 'error',
         title: 'Faltan datos',
-        message: 'Título, fecha y servicio (mediodía o noche) son obligatorios.',
+        message: 'Nombre, fecha y servicio (mediodía o noche) son obligatorios.',
       });
       return;
     }
@@ -148,7 +143,9 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
         value && value.trim() ? value.trim() : null;
       const payload: SalaTaskInput = {
         ...form,
-        title: form.title.trim(),
+        // Sin campo título: se guarda el nombre. Una antigua con título propio
+        // («Bautizo 53 per») lo conserva.
+        title: task && salaTaskLegacyTitle(task) ? task.title : name,
         guestCount: emptyToNull(form.guestCount),
         customerName: emptyToNull(form.customerName),
         customerPhone: emptyToNull(form.customerPhone),
@@ -176,7 +173,7 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
     if (!task) return;
     const ok = await confirm({
       title: 'Eliminar notificación de sala',
-      description: `¿Eliminar "${task.title}"? Esta acción no se puede deshacer.`,
+      description: `¿Eliminar "${salaTaskDisplayName(task)}"? Esta acción no se puede deshacer.`,
       confirmText: 'Eliminar',
       variant: 'destructive',
     });
@@ -207,11 +204,11 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="sala-task-customer">Nombre y apellidos</Label>
+              <Label htmlFor="sala-task-customer">Nombre y apellidos *</Label>
               <Input
                 id="sala-task-customer"
                 value={form.customerName ?? ''}
-                onChange={(e) => handleCustomerNameChange(e.target.value)}
+                onChange={(e) => handleChange('customerName', e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
@@ -223,16 +220,6 @@ export function SalaTaskModal({ open, onOpenChange, task }: SalaTaskModalProps) 
                 onChange={(e) => handleChange('customerPhone', e.target.value)}
               />
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sala-task-title">Título *</Label>
-            <Input
-              id="sala-task-title"
-              value={form.title}
-              onChange={(e) => handleChange('title', e.target.value)}
-              placeholder="Se rellena con el nombre; cámbialo si quieres"
-            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
