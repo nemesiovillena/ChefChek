@@ -27,7 +27,7 @@ import {
   useSalaTasks,
   type SalaTask,
 } from '@/hooks/use-sala-tasks';
-import { SalaTaskSectionHeader } from '@/components/sala-tasks/sala-task-week-markers';
+import { SalaTaskSection } from '@/components/sala-tasks/sala-task-week-markers';
 import { useRowsThatFit } from '@/hooks/use-rows-that-fit';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
@@ -502,12 +502,18 @@ export default function DashboardPage() {
           </div>
         ) : activeSalaTasks.length > 0 ? (
           groupSalaTasksByWeek(activeSalaTasks).map((section) => (
-            <div key={section.key} className="divide-y divide-surface-variant">
-              <SalaTaskSectionHeader label={section.label} className="px-stack-md @md:px-stack-lg pt-stack-md pb-stack-xs" />
+            <SalaTaskSection
+              key={section.key}
+              label={section.label}
+              count={section.tasks.length}
+              collapsible={section.key === 'past'}
+              className="divide-y divide-surface-variant"
+              headerClassName="px-stack-md @md:px-stack-lg pt-stack-md pb-stack-xs"
+            >
               {section.tasks.map((task) => (
                 <SalaTaskRow key={task.id} task={task} onClick={() => setEditingSalaTask(task)} />
               ))}
-            </div>
+            </SalaTaskSection>
           ))
         ) : (
           <div className="p-stack-lg text-center text-on-surface-variant font-label-md text-label-md">

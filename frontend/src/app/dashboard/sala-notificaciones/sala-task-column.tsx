@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { groupSalaTasksByWeek, type SalaTask, type SalaTaskStatus } from '@/hooks/use-sala-tasks';
-import { SalaTaskSectionHeader } from '@/components/sala-tasks/sala-task-week-markers';
+import { SalaTaskSection } from '@/components/sala-tasks/sala-task-week-markers';
 import PaginationControls from '@/components/shared/pagination-controls';
 import { SalaTaskCard } from './sala-task-card';
 
@@ -54,12 +54,18 @@ export function SalaTaskColumn({ status, title, tasks, onTaskClick, paginate = f
           </p>
         ) : groupByWeek ? (
           groupSalaTasksByWeek(visibleTasks).map((section) => (
-            <div key={section.key} className="space-y-stack-sm">
-              <SalaTaskSectionHeader label={section.label} className="pt-stack-xs" />
+            <SalaTaskSection
+              key={section.key}
+              label={section.label}
+              count={section.tasks.length}
+              collapsible={section.key === 'past'}
+              className="space-y-stack-sm"
+              headerClassName="pt-stack-xs"
+            >
               {section.tasks.map((task) => (
                 <SalaTaskCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
               ))}
-            </div>
+            </SalaTaskSection>
           ))
         ) : (
           visibleTasks.map((task) => (

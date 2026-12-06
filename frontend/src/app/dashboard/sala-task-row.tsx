@@ -3,6 +3,7 @@
 import { SALA_MEAL_SERVICE_LABELS, type SalaTask } from '@/hooks/use-sala-tasks';
 import { User, Users } from 'lucide-react';
 import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
+import { SalaTaskNotes } from '@/components/sala-tasks/sala-task-notes';
 
 interface SalaTaskRowProps {
   task: SalaTask;
@@ -36,6 +37,7 @@ export function SalaTaskRow({ task, onClick }: SalaTaskRowProps) {
               <span className="truncate">{task.customerName}</span>
             </p>
           )}
+          <SalaTaskNotes task={task} />
         </div>
       </div>
       <div className="flex items-center gap-stack-sm shrink-0 ml-auto">
