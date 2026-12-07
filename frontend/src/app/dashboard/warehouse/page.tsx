@@ -67,7 +67,6 @@ export default function WarehousePage() {
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [newWarehouseName, setNewWarehouseName] = useState('');
   const [newWarehouseLocation, setNewWarehouseLocation] = useState('');
-  const [newWarehouseCapacity, setNewWarehouseCapacity] = useState('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<ComboboxProduct | null>(null);
   const [movementType, setMovementType] = useState<MovementType>('ENTRANCE');
@@ -100,12 +99,10 @@ export default function WarehousePage() {
       await createWarehouse({
         name: newWarehouseName,
         location: newWarehouseLocation || undefined,
-        capacity: newWarehouseCapacity ? parseInt(newWarehouseCapacity) : undefined,
       });
       setIsCreateWarehouseModalOpen(false);
       setNewWarehouseName('');
       setNewWarehouseLocation('');
-      setNewWarehouseCapacity('');
       refetch();
     } catch (error) {
       console.error('Error creating warehouse:', error);
@@ -176,15 +173,6 @@ export default function WarehousePage() {
                       value={newWarehouseLocation}
                       onChange={(e) => setNewWarehouseLocation(e.target.value)}
                       placeholder="Ej. Cocina, Cámara frigorífica..."
-                    />
-                  </div>
-                  <div>
-                    <Label>Capacidad (opcional)</Label>
-                    <Input
-                      value={newWarehouseCapacity}
-                      onChange={(e) => setNewWarehouseCapacity(e.target.value)}
-                      type="number"
-                      placeholder="Capacidad en unidades"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -258,12 +246,6 @@ export default function WarehousePage() {
                                 )}
                               </div>
                               <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                                {warehouse.capacity && (
-                                  <div className="flex items-center gap-2">
-                                    <Package className="h-4 w-4" />
-                                    <span>Capacidad: {warehouse.capacity}</span>
-                                  </div>
-                                )}
                                 {warehouse.currentStock !== undefined && (
                                   <div className="flex items-center gap-2">
                                     <CheckCircle className="h-4 w-4" />
