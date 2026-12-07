@@ -8,6 +8,7 @@ import { PrismaService } from "../../common/services/prisma.service";
 import { RoleAccessService } from "../role-access/role-access.service";
 import {
   ADMIN_ONLY_WIDGET_IDS,
+  type DashboardView,
   type DashboardWidgetSlot,
   toWidgetSlot,
 } from "./dashboard-widgets";
@@ -21,6 +22,8 @@ export interface DashboardLayout {
   title: string;
   /** Cards visibles con su tamaño, en el orden en que se pintan. */
   widgets: DashboardWidgetSlot[];
+  /** Cómo se pinta el inicio: rejilla de cards o la lista de cocina. */
+  view: DashboardView;
 }
 
 /**
@@ -155,7 +158,11 @@ export class DashboardLayoutService {
     if (!title) {
       throw new BadRequestException("El título no puede estar vacío");
     }
-    const layout: DashboardLayout = { title, widgets };
+    const layout: DashboardLayout = {
+      title,
+      widgets,
+      view: dto.view ?? "cards",
+    };
     const key = `${KEY_PREFIX}${deviceId}`;
     const value = JSON.stringify(layout);
     await this.prisma.configuration.upsert({
@@ -251,6 +258,8 @@ function parseLayout(value: string): DashboardLayout | null {
       widgets: (raw.widgets as unknown[])
         .map(toWidgetSlot)
         .filter((w): w is DashboardWidgetSlot => w !== null),
+      // Guardadas antes de existir la lista de cocina: rejilla.
+      view: raw.view === "kitchen-list" ? "kitchen-list" : "cards",
     };
   } catch {
     return null;

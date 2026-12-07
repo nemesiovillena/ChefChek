@@ -1,7 +1,15 @@
-import { ArrayMaxSize, IsArray, IsString, MaxLength } from "class-validator";
-import type { DashboardWidgetSlot } from "../dashboard-widgets";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
+import type { DashboardView, DashboardWidgetSlot } from "../dashboard-widgets";
 import {
   DASHBOARD_TITLE_MAX_LENGTH,
+  DASHBOARD_VIEWS,
   DASHBOARD_WIDGET_IDS,
 } from "../dashboard-widgets";
 
@@ -15,4 +23,9 @@ export class UpdateDashboardLayoutDto {
   @IsArray()
   @ArrayMaxSize(DASHBOARD_WIDGET_IDS.length)
   widgets: DashboardWidgetSlot[];
+
+  /** Sin indicar: rejilla de cards. */
+  @IsOptional()
+  @IsIn(DASHBOARD_VIEWS)
+  view?: DashboardView;
 }

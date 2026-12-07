@@ -39,6 +39,7 @@ import { RacionesDashboardCard } from './raciones-dashboard-card';
 import { PersonalDashboardCard } from './personal-dashboard-card';
 import { canManageCheckIn } from './check-in/components/check-in-form-styles';
 import { NotasDashboardCard } from './notas-dashboard-card';
+import { KitchenListScreen } from './kitchen-list-screen';
 import { AllNotificationsDialog, DashboardNotificationRow } from './dashboard-notifications';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
 import { useMyDashboardLayout, useSaveDeviceLayout } from '@/features/dashboard-layout/use-dashboard-layout';
@@ -97,7 +98,10 @@ export default function DashboardPage() {
   const notify = useNotification();
   const layout = preview ? (previewEdits ?? preview.layout) : ownLayout.layout;
   const layoutLoading = preview ? preview.isLoading : ownLayout.isLoading;
-  const showWidget = (id: string) => !layoutLoading && (!layout || layout.widgets.some((w) => w.id === id));
+  // Lista de cocina: no elige cards; enseña lo suyo según permisos y módulos.
+  const isKitchenList = layout?.view === 'kitchen-list';
+  const showWidget = (id: string) =>
+    !layoutLoading && (!layout || isKitchenList || layout.widgets.some((w) => w.id === id));
   const salaNotificacionesEnabled =
     moduleOn('sala-notificaciones') && canSee('sala-notificaciones') && showWidget('sala-notificaciones');
   // Producción oculta pero "ver tareas" activo → board de solo lectura.
@@ -166,13 +170,13 @@ export default function DashboardPage() {
   // Etiquetar desde la tarea: abre Nueva etiqueta con la receta ya elegida;
   // si la tarea es de título libre, sin tipo elegido y con ese nombre listo
   // por si se etiqueta como plato sin receta.
+  const labelTaskUrl = (task: UpcomingProductionTask) =>
+    task.recipeId
+      ? `/dashboard/etiquetado/nueva?recipeId=${task.recipeId}`
+      : `/dashboard/etiquetado/nueva?itemName=${encodeURIComponent(task.title)}`;
   const handleLabelTask = (e: React.MouseEvent, task: UpcomingProductionTask) => {
     e.stopPropagation();
-    router.push(
-      task.recipeId
-        ? `/dashboard/etiquetado/nueva?recipeId=${task.recipeId}`
-        : `/dashboard/etiquetado/nueva?itemName=${encodeURIComponent(task.title)}`,
-    );
+    router.push(labelTaskUrl(task));
   };
 
   const handlePostponeClick = (e: React.MouseEvent, task: UpcomingProductionTask) => {
@@ -708,7 +712,9 @@ export default function DashboardPage() {
         <div className="mb-stack-md flex flex-wrap items-center justify-between gap-stack-md rounded-xl border border-secondary bg-secondary-container/20 px-stack-lg py-stack-sm md:shrink-0">
           <p className="font-label-md text-label-md text-primary">
             <Eye aria-hidden className="h-[18px] w-[18px] mr-1 align-middle" />
-            Vista previa: arrastra las cards para ordenarlas y cambia su tamaño (ancho × alto).
+            {isKitchenList
+              ? 'Vista previa de la lista de cocina, con los permisos del dispositivo.'
+              : 'Vista previa: arrastra las cards para ordenarlas y cambia su tamaño (ancho × alto).'}
             {previewEdits && <span className="ml-1 text-error">Cambios sin guardar.</span>}
           </p>
           <div className="flex items-center gap-stack-md">
@@ -750,7 +756,8 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-      {/* Header Section */}
+      {/* Header Section (la lista de cocina trae el suyo) */}
+      {!isKitchenList && (
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-stack-md md:shrink-0">
         <div>
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Vista General de Servicio</span>
@@ -760,8 +767,31 @@ export default function DashboardPage() {
         </div>
         {showCrearOrden && crearOrdenButton('hidden md:flex')}
       </section>
+      )}
 
-      {layoutLoading ? null : layout ? (
+      {layoutLoading ? null : layout && isKitchenList ? (
+        <KitchenListScreen
+          title={layout.title}
+          tasks={allPrepTasks}
+          tasksLoading={kpisLoading}
+          showTasks={canSeePrepTasks}
+          onComplete={(task) => completeTask.mutateAsync({ orderId: task.id, actualTime: task.estimatedTime ?? 0 })}
+          onPostpone={canSeeProduction ? (task) => setPostponingTask(task) : undefined}
+          onLabel={canLabel ? (task) => router.push(labelTaskUrl(task)) : undefined}
+          sala={
+            salaNotificacionesEnabled
+              ? { tasks: salaTasks, isLoading: salaTasksLoading, onOpen: setEditingSalaTask }
+              : null
+          }
+          expiringLabels={
+            canSeeEtiquetado ? { count: kpis?.expiringLabels?.count ?? 0, isLoading: kpisLoading } : null
+          }
+          showSicted={canSeeSicted}
+          showRaciones={showRaciones}
+          showRecipes={canSeeRecipes}
+          showLabels={canSeeEtiquetado}
+        />
+      ) : layout ? (
         // Dispositivo con pantalla configurada: sus cards, en su orden y a su
         // tamaño (el bento de abajo está ajustado a mano para el juego
         // completo de cards y no admite huecos arbitrarios).
