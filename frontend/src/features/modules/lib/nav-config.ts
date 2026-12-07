@@ -96,7 +96,7 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Albaranes', href: '/dashboard/albaranes', moduleId: 'albaranes', icon: FileText },
       { label: 'Artículos', href: '/dashboard/articulos', moduleId: 'articulos', icon: Package },
       { label: 'Proveedores', href: '/dashboard/proveedores', moduleId: 'proveedores', icon: Truck },
-      { label: 'Stock', href: '/dashboard/warehouse', moduleId: 'almacenes', icon: Warehouse },
+      { label: 'Almacenes e inventario', href: '/dashboard/warehouse', moduleId: 'almacenes', icon: Warehouse },
       { label: 'Histórico de precios', href: '/dashboard/historico-precios', sectionKey: 'historico-precios', icon: TrendingUp },
       { label: 'Cuiner', href: '/dashboard/cuiner', moduleId: 'cuiner', icon: ArrowLeftRight, managerOnly: true, extraRoles: ['USER_CUINER'] },
     ],

@@ -12,6 +12,7 @@ import {
   cloneLayout,
   newSlot,
   type DashboardLayout,
+  type DashboardView,
   type SharedDeviceLayout,
 } from '@/features/dashboard-layout/dashboard-widgets';
 import {
@@ -24,6 +25,15 @@ import { DashboardWidgetSortableList } from './dashboard-widget-sortable-list';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 const TITLE_MAX_LENGTH = 40;
+
+const VIEW_OPTIONS: { view: DashboardView; label: string; hint: string }[] = [
+  { view: 'cards', label: 'Tarjetas', hint: 'Las cards que elijas, con su tamaño.' },
+  {
+    view: 'kitchen-list',
+    label: 'Lista de cocina',
+    hint: 'Para la tablet: tareas en grande con «Hecho», Sala de hoy y mañana, contador de platos y caducidades.',
+  },
+];
 
 /**
  * Pantalla de inicio de cada dispositivo compartido (Cocina, Sala…): título y
@@ -48,9 +58,11 @@ function AccountRow({ device, onEdit }: { device: SharedDeviceLayout; onEdit: ()
       <span className="min-w-0">
         <span className="block truncate text-[var(--on-surface)]">{device.name}</span>
         <span className="block truncate text-xs text-[var(--on-surface-variant)]">
-          {device.layout
-            ? `«${device.layout.title}» · ${device.layout.widgets.length} cards`
-            : 'Inicio completo (sin configurar)'}
+          {!device.layout
+            ? 'Inicio completo (sin configurar)'
+            : device.layout.view === 'kitchen-list'
+              ? `«${device.layout.title}» · lista de cocina`
+              : `«${device.layout.title}» · ${device.layout.widgets.length} cards`}
         </span>
       </span>
       <button
@@ -167,6 +179,37 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
         />
       </label>
 
+      <fieldset className="text-sm">
+        <legend className="text-[var(--on-surface-variant)]">Tipo de pantalla</legend>
+        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          {VIEW_OPTIONS.map((option) => (
+            <label
+              key={option.view}
+              className={`flex min-h-[44px] cursor-pointer gap-2 rounded-lg border px-3 py-2 ${
+                (draft.view ?? 'cards') === option.view
+                  ? 'border-[var(--primary)]'
+                  : 'border-[var(--outline-variant)]'
+              }`}
+            >
+              <input
+                type="radio"
+                name="dashboard-view"
+                value={option.view}
+                checked={(draft.view ?? 'cards') === option.view}
+                onChange={() => setDraft((d) => ({ ...d, view: option.view }))}
+                className="mt-1 accent-[var(--primary)]"
+              />
+              <span>
+                <span className="block font-medium text-[var(--on-surface)]">{option.label}</span>
+                <span className="block text-xs text-[var(--on-surface-variant)]">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {draft.view !== 'kitchen-list' && (
+      <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-[var(--on-surface-variant)]">Plantilla:</span>
         {DASHBOARD_TEMPLATES.map((t) => (
@@ -188,6 +231,8 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
         adminScreen={device.kind === 'admin'}
         onChange={(widgets) => setDraft((d) => ({ ...d, widgets }))}
       />
+      </>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button

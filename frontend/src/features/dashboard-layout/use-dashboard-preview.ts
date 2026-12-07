@@ -30,6 +30,7 @@ export function dashboardPreviewUrl(deviceId: string, layout: DashboardLayout): 
     title: layout.title,
     // `id:ancho:alto` por card, separadas por comas.
     widgets: layout.widgets.map((w) => `${w.id}:${w.cols}:${w.rows}`).join(','),
+    view: layout.view ?? 'cards',
   });
   return `/dashboard?${params.toString()}`;
 }
@@ -78,6 +79,7 @@ export function useDashboardPreview(): DashboardPreview | null {
     layout: {
       title: params.get('title')?.trim() || 'Vista previa',
       widgets: parseWidgets(params.get('widgets')),
+      view: params.get('view') === 'kitchen-list' ? 'kitchen-list' : 'cards',
     },
     isLoading,
     canSee,

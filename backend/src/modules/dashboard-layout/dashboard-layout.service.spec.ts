@@ -100,6 +100,22 @@ describe("DashboardLayoutService", () => {
           { id: "sala-notificaciones", cols: 2, rows: 2 },
           { id: "sicted", cols: 1, rows: 1 },
         ],
+        view: "cards",
+      });
+    });
+
+    it("guardado con lista de cocina: la conserva", async () => {
+      prisma.configuration.findUnique.mockResolvedValue({
+        value: JSON.stringify({
+          title: "Cocina",
+          widgets: [],
+          view: "kitchen-list",
+        }),
+      });
+      await expect(service.getForUser(tenantId, "cocina")).resolves.toEqual({
+        title: "Cocina",
+        widgets: [],
+        view: "kitchen-list",
       });
     });
 
@@ -110,6 +126,7 @@ describe("DashboardLayoutService", () => {
       await expect(service.getForUser(tenantId, "sala")).resolves.toEqual({
         title: "Sala",
         widgets: [{ id: "sicted", cols: 1, rows: 1 }],
+        view: "cards",
       });
     });
 
@@ -135,6 +152,7 @@ describe("DashboardLayoutService", () => {
           { id: "sicted", cols: 3, rows: 1 },
           { id: "sala-notificaciones", cols: 2, rows: 2 },
         ],
+        view: "cards",
       });
       const call = prisma.configuration.upsert.mock.calls[0][0];
       expect(call.where.tenantId_key).toEqual({
@@ -142,6 +160,17 @@ describe("DashboardLayoutService", () => {
         key: "dashboardLayout.sala",
       });
       expect(JSON.parse(call.create.value)).toEqual(layout);
+    });
+
+    it("guarda la lista de cocina cuando se elige", async () => {
+      const layout = await service.update(tenantId, "cocina", "admin", {
+        title: "Cocina",
+        widgets: [],
+        view: "kitchen-list",
+      });
+      expect(layout.view).toBe("kitchen-list");
+      const call = prisma.configuration.upsert.mock.calls[0][0];
+      expect(JSON.parse(call.create.value).view).toBe("kitchen-list");
     });
 
     it("Personal solo se puede poner en pantallas de administración", async () => {
@@ -162,7 +191,7 @@ describe("DashboardLayoutService", () => {
       });
       await expect(
         service.update(tenantId, "admin", "admin", dto),
-      ).resolves.toEqual(dto);
+      ).resolves.toEqual({ ...dto, view: "cards" });
     });
 
     it("rechaza cards desconocidas", async () => {
@@ -232,6 +261,7 @@ describe("DashboardLayoutService", () => {
         layout: {
           title: "Sala",
           widgets: [{ id: "sicted", cols: 1, rows: 1 }],
+          view: "cards",
         },
       },
       { userId: "role:USER", name: "Usuario", kind: "role", layout: null },

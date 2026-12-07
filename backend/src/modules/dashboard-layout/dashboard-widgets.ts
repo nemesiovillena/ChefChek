@@ -32,6 +32,13 @@ export const ADMIN_ONLY_WIDGET_IDS: ReadonlySet<string> = new Set(["personal"]);
 
 export const DASHBOARD_TITLE_MAX_LENGTH = 40;
 
+/**
+ * Cómo se pinta el inicio: `cards` = rejilla de cards; `kitchen-list` = lista
+ * de cocina a pantalla completa (tareas, Sala y accesos), para tablets.
+ */
+export const DASHBOARD_VIEWS = ["cards", "kitchen-list"] as const;
+export type DashboardView = (typeof DASHBOARD_VIEWS)[number];
+
 /** Rejilla del inicio configurado: 3 columnas; cada card ocupa 1-3 de ancho y 1-2 de alto. */
 export const DASHBOARD_MAX_COLS = 3;
 export const DASHBOARD_MAX_ROWS = 2;

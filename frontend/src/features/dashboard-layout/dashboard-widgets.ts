@@ -46,10 +46,19 @@ export interface DashboardWidgetSlot {
   rows: number;
 }
 
+/**
+ * Cómo se pinta el inicio: rejilla de cards o lista de cocina a pantalla
+ * completa (tareas, Sala y accesos), pensada para la tablet de cocina.
+ * Mismos valores que el backend.
+ */
+export type DashboardView = 'cards' | 'kitchen-list';
+
 export interface DashboardLayout {
   title: string;
   /** Cards visibles con su tamaño, en orden. */
   widgets: DashboardWidgetSlot[];
+  /** Sin indicar: rejilla de cards. */
+  view?: DashboardView;
 }
 
 export interface SharedDeviceLayout {
@@ -138,6 +147,7 @@ export const DASHBOARD_TEMPLATES: { name: string; layout: DashboardLayout }[] = 
 export const cloneLayout = (layout: DashboardLayout): DashboardLayout => ({
   title: layout.title,
   widgets: layout.widgets.map((w) => ({ ...w })),
+  view: layout.view ?? 'cards',
 });
 
 /** Slot nuevo al activar una card: tamaño por defecto 1×1. */
