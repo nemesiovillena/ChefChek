@@ -28,14 +28,16 @@ import {
   RequireSection,
 } from "../../guards/section-access.guard";
 import { WarehousesService } from "./almacenes.service";
+import { InventoryService } from "./inventory.service";
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
   CreateStockMovementDto,
   StockDto,
   CreateInventoryDto,
-  InventoryItemDto,
+  InventoryCountDto,
   StockQueryDto,
+  TransferStockDto,
 } from "./dto/almacenes.dto";
 
 @ApiTags("Almacenes")
@@ -44,7 +46,10 @@ import {
 @RequireModule("almacenes")
 @RequireSection("almacenes")
 export class AlmacenesController {
-  constructor(private readonly warehousesService: WarehousesService) {}
+  constructor(
+    private readonly warehousesService: WarehousesService,
+    private readonly inventoryService: InventoryService,
+  ) {}
 
   // Gestión de Almacenes
   @Post()
@@ -60,6 +65,13 @@ export class AlmacenesController {
   @ApiResponse({ status: 200, description: "Lista de almacenes" })
   async getWarehouses(@Req() req: any) {
     return await this.warehousesService.getWarehouses(req.tenantId);
+  }
+
+  // Debe ir ANTES de @Get(":id") para que NestJS no lo capture como id.
+  @Get("inventarios")
+  @ApiOperation({ summary: "Listar inventarios" })
+  async getInventories(@Req() req: any) {
+    return await this.inventoryService.list(req.tenantId);
   }
 
   @Get(":id")
@@ -84,6 +96,18 @@ export class AlmacenesController {
     return await this.warehousesService.updateWarehouse(id, req.tenantId, dto);
   }
 
+  @Put(":id/predeterminado")
+  @ApiOperation({ summary: "Marcar un almacén como predeterminado" })
+  @ApiParam({ name: "id", description: "ID del almacén" })
+  @ApiResponse({
+    status: 200,
+    description: "Almacén predeterminado actualizado",
+  })
+  @ApiResponse({ status: 404, description: "Almacén no encontrado" })
+  async setDefaultWarehouse(@Req() req: any, @Param("id") id: string) {
+    return await this.warehousesService.setDefaultWarehouse(id, req.tenantId);
+  }
+
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Eliminar un almacén" })
@@ -106,6 +130,17 @@ export class AlmacenesController {
   @ApiResponse({ status: 200, description: "Stock actualizado exitosamente" })
   async updateStock(@Req() req: any, @Body() dto: StockDto) {
     return await this.warehousesService.updateStock(req.tenantId, dto);
+  }
+
+  @Post("stock/traspasar")
+  @ApiOperation({ summary: "Traspasar stock de un almacén a otro" })
+  @ApiResponse({ status: 201, description: "Traspaso registrado" })
+  @ApiResponse({
+    status: 400,
+    description: "Stock insuficiente o mismo almacén",
+  })
+  async transferStock(@Req() req: any, @Body() dto: TransferStockDto) {
+    return await this.warehousesService.transferStock(req.tenantId, dto);
   }
 
   @Post("stock/reservar")
@@ -187,66 +222,50 @@ export class AlmacenesController {
 
   // Inventarios
   @Post("inventarios")
-  @ApiOperation({ summary: "Crear inventario físico" })
-  @ApiResponse({ status: 201, description: "Inventario creado exitosamente" })
+  @ApiOperation({
+    summary:
+      "Abrir un inventario de un almacén (ajuste o reparto desde General)",
+  })
+  @ApiResponse({ status: 201, description: "Inventario abierto" })
   async createInventory(@Req() req: any, @Body() dto: CreateInventoryDto) {
-    return await this.warehousesService.createInventory(req.tenantId, dto);
+    return await this.inventoryService.create(req.tenantId, req.user?.id, dto);
   }
 
-  @Get("inventarios")
-  @ApiOperation({ summary: "Listar todos los inventarios" })
-  @ApiResponse({ status: 200, description: "Lista de inventarios" })
-  async getInventories(@Req() req: any) {
-    return await this.warehousesService.getInventories(req.tenantId);
-  }
-
-  @Post("inventarios/:id/items")
-  @ApiOperation({ summary: "Agregar item a inventario físico" })
+  @Get("inventarios/:id")
+  @ApiOperation({ summary: "Inventario con sus líneas de recuento" })
   @ApiParam({ name: "id", description: "ID del inventario" })
-  @ApiResponse({ status: 201, description: "Item agregado exitosamente" })
-  async addInventoryItem(
+  async getInventory(@Req() req: any, @Param("id") inventoryId: string) {
+    return await this.inventoryService.findOne(req.tenantId, inventoryId);
+  }
+
+  @Put("inventarios/:id/recuento/:productId")
+  @ApiOperation({
+    summary: "Apuntar lo contado de un artículo (null lo borra)",
+  })
+  async setInventoryCount(
     @Req() req: any,
     @Param("id") inventoryId: string,
-    @Body() dto: InventoryItemDto,
+    @Param("productId") productId: string,
+    @Body() dto: InventoryCountDto,
   ) {
-    return await this.warehousesService.addInventoryItem(
-      inventoryId,
+    return await this.inventoryService.setCount(
       req.tenantId,
+      inventoryId,
+      productId,
       dto,
     );
   }
 
-  @Put("inventarios/items/:itemId")
-  @ApiOperation({ summary: "Actualizar item de inventario físico" })
-  @ApiParam({ name: "itemId", description: "ID del item de inventario" })
-  @ApiResponse({ status: 200, description: "Item actualizado exitosamente" })
-  async updateInventoryItem(
-    @Req() req: any,
-    @Param("itemId") itemId: string,
-    @Body() body: { quantity: number; notes?: string; condition?: string },
-  ) {
-    return await this.warehousesService.updateInventoryItem(
-      itemId,
-      req.tenantId,
-      body.quantity,
-      body.notes,
-      body.condition,
-    );
+  @Post("inventarios/:id/completar")
+  @ApiOperation({ summary: "Cerrar el inventario y aplicar lo contado" })
+  @ApiParam({ name: "id", description: "ID del inventario" })
+  async completeInventory(@Req() req: any, @Param("id") inventoryId: string) {
+    return await this.inventoryService.complete(req.tenantId, inventoryId);
   }
 
-  @Post("inventarios/:id/completar")
-  @ApiOperation({
-    summary: "Completar inventario físico y generar diferencias",
-  })
-  @ApiParam({ name: "id", description: "ID del inventario" })
-  @ApiResponse({
-    status: 200,
-    description: "Inventario completado exitosamente",
-  })
-  async completeInventory(@Req() req: any, @Param("id") inventoryId: string) {
-    return await this.warehousesService.completeInventory(
-      inventoryId,
-      req.tenantId,
-    );
+  @Delete("inventarios/:id")
+  @ApiOperation({ summary: "Descartar un inventario abierto" })
+  async discardInventory(@Req() req: any, @Param("id") inventoryId: string) {
+    return await this.inventoryService.discard(req.tenantId, inventoryId);
   }
 }

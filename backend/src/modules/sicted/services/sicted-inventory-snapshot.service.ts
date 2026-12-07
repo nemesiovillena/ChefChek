@@ -5,6 +5,8 @@ import { CreateInventorySnapshotDto } from "../dto/sicted-inventory-snapshot.dto
 interface InventorySnapshotLine {
   productId: string;
   productName: string;
+  /** Almacén de la línea (un artículo puede estar en varios). */
+  warehouseName: string | null;
   quantity: number;
   minimumStock: number;
   maximumStock: number | null;
@@ -53,7 +55,10 @@ export class SictedInventorySnapshotService {
   async generate(tenantId: string, dto: CreateInventorySnapshotDto) {
     const stocks = await this.prisma.stock.findMany({
       where: { tenantId, product: { deletedAt: null } },
-      include: { product: { select: { id: true, name: true } } },
+      include: {
+        product: { select: { id: true, name: true } },
+        warehouse: { select: { name: true } },
+      },
     });
 
     const lines: InventorySnapshotLine[] = stocks.map((stock) => {
@@ -63,6 +68,7 @@ export class SictedInventorySnapshotService {
       return {
         productId: stock.productId,
         productName: stock.product.name,
+        warehouseName: stock.warehouse?.name ?? null,
         quantity: stock.quantity,
         minimumStock: stock.minimumStock,
         maximumStock: stock.maximumStock,

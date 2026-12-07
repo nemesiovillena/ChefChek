@@ -14,8 +14,16 @@ describe("WarehousesService", () => {
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
     },
+    cuinerConfig: {
+      findFirst: jest.fn(),
+    },
+    product: {
+      findFirst: jest.fn(),
+    },
+    $transaction: jest.fn((fn: any) => fn(mockPrismaService)),
     stock: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -145,6 +153,7 @@ describe("WarehousesService", () => {
       ];
 
       prismaService.warehouse.findMany.mockResolvedValue(mockWarehouses);
+      prismaService.warehouse.findFirst.mockResolvedValue({ id: "wh-1" });
 
       const result = await service.getWarehouses(tenantId);
 
@@ -158,7 +167,7 @@ describe("WarehousesService", () => {
             include: { product: true },
           },
         },
-        orderBy: { name: "asc" },
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
       });
     });
   });
@@ -265,11 +274,46 @@ describe("WarehousesService", () => {
 
       prismaService.warehouse.findFirst.mockResolvedValue(mockWarehouse);
       prismaService.warehouse.delete.mockResolvedValue(mockWarehouse);
+      prismaService.cuinerConfig.findFirst.mockResolvedValue(null);
 
       const result = await service.deleteWarehouse("wh-1", tenantId);
 
       expect(result.success).toBe(true);
       expect(result.message).toBe("Warehouse deleted successfully");
+      // Solo cuentan como existencias las filas con cantidad distinta de 0.
+      expect(prismaService.warehouse.findFirst).toHaveBeenCalledWith({
+        where: { id: "wh-1", tenantId },
+        include: { stocks: { where: { quantity: { not: 0 } } } },
+      });
+    });
+
+    it("refuses to delete the default warehouse", async () => {
+      prismaService.warehouse.findFirst.mockResolvedValue({
+        id: "wh-1",
+        tenantId,
+        isDefault: true,
+        stocks: [],
+      });
+
+      await expect(service.deleteWarehouse("wh-1", tenantId)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prismaService.warehouse.delete).not.toHaveBeenCalled();
+    });
+
+    it("refuses to delete the warehouse Cuiner sales discount from", async () => {
+      prismaService.warehouse.findFirst.mockResolvedValue({
+        id: "wh-2",
+        tenantId,
+        isDefault: false,
+        stocks: [],
+      });
+      prismaService.cuinerConfig.findFirst.mockResolvedValue({ id: "cfg" });
+
+      await expect(service.deleteWarehouse("wh-2", tenantId)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prismaService.warehouse.delete).not.toHaveBeenCalled();
     });
 
     it("should throw NotFoundException when deleting nonexistent warehouse", async () => {
@@ -293,6 +337,144 @@ describe("WarehousesService", () => {
       await expect(service.deleteWarehouse("wh-1", tenantId)).rejects.toThrow(
         BadRequestException,
       );
+    });
+  });
+
+  describe("transferStock", () => {
+    const dto = {
+      productId: "prod-1",
+      fromWarehouseId: "wh-general",
+      toWarehouseId: "wh-barra",
+      quantity: 4,
+      unit: "ud",
+    };
+
+    beforeEach(() => {
+      prismaService.product.findFirst.mockResolvedValue({
+        id: "prod-1",
+        name: "Cerveza",
+      });
+      prismaService.warehouse.findFirst.mockImplementation(async (args: any) =>
+        args.where.id === "wh-general"
+          ? { id: "wh-general", name: "General" }
+          : { id: "wh-barra", name: "Barra" },
+      );
+    });
+
+    it("moves the quantity from origin to destination with one movement each", async () => {
+      prismaService.stock.findFirst
+        .mockResolvedValueOnce({ id: "s-general" })
+        .mockResolvedValueOnce(null);
+      prismaService.stock.update.mockResolvedValue({
+        id: "s-general",
+        quantity: 6,
+        reservedStock: 0,
+      });
+      prismaService.stock.create.mockResolvedValue({ id: "s-barra" });
+
+      const result = await service.transferStock(tenantId, dto);
+
+      expect(result.message).toBe("Traspaso General → Barra");
+      expect(prismaService.stock.update).toHaveBeenCalledWith({
+        where: { id: "s-general" },
+        data: expect.objectContaining({ quantity: { decrement: 4 } }),
+      });
+      expect(prismaService.stock.create).toHaveBeenCalledWith({
+        data: {
+          tenantId,
+          productId: "prod-1",
+          warehouseId: "wh-barra",
+          quantity: 4,
+        },
+      });
+      expect(prismaService.stockMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          warehouseId: "wh-general",
+          type: "EXIT",
+          quantity: 4,
+        }),
+      });
+      expect(prismaService.stockMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          warehouseId: "wh-barra",
+          type: "ENTRANCE",
+          quantity: 4,
+        }),
+      });
+    });
+
+    it("rejects (and rolls back) when the origin does not have enough", async () => {
+      prismaService.stock.findFirst.mockResolvedValueOnce({ id: "s-general" });
+      prismaService.stock.update.mockResolvedValue({
+        id: "s-general",
+        quantity: -1,
+        reservedStock: 0,
+      });
+
+      await expect(service.transferStock(tenantId, dto)).rejects.toThrow(
+        "Stock insuficiente en General: hay 3 disponible y se piden 4",
+      );
+      expect(prismaService.stockMovement.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects when origin and destination are the same", async () => {
+      await expect(
+        service.transferStock(tenantId, {
+          ...dto,
+          toWarehouseId: "wh-general",
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rejects a warehouse from another tenant", async () => {
+      prismaService.warehouse.findFirst.mockImplementation(async (args: any) =>
+        args.where.id === "wh-general"
+          ? { id: "wh-general", name: "General" }
+          : null,
+      );
+
+      await expect(service.transferStock(tenantId, dto)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe("setDefaultWarehouse", () => {
+    it("unsets the previous default before marking the new one", async () => {
+      prismaService.warehouse.findFirst.mockResolvedValue({
+        id: "wh-2",
+        tenantId,
+        isActive: true,
+      });
+      prismaService.warehouse.update.mockResolvedValue({
+        id: "wh-2",
+        isDefault: true,
+      });
+
+      const result = await service.setDefaultWarehouse("wh-2", tenantId);
+
+      expect(result.data.isDefault).toBe(true);
+      expect(prismaService.warehouse.updateMany).toHaveBeenCalledWith({
+        where: { tenantId, isDefault: true, id: { not: "wh-2" } },
+        data: { isDefault: false },
+      });
+      const unsetOrder =
+        prismaService.warehouse.updateMany.mock.invocationCallOrder[0];
+      const setOrder =
+        prismaService.warehouse.update.mock.invocationCallOrder[0];
+      expect(unsetOrder).toBeLessThan(setOrder);
+    });
+
+    it("rejects an inactive warehouse", async () => {
+      prismaService.warehouse.findFirst.mockResolvedValue({
+        id: "wh-2",
+        tenantId,
+        isActive: false,
+      });
+
+      await expect(
+        service.setDefaultWarehouse("wh-2", tenantId),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -531,6 +713,30 @@ describe("WarehousesService", () => {
   });
 
   describe("createStockMovement", () => {
+    it("sends a movement without warehouse to the default one", async () => {
+      prismaService.warehouse.findFirst.mockResolvedValue({ id: "wh-general" });
+      prismaService.stockMovement.create.mockResolvedValue({
+        id: "mov-1",
+        productId: "prod-1",
+        warehouseId: "wh-general",
+        type: "ENTRANCE",
+        quantity: 5,
+      });
+      prismaService.stock.findFirst.mockResolvedValue(null);
+      prismaService.stock.create.mockResolvedValue({});
+
+      await service.createStockMovement(tenantId, {
+        productId: "prod-1",
+        type: "ENTRANCE",
+        quantity: 5,
+        unit: "kg",
+      });
+
+      expect(prismaService.stockMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ warehouseId: "wh-general" }),
+      });
+    });
+
     it("should create entrance movement successfully", async () => {
       const movementDto = {
         productId: "prod-1",
@@ -660,118 +866,6 @@ describe("WarehousesService", () => {
       expect(result.data.total).toBe(2);
       expect(result.data.summary.ENTRANCE.quantity).toBe(15);
       expect(result.data.summary.EXIT.quantity).toBe(5);
-    });
-  });
-
-  describe("Inventory operations", () => {
-    it("should create inventory successfully", async () => {
-      prismaService.warehouse.findFirst.mockResolvedValue({ id: "wh-1" });
-      prismaService.inventory.create.mockResolvedValue({
-        id: "inv-1",
-        status: "PENDING",
-      });
-
-      const result = await service.createInventory(tenantId, {
-        warehouseId: "wh-1",
-        name: "Inventario mensual",
-        notes: "Test",
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.data.status).toBe("PENDING");
-      expect(prismaService.inventory.create).toHaveBeenCalled();
-    });
-
-    it("should throw NotFoundException on create inventory if warehouse doesn't exist", async () => {
-      prismaService.warehouse.findFirst.mockResolvedValue(null);
-
-      await expect(
-        service.createInventory(tenantId, {
-          warehouseId: "wh-missing",
-          name: "Inv",
-        }),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it("should get inventories list", async () => {
-      prismaService.inventory.findMany.mockResolvedValue([{ id: "inv-1" }]);
-
-      const result = await service.getInventories(tenantId);
-      expect(result).toHaveLength(1);
-    });
-
-    it("should add item to inventory", async () => {
-      prismaService.inventory.findFirst.mockResolvedValue({ id: "inv-1" });
-      prismaService.inventoryItem.create.mockResolvedValue({
-        id: "item-1",
-        difference: 2,
-      });
-
-      const result = await service.addInventoryItem("inv-1", tenantId, {
-        productId: "prod-1",
-        quantity: 12,
-        theoreticalQuantity: 10,
-        unit: "ud",
-        notes: "ok",
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.data.difference).toBe(2);
-    });
-
-    it("should update item in inventory", async () => {
-      prismaService.inventoryItem.findFirst.mockResolvedValue({
-        id: "item-1",
-        theoreticalQuantity: 10,
-        inventory: { tenantId },
-      });
-      prismaService.inventoryItem.update.mockResolvedValue({
-        id: "item-1",
-        actualQuantity: 8,
-        difference: -2,
-      });
-
-      const result = await service.updateInventoryItem(
-        "item-1",
-        tenantId,
-        8,
-        "notes",
-        "GOOD",
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.data.difference).toBe(-2);
-    });
-
-    it("should complete inventory and generate discrepance report", async () => {
-      prismaService.inventory.findFirst.mockResolvedValue({
-        id: "inv-1",
-        items: [
-          {
-            productId: "p-1",
-            difference: -2,
-            theoreticalQuantity: 10,
-            actualQuantity: 8,
-          },
-          {
-            productId: "p-2",
-            difference: 0,
-            theoreticalQuantity: 5,
-            actualQuantity: 5,
-          },
-        ],
-      });
-      prismaService.inventory.update.mockResolvedValue({
-        id: "inv-1",
-        status: "COMPLETED",
-      });
-
-      const result = await service.completeInventory("inv-1", tenantId);
-
-      expect(result.success).toBe(true);
-      expect(result.report.totalItems).toBe(2);
-      expect(result.report.itemsWithDifferences).toBe(1);
-      expect(result.report.totalDiscrepancy).toBe(2);
     });
   });
 });

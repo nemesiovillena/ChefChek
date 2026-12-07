@@ -7,6 +7,8 @@ export interface WarehouseResponse {
   location?: string;
   capacity?: number;
   isActive: boolean;
+  /** Almacén predeterminado: recibe el stock que no indica almacén. */
+  isDefault: boolean;
   currentStock: number;
   createdAt: string;
 }
@@ -24,6 +26,15 @@ export interface StockMovementResponse {
   createdAt: string;
 }
 
+export interface TransferStockData {
+  productId: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  quantity: number;
+  unit: string;
+  reason?: string;
+}
+
 export interface CreateWarehouseData {
   name: string;
   location?: string;
@@ -36,6 +47,7 @@ interface RawWarehouse {
   location?: string;
   capacity?: number;
   isActive: boolean;
+  isDefault?: boolean;
   createdAt: string;
   stocks?: { quantity: number }[];
 }
@@ -69,6 +81,30 @@ export function useWarehouse() {
     },
   });
 
+  const transferStockMutation = useMutation({
+    mutationFn: async (data: TransferStockData) => {
+      const response = await apiClient.post('/v1/almacenes/stock/traspasar', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouse-product-stock'] });
+      // El stock del artículo también se ve en Artículos.
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
+
+  const setDefaultWarehouseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.put<RawWarehouse>(`/v1/almacenes/${id}/predeterminado`);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+    },
+  });
+
   const createStockMovementMutation = useMutation({
     mutationFn: async (data: {
       warehouseId?: string;
@@ -93,6 +129,7 @@ export function useWarehouse() {
     location: w.location,
     capacity: w.capacity,
     isActive: w.isActive,
+    isDefault: w.isDefault ?? false,
     createdAt: w.createdAt,
     currentStock: (w.stocks || []).reduce((sum, s) => sum + s.quantity, 0),
   }));
@@ -105,6 +142,10 @@ export function useWarehouse() {
     refetch,
     createWarehouse: createWarehouseMutation.mutateAsync,
     createStockMovement: createStockMovementMutation.mutateAsync,
+    setDefaultWarehouse: setDefaultWarehouseMutation.mutateAsync,
+    transferStock: transferStockMutation.mutateAsync,
+    isTransferring: transferStockMutation.isPending,
+    isSettingDefault: setDefaultWarehouseMutation.isPending,
     isCreating: createWarehouseMutation.isPending || createStockMovementMutation.isPending,
   };
 }

@@ -30,6 +30,10 @@ import {
 } from "./dto/update-albaran.dto";
 import { AlbaranQueryDto } from "./dto/albaran-query.dto";
 import {
+  listActiveWarehouseOptions,
+  resolveDefaultWarehouseId,
+} from "../almacenes/default-warehouse";
+import {
   AlbaranStatus,
   CuinerExportStatus,
   LineStatus,
@@ -150,10 +154,44 @@ export class AlbaranesService {
     private readonly productSupplierOffersService: ProductSupplierOffersService,
   ) {}
 
+  /**
+   * Almacenes activos que se pueden elegir en un albarán (el predeterminado
+   * primero). Endpoint propio de albaranes: quien no tiene la sección Almacén
+   * también tiene que poder elegirlo al recibir mercancía.
+   */
+  async listWarehouseOptions(tenantId: string) {
+    return listActiveWarehouseOptions(this.prisma, tenantId);
+  }
+
+  /**
+   * Almacén de un albarán: el indicado (si es del tenant y está activo) o, si
+   * no se indica, el predeterminado.
+   */
+  private async resolveAlbaranWarehouse(
+    tenantId: string,
+    warehouseId?: string | null,
+  ): Promise<string> {
+    if (!warehouseId) {
+      return resolveDefaultWarehouseId(this.prisma, tenantId);
+    }
+    const warehouse = await this.prisma.warehouse.findFirst({
+      where: { id: warehouseId, tenantId, isActive: true },
+      select: { id: true },
+    });
+    if (!warehouse) {
+      throw new BadRequestException("El almacén no existe o no está activo");
+    }
+    return warehouse.id;
+  }
+
   /** Create albaran with lines from manual entry */
   async create(dto: CreateAlbaranDto, tenantId: string) {
     const internalNumber =
       await this.numberService.generateInternalNumber(tenantId);
+    const warehouseId = await this.resolveAlbaranWarehouse(
+      tenantId,
+      dto.warehouseId,
+    );
 
     return this.prisma.albaran.create({
       data: {
@@ -167,7 +205,7 @@ export class AlbaranesService {
         vatTotal: dto.vatTotal ?? 0,
         vatBreakdown: dto.vatBreakdown ?? undefined,
         total: dto.total ?? 0,
-        warehouseId: dto.warehouseId,
+        warehouseId,
         purchaseOrderId: dto.purchaseOrderId,
         notes: dto.notes,
         applyDiscountToCost: dto.applyDiscountToCost ?? true,
@@ -395,13 +433,20 @@ export class AlbaranesService {
         )) ?? undefined;
     }
 
+    // El almacén solo se cambia antes de confirmar (arriba se rechaza editar
+    // uno confirmado): después, correcciones y devoluciones usan el de origen.
+    const warehouseId =
+      dto.warehouseId === undefined
+        ? undefined
+        : await this.resolveAlbaranWarehouse(tenantId, dto.warehouseId);
+
     const updated = await this.prisma.albaran.update({
       where: { id },
       data: {
         supplierId: dto.supplierId,
         albaranNumber: dto.albaranNumber,
         notes: dto.notes,
-        warehouseId: dto.warehouseId,
+        warehouseId,
         // undefined (no viene en el body) no toca el campo; null desvincula
         purchaseOrderId,
         applyDiscountToCost: dto.applyDiscountToCost,
@@ -1377,6 +1422,7 @@ export class AlbaranesService {
         data: {
           tenantId,
           internalNumber,
+          warehouseId: await resolveDefaultWarehouseId(this.prisma, tenantId),
           supplierId,
           purchaseOrderId: linkedOrderId,
           albaranNumber: document.document_number || `OCR-${Date.now()}`,
@@ -1456,6 +1502,7 @@ export class AlbaranesService {
         data: {
           tenantId,
           internalNumber,
+          warehouseId: await resolveDefaultWarehouseId(this.prisma, tenantId),
           supplierId: purchaseOrder?.supplierId,
           purchaseOrderId: purchaseOrder?.id,
           albaranNumber: `FALLBACK-${Date.now()}`,

@@ -15,6 +15,9 @@ import { useNotification } from '@/components/notification-system';
 import { formatEuro } from '@/lib/utils';
 import { UnitSelector } from '@/components/shared/unit-selector';
 import SupplierCombobox from './supplier-combobox';
+import StockByWarehouseTable from './stock-by-warehouse-table';
+import { useProductWarehouseOptions, type ProductStock } from '@/hooks/use-products';
+import type { StockLevelDraft } from '@/lib/product-stock';
 import SupplierQuickCreateDialog from '@/components/shared/supplier-quick-create-dialog';
 import { AgreedPriceCell } from './agreed-price-cell';
 import { SupplierOffersFichaDialog } from '@/app/dashboard/proveedores/components/supplier-offers-ficha-dialog';
@@ -125,8 +128,11 @@ interface SupplierOption {
 /** Form fields managed by TabProveedorStock. */
 export interface ProveedorStockFormData {
   supplierId: string;
+  /** Mínimo/máximo del almacén predeterminado. */
   minimumStock: string;
   maximumStock: string;
+  /** Mínimo/máximo del resto de almacenes, por id de almacén. */
+  stockLevels: Record<string, StockLevelDraft>;
   tracksInventory: boolean;
 }
 
@@ -137,6 +143,8 @@ interface TabProveedorStockProps {
   formData: ProveedorStockFormData;
   setFormData: (data: ProveedorStockFormData) => void;
   currentStock?: number;
+  /** Stock del artículo por almacén (solo en edición). */
+  stocks?: ProductStock[];
   onSupplierCreated?: (supplier: SupplierOption) => void;
   /** Precio Compra ya introducido en "Formato y Precio", para sugerirlo como precio de la primera oferta. */
   basePurchasePrice?: string;
@@ -150,12 +158,17 @@ export default function TabProveedorStock({
   formData,
   setFormData,
   currentStock,
+  stocks,
   onSupplierCreated,
   basePurchasePrice,
   baseReferenceUnit,
 }: TabProveedorStockProps) {
   const update = (field: string, value: string) => setFormData({ ...formData, [field]: value });
   const [showCreateSupplier, setShowCreateSupplier] = useState(false);
+  const { data: warehouseOptions = [] } = useProductWarehouseOptions();
+  // Con varios almacenes (y el artículo ya creado) el stock se ve y se
+  // limita por almacén; con uno solo, como siempre.
+  const byWarehouse = !!productId && warehouseOptions.length > 1;
 
   const minStock = parseFloat(formData.minimumStock) || 0;
   const maxStock = parseFloat(formData.maximumStock) || 0;
@@ -220,6 +233,15 @@ export default function TabProveedorStock({
       </div>
 
       {/* Stock limits */}
+      {byWarehouse ? (
+        <StockByWarehouseTable
+          warehouses={warehouseOptions}
+          stocks={stocks}
+          formData={formData}
+          setFormData={setFormData}
+          disabled={!formData.tracksInventory}
+        />
+      ) : (
       <div className={`grid grid-cols-2 gap-4 ${!formData.tracksInventory ? 'opacity-50 pointer-events-none' : ''}`}>
         <div>
           <label className="block text-sm font-medium text-text-default mb-1">Stock mínimo</label>
@@ -246,6 +268,7 @@ export default function TabProveedorStock({
           {isAboveMax && <p className="text-xs text-red-600 mt-1">Stock por encima del máximo</p>}
         </div>
       </div>
+      )}
 
       {/* Quick create supplier dialog (alta inicial, sin productId aún) */}
       {!productId && (

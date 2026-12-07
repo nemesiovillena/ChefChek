@@ -69,6 +69,8 @@ export interface CreateSupplierIncidentInput {
 export interface InventorySnapshotLine {
   productId: string;
   productName: string;
+  /** Almacén de la línea; ausente en sellos anteriores a los almacenes. */
+  warehouseName?: string | null;
   quantity: number;
   minimumStock: number;
   maximumStock: number | null;

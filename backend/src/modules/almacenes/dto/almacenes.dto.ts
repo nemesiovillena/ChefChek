@@ -10,6 +10,7 @@ import {
   MinLength,
   MaxLength,
   IsPositive,
+  IsIn,
 } from "class-validator";
 
 // DTO para crear almacén
@@ -128,46 +129,41 @@ export class StockDto {
   reorderLevel?: number;
 }
 
-// DTO para inventario
-export class CreateInventoryDto {
-  @IsString()
-  @IsNotEmpty()
-  name: string;
+// Inventario físico: ADJUST fija el stock del almacén a lo contado;
+// DISTRIBUTE trae lo contado desde el almacén predeterminado (reparto inicial).
+export type InventoryMode = "ADJUST" | "DISTRIBUTE";
 
+export class CreateInventoryDto {
   @IsString()
   @IsNotEmpty()
   warehouseId: string;
 
+  @IsOptional()
+  @IsIn(["ADJUST", "DISTRIBUTE"])
+  mode?: InventoryMode;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+
+  @IsOptional()
   @IsString()
   @MaxLength(500)
   notes?: string;
 }
 
-// DTO para item de inventario
-export class InventoryItemDto {
-  @IsString()
-  productId: string;
-
-  @IsNumber()
-  quantity: number;
-
-  @IsString()
-  @IsNotEmpty()
-  unit: string;
-
+// Lo contado de un artículo; null lo borra del recuento
+export class InventoryCountDto {
   @IsOptional()
   @IsNumber()
-  theoreticalQuantity?: number; // Stock teórico esperado
+  @Min(0)
+  countedQuantity: number | null;
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
-  notes?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  condition?: string; // GOOD, DAMAGED, EXPIRED
+  @MaxLength(50)
+  unit?: string;
 }
 
 // DTO para consulta de stock
@@ -189,11 +185,30 @@ export class StockQueryDto {
   includeReserved?: boolean;
 }
 
-// DTO para reporte de diferencias de inventario
-export class InventoryDifferenceDto {
+// DTO para traspasar stock de un almacén a otro
+export class TransferStockDto {
   @IsString()
-  inventoryId: string;
-  @IsArray()
-  @IsString({ each: true })
-  itemIds: string[];
+  @IsNotEmpty()
+  productId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  fromWarehouseId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  toWarehouseId: string;
+
+  @IsNumber()
+  @IsPositive()
+  quantity: number;
+
+  @IsString()
+  @IsNotEmpty()
+  unit: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }

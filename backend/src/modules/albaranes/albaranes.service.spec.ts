@@ -34,6 +34,15 @@ describe("AlbaranesService", () => {
     productPriceHistory: { create: jest.fn() },
     purchaseOrderLine: { updateMany: jest.fn() },
     cuinerAlbaranExport: { findUnique: jest.fn() },
+    // Almacenes: «w-general» es el predeterminado; cualquier otro id pedido
+    // existe y está activo salvo que el test diga lo contrario.
+    warehouse: {
+      findFirst: jest.fn(async (args: any) =>
+        args.where.isDefault ? { id: "w-general" } : { id: args.where.id },
+      ),
+      findMany: jest.fn(),
+      create: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -371,6 +380,88 @@ describe("AlbaranesService", () => {
       const result = await service.checkDuplicate("t1", "s1", "A-1");
 
       expect(result).toEqual(existing);
+    });
+  });
+
+  describe("warehouse", () => {
+    it("a new albarán without warehouse goes to the default one", async () => {
+      prisma.albaran.create.mockResolvedValue({ id: "alb-1" });
+
+      await service.create({ lines: [] } as any, "t1");
+
+      expect(prisma.albaran.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ warehouseId: "w-general" }),
+        }),
+      );
+    });
+
+    it("keeps the warehouse chosen on creation", async () => {
+      prisma.albaran.create.mockResolvedValue({ id: "alb-1" });
+
+      await service.create({ warehouseId: "w-barra", lines: [] } as any, "t1");
+
+      expect(prisma.warehouse.findFirst).toHaveBeenCalledWith({
+        where: { id: "w-barra", tenantId: "t1", isActive: true },
+        select: { id: true },
+      });
+      expect(prisma.albaran.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ warehouseId: "w-barra" }),
+        }),
+      );
+    });
+
+    it("rejects a warehouse from another tenant or inactive", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(albaran());
+      prisma.warehouse.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.update("alb-1", { warehouseId: "ajeno" } as any, "t1"),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.albaran.update).not.toHaveBeenCalled();
+    });
+
+    it("changes the warehouse of an albarán not yet confirmed", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(albaran());
+      prisma.albaran.update.mockResolvedValue({ id: "alb-1" });
+
+      await service.update(
+        "alb-1",
+        { warehouseId: "w-congelador" } as any,
+        "t1",
+      );
+
+      expect(prisma.albaran.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ warehouseId: "w-congelador" }),
+        }),
+      );
+    });
+
+    it("does not touch the warehouse when the body does not bring it", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(albaran());
+      prisma.albaran.update.mockResolvedValue({ id: "alb-1" });
+
+      await service.update("alb-1", { notes: "x" } as any, "t1");
+
+      expect(prisma.albaran.update.mock.calls[0][0].data.warehouseId).toBe(
+        undefined,
+      );
+    });
+
+    it("lists active warehouses with the default first", async () => {
+      prisma.warehouse.findMany.mockResolvedValue([
+        { id: "w-general", name: "General", isDefault: true },
+      ]);
+
+      await service.listWarehouseOptions("t1");
+
+      expect(prisma.warehouse.findMany).toHaveBeenCalledWith({
+        where: { tenantId: "t1", isActive: true },
+        select: { id: true, name: true, isDefault: true },
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+      });
     });
   });
 

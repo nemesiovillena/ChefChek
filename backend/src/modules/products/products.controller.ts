@@ -155,6 +155,16 @@ export class ProductsController {
     return { success: true, data };
   }
 
+  // Debe ir ANTES de @Get(":id") para que NestJS no lo capture como id.
+  @Get("almacenes")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @RequireSection("articulos")
+  @ApiOperation({ summary: "Almacenes activos para el stock del artículo" })
+  @ApiResponse({ status: 200, description: "[{ id, name, isDefault }]" })
+  async getWarehouseOptions(@Req() req: any) {
+    return this.productsService.getWarehouseOptions(req.tenantId);
+  }
+
   @Get("categories")
   @Roles("ADMIN", "USER", "VIEWER")
   @RequireSection("articulos")

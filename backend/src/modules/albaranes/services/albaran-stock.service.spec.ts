@@ -280,7 +280,7 @@ describe("AlbaranStockService", () => {
         tenantId: mockTenantId,
         internalNumber: "ALB-001",
         supplierId: "supplier-123",
-        warehouseId: null,
+        warehouseId: mockWarehouseId,
         applyDiscountToCost: true,
         lines: [
           // Regalo leído como dto. 100 %: precio 0
@@ -386,7 +386,7 @@ describe("AlbaranStockService", () => {
             tenantId: mockTenantId,
             internalNumber: "ALB-001",
             supplierId: "supplier-123",
-            warehouseId: null,
+            warehouseId: mockWarehouseId,
             applyDiscountToCost: true,
             lines: [line("barrel", 135.22, 57.4), line("radler", 38.97, 21.04)],
           }),
@@ -1303,7 +1303,7 @@ describe("AlbaranStockService", () => {
       expect(mockTx.stock.create).toHaveBeenCalledTimes(2);
     });
 
-    it("should handle warehouse null", async () => {
+    it("assigns the default warehouse to an albarán without one", async () => {
       const mockProduct = {
         id: mockProductId,
         name: "Test Product",
@@ -1352,7 +1352,12 @@ describe("AlbaranStockService", () => {
         albaranLine: { update: jest.fn() },
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
         productPriceHistory: { create: jest.fn() },
+        warehouse: {
+          findFirst: jest.fn().mockResolvedValue({ id: "w-general" }),
+          create: jest.fn(),
+        },
       };
+      (mockTx.albaran as any).update = jest.fn();
 
       (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
@@ -1361,12 +1366,19 @@ describe("AlbaranStockService", () => {
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
+      expect((mockTx.albaran as any).update).toHaveBeenCalledWith({
+        where: { id: mockAlbaranId },
+        data: { warehouseId: "w-general" },
+      });
       expect(mockTx.stock.findFirst).toHaveBeenCalledWith({
         where: {
           productId: mockProductId,
-          warehouseId: null,
+          warehouseId: "w-general",
           tenantId: mockTenantId,
         },
+      });
+      expect(mockTx.stock.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ warehouseId: "w-general" }),
       });
     });
   });

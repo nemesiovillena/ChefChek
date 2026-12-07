@@ -1,16 +1,20 @@
 'use client';
 
+import type { ProductStockStatus } from '@/lib/product-stock';
+
 interface StockBadgeProps {
   current: number;
   minimum?: number;
+  /** Estado ya calculado (varios almacenes); si viene, manda sobre `minimum`. */
+  status?: ProductStockStatus;
   unit?: string;
 }
 
 /** Traffic-light stock badge: green > min, yellow between 0 and min, red = 0 */
-export default function StockBadge({ current, minimum, unit = '' }: StockBadgeProps) {
+export default function StockBadge({ current, minimum, status, unit = '' }: StockBadgeProps) {
   const min = minimum ?? 0;
-  const isOk = current > min;
-  const isLow = current > 0 && current <= min;
+  const isOk = status ? status === 'ok' : current > min;
+  const isLow = status ? status === 'low' : current > 0 && current <= min;
 
   const colorClass = isOk
     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'

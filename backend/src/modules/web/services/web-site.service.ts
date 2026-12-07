@@ -264,4 +264,34 @@ export class WebSiteService {
     }
     return site;
   }
+
+  /**
+   * Restaurante de un host con web visible para el visitante (404 si no).
+   * Solo para uso interno de la API pública: el id nunca sale de ella.
+   */
+  async requireVisibleTenantId(
+    host: string,
+    previewToken?: string,
+  ): Promise<string> {
+    await this.requireVisible(host, previewToken);
+    const row = await this.prisma.webSite.findUnique({
+      where: { customDomain: normalizeHost(host) },
+      select: { tenantId: true },
+    });
+    if (!row) {
+      throw new NotFoundException();
+    }
+    return row.tenantId;
+  }
+
+  /** Refresca la web publicada del restaurante tras cambiar su contenido. */
+  async revalidateTenant(tenantId: string): Promise<void> {
+    const site = await this.prisma.webSite.findUnique({
+      where: { tenantId },
+      select: { customDomain: true },
+    });
+    if (site?.customDomain) {
+      void this.revalidation.revalidateHosts([site.customDomain]);
+    }
+  }
 }

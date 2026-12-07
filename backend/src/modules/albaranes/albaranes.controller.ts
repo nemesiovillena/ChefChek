@@ -149,6 +149,16 @@ export class AlbaranesController {
   }
 
   // Debe ir ANTES de @Get(":id") para que NestJS no lo capture como id.
+  @Get("almacenes")
+  @ApiOperation({
+    summary: "Almacenes activos que se pueden elegir en un albarán",
+  })
+  @ApiResponse({ status: 200, description: "[{ id, name, isDefault }]" })
+  async warehouseOptions(@Req() req: any) {
+    return this.albaranesService.listWarehouseOptions(req.user?.tenantId);
+  }
+
+  // Debe ir ANTES de @Get(":id") para que NestJS no lo capture como id.
   // Números de los botones de estado del listado (Todos/Pendientes/Confirmados).
   @Get("status-counts")
   @ApiOperation({ summary: "Recuento de albaranes por estado" })

@@ -1014,6 +1014,9 @@ model Warehouse {
   locationId String? // Local (entidad Location) al que pertenece el almacén
   capacity   Float?
   isActive   Boolean   @default(true)
+  // Almacén predeterminado («General»): recibe el stock que no indica almacén.
+  // Uno como mucho por tenant (índice único parcial creado en SQL en la migración).
+  isDefault  Boolean   @default(false)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
@@ -2403,6 +2406,10 @@ model Inventory {
   name        String
   notes       String?
   status      String    @default("PENDING") // PENDING, COMPLETED
+  // ADJUST: el stock del almacén pasa a ser lo contado.
+  // DISTRIBUTE: lo contado se traspasa desde el almacén predeterminado
+  // (reparto inicial del stock de General en varios almacenes).
+  mode        String    @default("ADJUST")
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   createdBy   String
@@ -2432,6 +2439,7 @@ model InventoryItem {
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
+  @@unique([inventoryId, productId])
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")
@@ -4195,6 +4203,77 @@ model PosExcludedFamily {
   @@map("pos_excluded_families")
 }
 
+// ─── Carta de la web pública (módulo `web`) ─────────────────────────────────
+// Lo que se publica se decide en ChefChek: cada plato tiene su nombre de web y
+// enlaza sus precios a productos del TPV (pos_products), de donde salen el
+// precio y las bajas. Sin TPV, el precio se escribe aquí.
+
+// Categoría de la carta; con `parentId` es una subcategoría (un solo nivel).
+model WebDishCategory {
+  id           String            @id @default(cuid())
+  tenantId     String
+  parentId     String?
+  name         String
+  order        Int               @default(0)
+  visible      Boolean           @default(true)
+  // { en: { name }, fr: { name }, … }: solo con el botón «Traducir».
+  translations Json              @default("{}")
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  parent       WebDishCategory?  @relation("WebDishSubcategories", fields: [parentId], references: [id], onDelete: Cascade)
+  children     WebDishCategory[] @relation("WebDishSubcategories")
+  dishes       WebDish[]
+
+  @@index([tenantId, order])
+  @@map("web_dish_categories")
+}
+
+model WebDish {
+  id                String          @id @default(cuid())
+  tenantId          String
+  categoryId        String
+  name              String
+  description       String?
+  photoUrl          String?
+  // Los platos añadidos desde el TPV entran ocultos hasta revisarlos.
+  visible           Boolean         @default(false)
+  order             Int             @default(0)
+  // Receta de la que salen los alérgenos (si no, la del plato del TPV enlazado).
+  recipeId          String?
+  // Alérgenos marcados a mano (IDs 1-14) cuando no hay receta.
+  manualAllergens   Int[]           @default([])
+  // Distingue «sin alérgenos» de «sin revisar» en los marcados a mano.
+  allergensReviewed Boolean         @default(false)
+  // { en: { name, description }, … }: solo con el botón «Traducir».
+  translations      Json            @default("{}")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  category          WebDishCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  prices            WebDishPrice[]
+
+  @@index([tenantId, categoryId, order])
+  @@map("web_dishes")
+}
+
+// Un precio del plato («Ración», «Doble» o sin etiqueta). Precio mostrado:
+// el escrito en ChefChek si lo hay; si no, la tarifa de mesas del TPV.
+model WebDishPrice {
+  id           String   @id @default(cuid())
+  tenantId     String
+  webDishId    String
+  label        String?
+  posProductId String?
+  manualPrice  Decimal? @db.Decimal(10, 2)
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  dish         WebDish  @relation(fields: [webDishId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, posProductId])
+  @@index([webDishId])
+  @@map("web_dish_prices")
+}
+
 model CuinerSupplierMap {
   id         String   @id @default(cuid())
   tenantId   String
@@ -4568,6 +4647,25 @@ model ProductNameCaseBackup {
   backedUpAt DateTime @default(now())
 
   @@map("product_name_case_backups")
+}
+
+// Filas de stock tal como estaban antes de asignarlas al almacén predeterminado
+// y fusionar duplicados (migración 20261207170000). Solo para poder deshacerlo;
+// la aplicación no lo lee.
+model StockWarehouseBackup {
+  stockId       String   @id
+  tenantId      String
+  productId     String
+  warehouseId   String?
+  quantity      Float
+  reservedStock Float
+  minimumStock  Float
+  maximumStock  Float?
+  reorderLevel  Float
+  notes         String?
+  backedUpAt    DateTime @default(now())
+
+  @@map("stock_warehouse_backups")
 }
 
 model PortionCounter {

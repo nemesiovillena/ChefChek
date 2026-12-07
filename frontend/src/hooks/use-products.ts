@@ -33,7 +33,15 @@ export interface ProductStock {
   id: string;
   quantity: number;
   minimumStock: number;
-  maximumStock?: number;
+  maximumStock?: number | null;
+  warehouseId?: string | null;
+  warehouse?: { id: string; name: string; isDefault: boolean } | null;
+}
+
+export interface WarehouseOption {
+  id: string;
+  name: string;
+  isDefault: boolean;
 }
 
 export interface ProductCategory {
@@ -152,6 +160,8 @@ export interface CreateProductData {
   nutritionalInfo?: NutritionalInfoInput;
   minimumStock?: number;
   maximumStock?: number;
+  /** Mínimo/máximo por almacén (los sueltos van al predeterminado). */
+  stockLevels?: { warehouseId: string; minimumStock: number; maximumStock: number | null }[];
   secondaryShelfLifeDays?: number;
   shelfLifeFrozenDays?: number;
   storageCondition?: string;
@@ -550,4 +560,9 @@ export function useBackfillProductImages() {
     '/v1/products/backfill-images?limit=40',
     'POST'
   );
+}
+
+/** Almacenes activos para el desglose de stock del artículo (predeterminado primero). */
+export function useProductWarehouseOptions() {
+  return useApiQuery<WarehouseOption[]>(['product-warehouse-options'], '/v1/products/almacenes');
 }
