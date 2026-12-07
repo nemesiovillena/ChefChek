@@ -248,7 +248,7 @@ export default function DashboardPage() {
     >
       {!!kpis?.scheduledDraftOrders && kpis.scheduledDraftOrders > 0 && (
         <span
-          className="absolute -top-1 -right-1 bg-error text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center"
+          className="absolute -top-1 -right-1 bg-error text-on-error text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center"
           title={`${kpis.scheduledDraftOrders} pedido(s) programado(s) por revisar`}
         >
           {kpis.scheduledDraftOrders > 9 ? '9+' : kpis.scheduledDraftOrders}

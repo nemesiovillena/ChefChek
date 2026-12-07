@@ -267,7 +267,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             <Bell aria-hidden className="h-[22px] w-[22px]" />
             {unreadCount > 0 && (
-              <span aria-hidden className="absolute -top-1 -right-1 bg-error text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+              <span aria-hidden className="absolute -top-1 -right-1 bg-error text-on-error text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
