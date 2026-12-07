@@ -47,6 +47,7 @@ import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
 import { useMyDashboardLayout, useSaveDeviceLayout } from '@/features/dashboard-layout/use-dashboard-layout';
 import { ConfiguredDashboardGrid } from './configured-dashboard-grid';
 import { useNotification } from '@/components/notification-system';
+import { useConfirm } from '@/contexts/confirm.context';
 import { dashboardPreviewUrl, useDashboardPreview } from '@/features/dashboard-layout/use-dashboard-preview';
 import { DEFAULT_DASHBOARD_TITLE, type DashboardLayout } from '@/features/dashboard-layout/dashboard-widgets';
 import { resolveNotificationRoute } from '@/lib/notification-routes';
@@ -98,6 +99,7 @@ export default function DashboardPage() {
   const [previewEdits, setPreviewEdits] = useState<DashboardLayout | null>(null);
   const savePreview = useSaveDeviceLayout();
   const notify = useNotification();
+  const confirm = useConfirm();
   const layout = preview ? (previewEdits ?? preview.layout) : ownLayout.layout;
   const layoutLoading = preview ? preview.isLoading : ownLayout.isLoading;
   // Lista de cocina: no elige cards; enseña lo suyo según permisos y módulos.
@@ -224,8 +226,8 @@ export default function DashboardPage() {
   // Mapeo de valores dinámicos
   const formatKPIValue = (value: number | undefined, loading: boolean) => {
     if (loading) return '--';
-    if (value === undefined || value === null) return '00';
-    return String(value).padStart(2, '0');
+    if (value === undefined || value === null) return '0';
+    return String(value);
   };
 
   // 'YYYY-MM-DD' -> 'DD/MM' para la card de Pedidos Pendientes.
@@ -302,6 +304,17 @@ export default function DashboardPage() {
   );
 
   const filteredNotifications = showAllNotifications ? notifications : notifications.filter((notif) => !notif.read);
+  // Marcar como leídos no tiene vuelta atrás: se pregunta antes, con cuántos son.
+  const confirmMarkAllRead = async () => {
+    const unread = notifications.filter((n) => !n.read).length;
+    if (unread === 0) return;
+    const accepted = await confirm({
+      title: `¿Marcar ${unread === 1 ? 'el aviso' : `los ${unread} avisos`} como ${unread === 1 ? 'leído' : 'leídos'}?`,
+      description: 'Dejarán de salir en el inicio. Se pueden volver a ver con «Incluir leídas».',
+      confirmText: 'Marcar como leídos',
+    });
+    if (accepted) markAllAsRead();
+  };
   const openNotification = (notif: (typeof notifications)[number]) => {
     markAsRead(notif.id);
     const route = resolveNotificationRoute(notif.entityType, notif.entityId);
@@ -327,20 +340,22 @@ export default function DashboardPage() {
         <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Notificaciones y Alertas</p>
         <div className="flex items-center gap-stack-md shrink-0">
           <button
-            onClick={markAllAsRead}
-            className="text-secondary text-[11px] hover:underline cursor-pointer"
+            type="button"
+            onClick={confirmMarkAllRead}
+            className="min-h-[44px] px-1 text-secondary text-[13px] hover:underline cursor-pointer"
           >
-            Marcar Todas
+            Marcar todas
           </button>
           <button
+            type="button"
             onClick={() => setShowAllNotifications((prev) => !prev)}
-            className="text-secondary text-[11px] hover:underline cursor-pointer"
+            className="min-h-[44px] px-1 text-secondary text-[13px] hover:underline cursor-pointer"
           >
             {showAllNotifications ? 'Solo no leídas' : 'Incluir leídas'}
           </button>
         </div>
       </div>
-      {/* scrollbar-gutter estable (aquí y en Tareas de Prep.): con barras que
+      {/* scrollbar-gutter estable (aquí y en Tareas de preparación): con barras que
           ocupan sitio (Windows, Mac con ratón), si la barra aparecía al
           desbordar, el texto se estrechaba, la fila crecía, cabía una menos,
           la barra se iba y volvía a caber otra: la lista parpadeaba sin parar
@@ -403,7 +418,7 @@ export default function DashboardPage() {
     return (
     <div className="tonal-layer-2 rounded-xl overflow-hidden h-full flex flex-col border border-border @container">
       <div className="p-stack-lg border-b border-surface-variant flex justify-between items-center bg-surface-container-low">
-        <h3 className="font-headline-md text-headline-md text-primary">Tareas de Prep. Próximas</h3>
+        <h3 className="font-headline-md text-headline-md text-primary">Tareas de preparación</h3>
         {/* Mientras carga no hay número: un «0» diría que no hay tareas. */}
         {!kpisLoading && (
           <span className="font-label-sm text-label-sm text-on-surface-variant px-stack-md py-1 bg-surface-variant rounded-full">
@@ -671,7 +686,7 @@ export default function DashboardPage() {
       className={`bg-primary text-primary-foreground px-stack-lg py-stack-md md:py-stack-sm rounded-lg font-label-md text-label-md hover:opacity-90 active:scale-95 transition-all items-center gap-stack-sm cursor-pointer ${extraClassName}`}
     >
       <ClipboardPlus aria-hidden className="h-[18px] w-[18px]" />
-      CREAR ORDEN PRODUCCIÓN
+      CREAR ORDEN DE PRODUCCIÓN
     </button>
   );
 
@@ -898,7 +913,7 @@ export default function DashboardPage() {
             stretch real una vez la fila del grid ya está resuelta. */}
         <div className="md:col-span-8 md:min-h-0 md:flex md:flex-col md:gap-gutter">
           <div className="md:flex-1 md:min-h-0">{canSeePrepTasks && renderPrepTasksBoard(true)}</div>
-          {/* Con SICTED, Caducidades + SICTED van bajo Tareas de Prep. (que
+          {/* Con SICTED, Caducidades + SICTED van bajo Tareas de preparación (que
               encoge) en vez de en la franja inferior: la columna izquierda ya
               fija el alto de la fila, así crecen sin alargar la página. */}
           {canSeeSicted && (

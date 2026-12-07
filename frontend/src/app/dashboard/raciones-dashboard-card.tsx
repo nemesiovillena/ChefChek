@@ -58,8 +58,9 @@ export function RacionesDashboardCard() {
       ) : (
         <ul className="space-y-1">
           {active.slice(0, COUNTER_LIST_LIMIT).map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-stack-md font-label-md text-label-md">
-              <span className="min-w-0 truncate text-primary">{c.name}</span>
+            <li key={c.id} className="flex items-start justify-between gap-stack-md text-sm leading-snug">
+              {/* Nombre del TPV entero (hasta dos líneas) y en letra normal: recortado no se reconocía el plato. */}
+              <span className="min-w-0 line-clamp-2 break-words text-primary">{c.name}</span>
               <span className={`shrink-0 tabular-nums ${STATE_CLASS[c.state]}`}>
                 {c.state === 'out' ? 'Agotado' : c.available}
               </span>
