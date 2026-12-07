@@ -143,7 +143,12 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
         {(props.sala || props.showRaciones) && (
           <aside className="flex flex-col gap-stack-lg md:min-h-0 lg:flex-[1_1_0%] lg:overflow-y-auto lg:border-l lg:border-border lg:pl-stack-lg">
             {props.sala && <KitchenSalaPanel {...props.sala} />}
-            {props.showRaciones && <RacionesDashboardCard />}
+            {/* Envuelta: la card trae h-full para el bento y aquí estiraría hasta el fondo. */}
+            {props.showRaciones && (
+              <div>
+                <RacionesDashboardCard />
+              </div>
+            )}
           </aside>
         )}
       </div>

@@ -53,7 +53,7 @@ export function SictedDashboardCard() {
               onClick={openHub}
               className="rounded-full bg-error-container px-3 py-1 font-label-sm text-label-sm text-on-error-container"
             >
-              {overdue.length} {overdue.length === 1 ? 'vencida' : 'vencidas'}
+              Atrasadas: {overdue.length}
             </button>
           )}
         </div>
@@ -62,7 +62,7 @@ export function SictedDashboardCard() {
       {isLoading ? (
         <p className="font-label-md text-label-md text-on-surface-variant">Cargando…</p>
       ) : runsToday.length === 0 ? (
-        <p className="font-label-md text-label-md text-on-surface-variant">Sin hojas para hoy</p>
+        <p className="font-label-md text-label-md text-on-surface-variant">Hoy no hay hojas</p>
       ) : pendingToday.length === 0 ? (
         <p className="flex items-center gap-stack-sm font-headline-md text-headline-md text-primary">
           <CircleCheckBig aria-hidden className="h-[28px] w-[28px]" />
