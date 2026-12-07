@@ -3,7 +3,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
-import { CalendarClock, CircleCheckBig, GripVertical, LoaderCircle, Tag, User } from 'lucide-react';
+import { CalendarClock, Check, CircleCheckBig, GripVertical, LoaderCircle, Tag, Undo2, User } from 'lucide-react';
 
 interface UpcomingTaskRowProps {
   task: UpcomingProductionTask;
@@ -20,6 +20,9 @@ interface UpcomingTaskRowProps {
    * Used for the restricted role that can see prep tasks but not Producción.
    */
   readOnly?: boolean;
+  /** Marcada como hecha, a la espera del plazo para deshacer. */
+  pendingDone?: boolean;
+  onUndo?: () => void;
 }
 
 /** Shared inner content — identical in draggable and read-only rows. */
@@ -113,6 +116,7 @@ function RowBody({
           onPointerDown={(e) => e.stopPropagation()}
           disabled={completeDisabled}
           title="Marcar tarea como completada"
+          aria-label={`Marcar ${task.title} como hecha`}
           className="w-8 h-8 md:w-9 md:h-9 shrink-0 rounded-full flex items-center justify-center text-secondary bg-secondary-container/15 hover:bg-secondary-container/30 hover:text-primary active:scale-90 transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           <CircleCheckBig aria-hidden className="h-[20px] w-[20px]" />
@@ -176,7 +180,30 @@ function ReadOnlyRow({
   );
 }
 
+/** Fila recién marcada: se guarda al acabar el plazo salvo que se deshaga. */
+function PendingDoneRow({ task, onUndo }: { task: UpcomingProductionTask; onUndo?: () => void }) {
+  return (
+    <div className="p-stack-md @md:px-stack-lg flex items-center gap-stack-sm bg-surface-container-low">
+      <Check aria-hidden className="h-5 w-5 shrink-0 text-on-surface-variant" />
+      <p className="min-w-0 flex-1 truncate font-body-lg text-body-lg text-on-surface-variant">
+        <span className="line-through">{task.title}</span> · hecha
+      </p>
+      <button
+        type="button"
+        onClick={onUndo}
+        className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-primary px-stack-md font-label-md text-label-md text-primary hover:bg-surface-container-high cursor-pointer"
+      >
+        <Undo2 aria-hidden className="h-4 w-4" />
+        Deshacer
+      </button>
+    </div>
+  );
+}
+
 export function UpcomingTaskRow(props: UpcomingTaskRowProps) {
+  if (props.pendingDone) {
+    return <PendingDoneRow task={props.task} onUndo={props.onUndo} />;
+  }
   if (props.readOnly) {
     return (
       <ReadOnlyRow

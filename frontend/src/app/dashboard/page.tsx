@@ -40,6 +40,7 @@ import { PersonalDashboardCard } from './personal-dashboard-card';
 import { canManageCheckIn } from './check-in/components/check-in-form-styles';
 import { NotasDashboardCard } from './notas-dashboard-card';
 import { KitchenListScreen } from './kitchen-list-screen';
+import { useDelayedTaskComplete } from '@/hooks/use-delayed-task-complete';
 import { AllNotificationsDialog, DashboardNotificationRow } from './dashboard-notifications';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
 import { useMyDashboardLayout, useSaveDeviceLayout } from '@/features/dashboard-layout/use-dashboard-layout';
@@ -162,9 +163,13 @@ export default function DashboardPage() {
     }
   }, [isLoading, isAuthenticated, joinDashboard]);
 
-  const handleCompleteTask = async (e: React.MouseEvent, task: NonNullable<typeof kpis>['upcomingProductionTasks'][number]) => {
+  const saveTaskDone = (task: UpcomingProductionTask) =>
+    completeTask.mutateAsync({ orderId: task.id, actualTime: task.estimatedTime ?? 0 });
+  // «Hecho» con unos segundos para deshacer (también en la lista de cocina).
+  const taskDone = useDelayedTaskComplete(saveTaskDone);
+  const handleCompleteTask = (e: React.MouseEvent, task: UpcomingProductionTask) => {
     e.stopPropagation();
-    await completeTask.mutateAsync({ orderId: task.id, actualTime: task.estimatedTime ?? 0 });
+    taskDone.markDone(task);
   };
 
   // Etiquetar desde la tarea: abre Nueva etiqueta con la receta ya elegida;
@@ -429,6 +434,8 @@ export default function DashboardPage() {
                     task={task}
                     onNavigate={() => router.push(`/dashboard/production?batchId=${task.batchId}&orderId=${task.id}`)}
                     onComplete={(e) => handleCompleteTask(e, task)}
+                    pendingDone={taskDone.isPending(task.id)}
+                    onUndo={() => taskDone.undo(task.id)}
                     onPostpone={(e) => handlePostponeClick(e, task)}
                     onLabel={canLabel ? (e) => handleLabelTask(e, task) : undefined}
                     completeDisabled={completeTask.isPending}
@@ -444,6 +451,8 @@ export default function DashboardPage() {
                 key={task.id}
                 task={task}
                 onComplete={(e) => handleCompleteTask(e, task)}
+                pendingDone={taskDone.isPending(task.id)}
+                onUndo={() => taskDone.undo(task.id)}
                 onLabel={canLabel ? (e) => handleLabelTask(e, task) : undefined}
                 completeDisabled={completeTask.isPending}
                 readOnly
@@ -775,7 +784,7 @@ export default function DashboardPage() {
           tasks={allPrepTasks}
           tasksLoading={kpisLoading}
           showTasks={canSeePrepTasks}
-          onComplete={(task) => completeTask.mutateAsync({ orderId: task.id, actualTime: task.estimatedTime ?? 0 })}
+          onComplete={saveTaskDone}
           onPostpone={canSeeProduction ? (task) => setPostponingTask(task) : undefined}
           onLabel={canLabel ? (task) => router.push(labelTaskUrl(task)) : undefined}
           sala={
