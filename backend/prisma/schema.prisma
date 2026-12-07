@@ -2406,6 +2406,10 @@ model Inventory {
   name        String
   notes       String?
   status      String    @default("PENDING") // PENDING, COMPLETED
+  // ADJUST: el stock del almacén pasa a ser lo contado.
+  // DISTRIBUTE: lo contado se traspasa desde el almacén predeterminado
+  // (reparto inicial del stock de General en varios almacenes).
+  mode        String    @default("ADJUST")
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   createdBy   String
@@ -2435,6 +2439,7 @@ model InventoryItem {
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
+  @@unique([inventoryId, productId])
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")
