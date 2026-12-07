@@ -403,9 +403,12 @@ export default function DashboardPage() {
     <div className="tonal-layer-2 rounded-xl overflow-hidden h-full flex flex-col border border-border @container">
       <div className="p-stack-lg border-b border-surface-variant flex justify-between items-center bg-surface-container-low">
         <h3 className="font-headline-md text-headline-md text-primary">Tareas de Prep. Próximas</h3>
-        <span className="font-label-sm text-label-sm text-on-surface-variant px-stack-md py-1 bg-surface-variant rounded-full">
-          {allPrepTasks.length}
-        </span>
+        {/* Mientras carga no hay número: un «0» diría que no hay tareas. */}
+        {!kpisLoading && (
+          <span className="font-label-sm text-label-sm text-on-surface-variant px-stack-md py-1 bg-surface-variant rounded-full">
+            {allPrepTasks.length}
+          </span>
+        )}
       </div>
       <div
         ref={fillContainer ? prepListRef : undefined}
@@ -498,9 +501,11 @@ export default function DashboardPage() {
     >
       <div className="p-stack-lg border-b border-surface-variant flex justify-between items-center bg-surface-container-low">
         <h3 className="font-headline-md text-headline-md text-primary">Notificaciones de Sala</h3>
-        <span className="font-label-sm text-label-sm text-on-surface-variant px-stack-md py-1 bg-surface-variant rounded-full">
-          {activeSalaTasks.length}
-        </span>
+        {!salaTasksLoading && (
+          <span className="font-label-sm text-label-sm text-on-surface-variant px-stack-md py-1 bg-surface-variant rounded-full">
+            {activeSalaTasks.length}
+          </span>
+        )}
       </div>
       {/* Escritorio: flex-basis 0px como Alertas y Tareas (sin alto
           intrínseco: la lista larga no infla el bento, hace scroll). */}
