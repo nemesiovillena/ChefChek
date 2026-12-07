@@ -53,3 +53,41 @@
 .tpl-elegante .allergen-options input { width: 18px; height: 18px; accent-color: var(--ink); }
 .tpl-elegante .allergen-filter button { min-height: 44px; margin-bottom: 16px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .tpl-elegante .allergen-filter .allergen-note { color: var(--ink); }
+/* Menús */
+.tpl-elegante .menu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; margin-top: 24px; }
+.tpl-elegante .menu-card a { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tpl-elegante .menu-card a:hover, .tpl-elegante .menu-card a:focus-visible { text-decoration: none; border-color: var(--ink); }
+.tpl-elegante .menu-card-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.tpl-elegante .menu-card-body { display: flex; flex-direction: column; gap: 6px; padding: 16px; flex: 1; }
+.tpl-elegante .menu-card-name { font-size: 22px; }
+.tpl-elegante .menu-card-price, .tpl-elegante .menu-detail-price { font: 17px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tpl-elegante .menu-card-dates { color: var(--muted); font: 14px/1.4 system-ui, sans-serif; }
+.tpl-elegante .menu-card-more { margin-top: auto; padding-top: 8px; font: 15px/1.5 system-ui, sans-serif; text-decoration: underline; }
+.tpl-elegante .menu-tag { align-self: flex-start; margin: 0; padding: 2px 10px; border: 1px solid var(--ink); border-radius: 999px; font: 13px/1.6 system-ui, sans-serif; }
+.tpl-elegante .menu-unlock { margin-top: 16px; font: 16px/1.5 system-ui, sans-serif; }
+.tpl-elegante .menu-unlock p { margin: 0 0 12px; color: var(--muted); }
+.tpl-elegante .menu-unlock label { display: block; margin-bottom: 4px; font-weight: 600; }
+.tpl-elegante .menu-unlock-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tpl-elegante .menu-unlock input { flex: 1 1 200px; min-height: 48px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
+.tpl-elegante .menu-unlock button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: var(--ink); color: var(--bg); font: inherit; cursor: pointer; }
+.tpl-elegante .menu-unlock button:disabled { opacity: 0.6; cursor: default; }
+.tpl-elegante .menu-unlock .menu-unlock-error { margin-top: 8px; color: #a1261b; }
+.tpl-elegante .menu-detail > h1 { margin-bottom: 8px; }
+.tpl-elegante .menu-detail .menu-tag { margin: 0 auto 12px; display: table; }
+.tpl-elegante .menu-detail-price { margin: 0 0 24px; text-align: center; }
+.tpl-elegante .menu-back { margin: 0 0 24px; font: 15px/2.6 system-ui, sans-serif; }
+.tpl-elegante .menu-detail-photo { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 8px; margin-bottom: 24px; }
+.tpl-elegante .menu-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 32px; margin: 0 0 32px; font: 15px/1.5 system-ui, sans-serif; color: var(--muted); }
+.tpl-elegante .menu-facts dt { font-weight: 600; color: var(--ink); }
+.tpl-elegante .menu-facts dd { margin: 0; }
+.tpl-elegante .menu-content { font-size: 18px; line-height: 1.6; text-align: center; }
+.tpl-elegante .menu-content h2 { margin: 32px 0 8px; font-size: 24px; font-weight: 400; letter-spacing: 0.04em; }
+.tpl-elegante .menu-content h3 { margin: 24px 0 4px; font-size: 19px; font-weight: 400; font-style: italic; color: var(--muted); }
+.tpl-elegante .menu-content p { margin: 4px 0; }
+.tpl-elegante .menu-content ul, .tpl-elegante .menu-content ol { display: block; list-style: none; padding: 0; }
+.tpl-elegante .menu-content ol { list-style: decimal inside; }
+.tpl-elegante .menu-content li { margin: 4px 0; }
+.tpl-elegante .menu-content hr { width: 64px; margin: 24px auto; border: 0; border-top: 1px solid var(--line); }
+.tpl-elegante .menu-info { margin-top: 32px; text-align: center; color: var(--muted); font: 15px/1.6 system-ui, sans-serif; }
+.tpl-elegante .menu-pdf { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 6px; font: 15px/1.5 system-ui, sans-serif; }
+.tpl-elegante .menu-detail > p:last-child { text-align: center; margin-top: 32px; }
