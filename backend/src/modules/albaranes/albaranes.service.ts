@@ -29,7 +29,10 @@ import {
   CorrectAlbaranLineQuantityDto,
 } from "./dto/update-albaran.dto";
 import { AlbaranQueryDto } from "./dto/albaran-query.dto";
-import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
+import {
+  listActiveWarehouseOptions,
+  resolveDefaultWarehouseId,
+} from "../almacenes/default-warehouse";
 import {
   AlbaranStatus,
   CuinerExportStatus,
@@ -157,12 +160,7 @@ export class AlbaranesService {
    * también tiene que poder elegirlo al recibir mercancía.
    */
   async listWarehouseOptions(tenantId: string) {
-    await resolveDefaultWarehouseId(this.prisma, tenantId);
-    return this.prisma.warehouse.findMany({
-      where: { tenantId, isActive: true },
-      select: { id: true, name: true, isDefault: true },
-      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    });
+    return listActiveWarehouseOptions(this.prisma, tenantId);
   }
 
   /**

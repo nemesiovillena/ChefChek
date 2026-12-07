@@ -34,6 +34,23 @@ export class NutritionalInfoDto {
   @IsOptional() @IsNumber() @Min(0) salt?: number;
 }
 
+/** Mínimo y máximo de stock del artículo en un almacén concreto. */
+export class StockLevelDto {
+  @IsString()
+  warehouseId: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minimumStock?: number;
+
+  // null quita el máximo
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  maximumStock?: number | null;
+}
+
 export class CreateProductDto {
   @IsString()
   @MinLength(2)
@@ -398,6 +415,14 @@ export class UpdateProductDto {
   @IsNumber()
   @Min(0)
   maximumStock?: number;
+
+  // Mínimo/máximo por almacén. minimumStock/maximumStock sueltos se aplican al
+  // almacén predeterminado.
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => StockLevelDto)
+  stockLevels?: StockLevelDto[];
 
   // ── Conservación / vida útil tras apertura o manipulación (etiquetado) ──
   // Caducidad secundaria: valores por defecto al emitir una etiqueta de

@@ -78,14 +78,17 @@ export class DashboardService {
   }
 
   async calculateKPIs(tenantId: string, role?: string, userId?: string) {
-    // Stock bajo - productos con quantity <= minimumStock
+    // Stock bajo - productos con quantity <= minimumStock en algún almacén
+    // (un artículo cuenta una vez aunque esté bajo en varios almacenes)
     const stocks = await this.prisma.stock.findMany({
       where: { tenantId },
-      select: { quantity: true, minimumStock: true },
+      select: { productId: true, quantity: true, minimumStock: true },
     });
-    const lowStockCount = stocks.filter(
-      (s) => s.quantity <= s.minimumStock,
-    ).length;
+    const lowStockCount = new Set(
+      stocks
+        .filter((s) => s.quantity <= s.minimumStock)
+        .map((s) => s.productId),
+    ).size;
 
     // Alertas activas no resueltas
     const activeAlerts = await this.prisma.dashboardAlert.count({
