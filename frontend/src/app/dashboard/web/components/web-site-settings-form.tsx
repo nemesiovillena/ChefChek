@@ -33,6 +33,13 @@ export function WebSiteSettingsForm({ site }: { site: WebSiteSettings }) {
   const extraLocales = site.options.locales.filter((l) => l.code !== site.defaultLocale);
   const baseLocaleName = site.options.locales.find((l) => l.code === site.defaultLocale)?.name ?? site.defaultLocale;
   const liveUrl = site.customDomain ? `https://${site.customDomain}` : null;
+  // La vista previa enseña lo guardado: con cambios pendientes confundiría.
+  const dirty =
+    (customDomain.trim() || null) !== (site.customDomain ?? null) ||
+    templateKey !== site.templateKey ||
+    published !== site.published ||
+    Object.keys({ ...site.sections, ...sections }).some((k) => !!sections[k] !== !!site.sections[k]) ||
+    [...locales].sort().join() !== [...site.locales].sort().join();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -192,8 +199,8 @@ export function WebSiteSettingsForm({ site }: { site: WebSiteSettings }) {
           type="button"
           className={secondaryBtnCls}
           onClick={handlePreview}
-          disabled={preview.isPending || !site.customDomain}
-          title={site.customDomain ? undefined : 'Guarda primero el dominio'}
+          disabled={preview.isPending || !site.customDomain || dirty}
+          title={!site.customDomain ? 'Guarda primero el dominio' : dirty ? 'Guarda primero los cambios' : undefined}
         >
           {preview.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
           Vista previa
@@ -205,6 +212,11 @@ export function WebSiteSettingsForm({ site }: { site: WebSiteSettings }) {
           </a>
         )}
       </div>
+      {dirty && (
+        <p role="status" className="text-sm font-medium text-[var(--warning,#b45309)] dark:text-[#ffb870]">
+          Tienes cambios sin guardar. Pulsa Guardar para que lleguen a la web y a la vista previa.
+        </p>
+      )}
     </form>
   );
 }
