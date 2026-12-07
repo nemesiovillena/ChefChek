@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useInvalidateOrders } from '@/hooks/use-purchase-orders';
 import { useAuth } from '@/contexts/auth.context';
+import { AlbaranWarehouseSelect } from '@/components/albaranes/albaran-warehouse-select';
 import { useAlbaranDetail } from '@/hooks/use-albaran-detail';
 import { useAlbaranDuplicateCheck } from '@/hooks/use-albaran-duplicate-check';
 import { updateStatus, deleteAlbaran, updateAlbaran, updateAlbaranDate } from '@/lib/api-albaran';
@@ -21,7 +22,7 @@ import { AlbaranReturnsPanel } from '@/components/albaranes/returns/albaran-retu
 import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ArrowLeft, Building2, Calendar, Warehouse, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight } from 'lucide-react';
+import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight } from 'lucide-react';
 import type { AlbaranStatus } from '@/lib/api-albaran';
 
 export default function AlbaranResumenPage() {
@@ -361,17 +362,7 @@ export default function AlbaranResumenPage() {
                   </div>
                 </div>
 
-                {albaran.warehouse && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-                      <Warehouse className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-text-muted">Almacén</p>
-                      <p className="font-semibold">{albaran.warehouse.name}</p>
-                    </div>
-                  </div>
-                )}
+                <AlbaranWarehouseSelect albaran={albaran} onChanged={refetch} />
 
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-secondary-container/50 flex items-center justify-center">
