@@ -78,7 +78,8 @@ test.describe("móvil 360px (dashboard)", () => {
     }, MOCK_USER);
     await page.goto("/dashboard");
 
-    await expect(page.getByText("Tareas de Prep. Próximas").first()).toBeVisible();
+    // En móvil el inicio es la lista «Pide atención», no las tarjetas.
+    await expect(page.getByRole("heading", { name: "Pide atención" })).toBeVisible();
     await page.waitForTimeout(300);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
