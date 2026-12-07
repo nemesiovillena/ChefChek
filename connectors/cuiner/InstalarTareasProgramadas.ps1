@@ -8,6 +8,7 @@
   administradores, que puede leer C:\ChefChekConector\secrets):
     - "ChefChek Conector - Ventas":   cada 5 minutos (Cuiner escribe cada
       ticket al cobrarlo; el contador de raciones lo descuenta en minutos).
+      Si Cuiner ha vuelto a volcar la carta, envía también el catálogo.
     - "ChefChek Conector - Albaranes": cada 5 minutos (escribe en Cuiner los
       albaranes enviados con «Enviar a Cuiner»; en simulación no escribe).
     - "ChefChek Conector - Catalogo": una vez al día a las 09:00 (después de
