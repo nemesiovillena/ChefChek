@@ -54,7 +54,9 @@ export function EleganteCartaList({ carta, locale }: { carta: PublicCategory[]; 
               <p className="dish-prices">
                 {d.prices.map((p, j) => (
                   <span key={j}>
-                    {p.label && <span className="price-label">{p.label} </span>}
+                    {p.label && (
+                      <span className="price-label">{d.translations?.[locale]?.labels?.[p.label] || p.label} </span>
+                    )}
                     {price(p)}
                   </span>
                 ))}

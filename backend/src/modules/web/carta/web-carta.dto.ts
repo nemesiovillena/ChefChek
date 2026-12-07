@@ -7,6 +7,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -81,6 +82,11 @@ export class WebDishPriceDto {
 }
 
 export class UpdateWebDishDto {
+  /** { en: { name, description, labels } }; se sanea contra los idiomas de la web. */
+  @IsOptional()
+  @IsObject()
+  translations?: Record<string, unknown>;
+
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -203,4 +209,25 @@ export class SetFamilyExcludedDto {
 
   @IsBoolean()
   excluded!: boolean;
+}
+
+/** Texto de un plato para proponer su traducción (no se guarda). */
+export class TranslateWebTextDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  name!: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(1000)
+  description?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  labels?: string[];
 }

@@ -24,6 +24,7 @@ import { AuthGuard } from "../../../guards/auth.guard";
 import { ModuleGuard, RequireModule } from "../../../guards/module.guard";
 import { RolesGuard } from "../../../guards/roles.guard";
 import { TenantGuard } from "../../../guards/tenant.guard";
+import { WebCartaTranslateService } from "./web-carta-translate.service";
 import { PosCatalogService } from "./pos-catalog.service";
 import {
   AddDishesFromPosDto,
@@ -32,6 +33,7 @@ import {
   ReorderDto,
   SaveWebCategoryDto,
   SetFamilyExcludedDto,
+  TranslateWebTextDto,
   UpdateWebCategoryDto,
   UpdateWebDishDto,
 } from "./web-carta.dto";
@@ -51,7 +53,20 @@ export class WebCartaController {
     private readonly edit: WebCartaEditService,
     private readonly pos: PosCatalogService,
     private readonly bunny: BunnyStorageService,
+    private readonly translator: WebCartaTranslateService,
   ) {}
+
+  /** Propuesta de traducción de un plato a los idiomas de la web (no guarda). */
+  @Post("translate")
+  translate(@Req() req: any, @Body() dto: TranslateWebTextDto) {
+    return this.translator.preview(req.tenantId, dto);
+  }
+
+  /** Traduce y guarda lo que falta de toda la carta, sin pisar lo escrito a mano. */
+  @Post("translate-missing")
+  translateMissing(@Req() req: any) {
+    return this.translator.translateMissing(req.tenantId);
+  }
 
   /** Foto de un plato (jpg, png o webp, hasta 5 MB): devuelve su URL para la ficha. */
   @Post("photos")

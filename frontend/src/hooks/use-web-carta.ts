@@ -29,6 +29,9 @@ export interface WebDishPriceView {
   differsFromPos: boolean;
 }
 
+/** Textos en otro idioma: { en: { name, description, labels: { Ración: 'Portion' } } }. */
+export type WebTranslations = Record<string, { name?: string; description?: string; labels?: Record<string, string> }>;
+
 export interface WebDish {
   id: string;
   categoryId: string;
@@ -40,6 +43,7 @@ export interface WebDish {
   recipeId: string | null;
   manualAllergens: number[];
   allergensReviewed: boolean;
+  translations: WebTranslations;
   allergens: { ids: number[]; source: 'receta' | 'tpv' | 'manual' | null; known: boolean };
   prices: WebDishPriceView[];
   published: boolean;
@@ -61,6 +65,7 @@ export interface WebDishInput {
   manualAllergens?: number[];
   allergensReviewed?: boolean;
   prices?: WebDishPriceInput[];
+  translations?: WebTranslations;
 }
 
 export interface PosCatalogItem {
@@ -215,6 +220,22 @@ export function useUploadWebPhoto() {
       form.append('file', file);
       return (await apiClient.post(`${BASE}/photos`, form)).data;
     },
+  });
+}
+
+/** Propuesta de traducción de un plato a los idiomas de la web (no guarda). */
+export function useTranslateWebText() {
+  return useMutation<WebTranslations, Error, { name: string; description: string | null; labels: string[] }>({
+    mutationFn: async (data) => (await apiClient.post(`${BASE}/translate`, data)).data,
+  });
+}
+
+/** Traduce y guarda lo que falta de toda la carta (sin pisar lo escrito a mano). */
+export function useTranslateMissing() {
+  const invalidate = useInvalidateCarta();
+  return useMutation<{ translated: number; remaining: number }, Error, void>({
+    mutationFn: async () => (await apiClient.post(`${BASE}/translate-missing`)).data,
+    onSuccess: invalidate,
   });
 }
 

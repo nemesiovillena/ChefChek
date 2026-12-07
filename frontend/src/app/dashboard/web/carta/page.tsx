@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { FolderTree, Loader2, Plus, Search } from 'lucide-react';
+import { FolderTree, Languages, Loader2, Plus, Search } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
 import {
   useReorderWebDishes,
   useSaveWebDish,
+  useTranslateMissing,
   useWebCategories,
   useWebDishes,
   type WebDish,
@@ -39,6 +40,7 @@ export default function WebCartaPage() {
   const dishes = useWebDishes();
   const saveDish = useSaveWebDish();
   const reorder = useReorderWebDishes();
+  const translateMissing = useTranslateMissing();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('todos');
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -85,6 +87,19 @@ export default function WebCartaPage() {
     }
   };
 
+  const handleTranslateMissing = async () => {
+    try {
+      const { translated, remaining } = await translateMissing.mutateAsync();
+      notify({
+        type: 'success',
+        title: translated ? `${translated} ${translated === 1 ? 'elemento traducido' : 'elementos traducidos'}` : 'Ya estaba todo traducido',
+        message: remaining ? `Quedan ${remaining}: vuelve a pulsar para seguir.` : 'Lo escrito a mano no se ha tocado.',
+      });
+    } catch (err) {
+      notify({ type: 'error', title: 'No se ha podido traducir', message: errorMessage(err) });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -95,6 +110,15 @@ export default function WebCartaPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={secondaryBtnCls}
+            disabled={translateMissing.isPending || dishes.data.length === 0}
+            onClick={() => void handleTranslateMissing()}
+          >
+            {translateMissing.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" strokeWidth={1.5} />}
+            Traducir lo que falta
+          </button>
           <button type="button" className={secondaryBtnCls} onClick={() => setDialog('categories')}>
             <FolderTree className="h-4 w-4" strokeWidth={1.5} />
             Categorías

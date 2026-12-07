@@ -47,7 +47,10 @@ async function fetchSite(
 }
 
 /** Textos de otro idioma de una categoría o plato: { en: { name, description } }. */
-export type Translations = Record<string, { name?: string; description?: string } | undefined>;
+export type Translations = Record<
+  string,
+  { name?: string; description?: string; labels?: Record<string, string> } | undefined
+>;
 
 export interface PublicDish {
   name: string;

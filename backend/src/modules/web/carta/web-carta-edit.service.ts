@@ -1,3 +1,4 @@
+import { sanitizeTranslations } from "./web-carta-translations";
 import {
   BadRequestException,
   Injectable,
@@ -128,6 +129,10 @@ export class WebCartaEditService {
       await this.requireCategory(tenantId, dto.categoryId);
     }
     await this.assertRefs(tenantId, dto);
+    const translations =
+      dto.translations === undefined
+        ? undefined
+        : await this.cleanTranslations(tenantId, dto.translations);
     await this.prisma.$transaction([
       ...(dto.prices
         ? [this.prisma.webDishPrice.deleteMany({ where: { webDishId: id } })]
@@ -136,6 +141,7 @@ export class WebCartaEditService {
         where: { id },
         data: {
           ...this.dishData(dto),
+          ...(translations ? { translations } : {}),
           ...(dto.prices
             ? { prices: { create: this.priceRows(tenantId, dto.prices) } }
             : {}),
@@ -209,6 +215,21 @@ export class WebCartaEditService {
   private async dishView(tenantId: string, id: string) {
     const [view] = await this.query.dishes(tenantId, { id });
     return view;
+  }
+
+  /** Traducciones del panel, solo con los idiomas activos de la web. */
+  private async cleanTranslations(
+    tenantId: string,
+    input: unknown,
+  ): Promise<Prisma.InputJsonValue> {
+    const site = await this.prisma.webSite.findUnique({
+      where: { tenantId },
+      select: { defaultLocale: true, locales: true },
+    });
+    const targets = (site?.locales ?? []).filter(
+      (l) => l !== site?.defaultLocale,
+    );
+    return sanitizeTranslations(input, targets) as Prisma.InputJsonValue;
   }
 
   private dishData(dto: UpdateWebDishDto): Prisma.WebDishUncheckedUpdateInput {

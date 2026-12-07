@@ -17,6 +17,7 @@ import {
   type WebDish,
 } from '@/hooks/use-web-carta';
 import { WebDishPricesEditor, type PriceDraft } from './web-dish-prices-editor';
+import { WebDishTranslationsEditor } from './web-dish-translations-editor';
 import { errorMessage, hintCls, inputCls, labelCls, primaryBtnCls, secondaryBtnCls } from './web-carta-styles';
 
 /** Categorías como opciones «Vinos › Tintos», cada subcategoría tras su padre. */
@@ -76,6 +77,8 @@ export function WebDishSheet({
   const [recipeId, setRecipeId] = useState(dish?.recipeId ?? '');
   const [manualAllergens, setManualAllergens] = useState(dish?.manualAllergens ?? []);
   const [reviewed, setReviewed] = useState(dish?.allergensReviewed ?? false);
+  const [translations, setTranslations] = useState(dish?.translations ?? {});
+  const labels = [...new Set(prices.map((p) => p.label.trim()).filter(Boolean))];
 
   const fromTpv = !recipeId && dish?.allergens.source === 'tpv';
 
@@ -98,6 +101,7 @@ export function WebDishSheet({
           recipeId: recipeId || null,
           manualAllergens,
           allergensReviewed: reviewed || manualAllergens.length > 0,
+          translations,
           prices: prices.map((p) => ({
             label: p.label.trim() || null,
             posProductId: p.pos?.id ?? null,
@@ -140,7 +144,7 @@ export function WebDishSheet({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{dish ? dish.name : 'Plato nuevo'}</SheetTitle>
         </SheetHeader>
@@ -261,6 +265,17 @@ export function WebDishSheet({
                 </div>
               </>
             )}
+          </section>
+
+          <section className="space-y-3" aria-labelledby="dish-languages">
+            <h3 id="dish-languages" className="font-medium">
+              Idiomas
+            </h3>
+            <WebDishTranslationsEditor
+              value={translations}
+              onChange={setTranslations}
+              source={{ name, description, labels }}
+            />
           </section>
 
           <div className="flex flex-wrap gap-3">
