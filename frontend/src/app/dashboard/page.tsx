@@ -774,10 +774,12 @@ export default function DashboardPage() {
       {!isKitchenList && (
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-stack-md md:shrink-0">
         <div>
-          <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Vista General de Servicio</span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
+          <h2 className="font-headline-lg text-headline-lg text-primary">
             {layoutLoading ? '\u00a0' : (layout?.title ?? DEFAULT_DASHBOARD_TITLE)}
           </h2>
+          <p className="mt-stack-xs text-base text-on-surface-variant first-letter:uppercase">
+            {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
         </div>
         {showCrearOrden && crearOrdenButton('hidden md:flex')}
       </section>

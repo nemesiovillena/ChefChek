@@ -1,6 +1,7 @@
 'use client';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { humanizePeriodKeys } from '@/lib/sicted-types';
 import type { NotificationEvent } from '@/lib/websocket-client';
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react';
 
@@ -28,7 +29,7 @@ export function DashboardNotificationRow({
       <style.glyph aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${style.icon}`} />
       <span className="min-w-0">
         <span className="block text-sm text-primary font-medium">{notif.title}</span>
-        <span className="block text-[13px] text-on-surface-variant leading-snug">{notif.message}</span>
+        <span className="block text-[13px] text-on-surface-variant leading-snug">{notif.entityType === 'CHECKLIST_RUN' ? humanizePeriodKeys(notif.message) : notif.message}</span>
       </span>
     </button>
   );

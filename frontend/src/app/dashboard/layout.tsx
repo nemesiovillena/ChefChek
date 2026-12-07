@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth.context';
+import { humanizePeriodKeys } from '@/lib/sicted-types';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -307,7 +308,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         className={`p-2.5 border-b border-border hover:bg-surface-variant transition-colors cursor-pointer ${!notif.read ? 'bg-surface-container-low' : ''}`}
                       >
                         <p className="text-xs text-primary font-medium">{notif.title}</p>
-                        <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">{notif.message}</p>
+                        <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">{notif.entityType === 'CHECKLIST_RUN' ? humanizePeriodKeys(notif.message) : notif.message}</p>
                         <p className="text-[11px] text-on-surface-variant opacity-75 mt-0.5">
                           {new Date(notif.createdAt).toLocaleTimeString()}
                         </p>
