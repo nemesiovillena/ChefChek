@@ -135,7 +135,7 @@ export const SECTION_REGISTRY: SectionDefinition[] = [
   },
   {
     key: "almacenes",
-    label: "Stock",
+    label: "Almacenes e inventario",
     moduleId: "almacenes",
     defaultAllowed: true,
   },

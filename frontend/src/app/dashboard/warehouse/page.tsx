@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
 import { useWarehouse } from '@/hooks/use-warehouse';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,6 +35,8 @@ import TransferStockPanel from './components/transfer-stock-panel';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
+const TAB_IDS = ['almacenes', 'movimientos', 'inventarios'] as const;
+
 export const dynamic = 'force-dynamic';
 export default function WarehousePage() {
   const router = useRouter();
@@ -54,7 +56,12 @@ export default function WarehousePage() {
     isCreating,
   } = useWarehouse();
 
-  const [currentStep, setCurrentStep] = useState(0);
+  // Pestaña en la URL (?tab=…) para poder enlazarla y que sobreviva a recargar.
+  const searchParams = useSearchParams();
+  const tabIndex = TAB_IDS.indexOf(searchParams.get('tab') as (typeof TAB_IDS)[number]);
+  const currentStep = tabIndex === -1 ? 0 : tabIndex;
+  const setCurrentStep = (index: number) =>
+    router.replace(`/dashboard/warehouse?tab=${TAB_IDS[index]}`, { scroll: false });
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
@@ -533,48 +540,37 @@ export default function WarehousePage() {
   return (
     <div className="container mx-auto p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold">Gestión de Almacenes</h1>
+        <h1 className="text-3xl font-bold">Almacenes e inventario</h1>
         <p className="text-muted-foreground mt-1">
-          Control completo de inventario y movimientos de stock
+          Almacenes, movimientos y traspasos de stock, e inventarios
         </p>
       </div>
 
-      <div className="mb-8">
-        <div className="flex items-center gap-2">
-          {steps.map((step, index) => (
-            <div key={step.title} className="flex items-center">
-              <button
-                onClick={() => setCurrentStep(index)}
-                className={`flex flex-col items-center gap-1 transition-all ${
-                  currentStep === index
-                    ? 'scale-110'
-                    : 'hover:scale-105'
-                }`}
-              >
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                    currentStep >= index
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  <step.icon className="h-5 w-5" />
-                </div>
-                <span className="text-xs font-medium">{step.title}</span>
-              </button>
-              {index < steps.length - 1 && (
-                <div
-                  className={`w-16 h-1 ${
-                    currentStep > index ? 'bg-primary' : 'bg-muted'
-                  }`}
-                />
-              )}
-            </div>
-          ))}
-        </div>
+      <div role="tablist" aria-label="Secciones" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line-soft">
+        {steps.map((step, index) => {
+          const active = currentStep === index;
+          return (
+            <button
+              key={step.title}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setCurrentStep(index)}
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors ${
+                active
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-text-muted hover:border-line hover:text-text-default'
+              }`}
+            >
+              {/* Sin icono en móvil: así caben las tres pestañas. */}
+              <step.icon className="hidden sm:block h-4 w-4" />
+              {step.title}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="border-t pt-6">{renderStepContent()}</div>
+      <div>{renderStepContent()}</div>
     </div>
   );
 }
