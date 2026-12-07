@@ -298,6 +298,15 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     alwaysActive: false,
     defaultEnabled: true,
   },
+  {
+    id: "web",
+    name: "Web del restaurante",
+    description:
+      "Web pública del restaurante (carta, menús, galería, reservas) gestionada desde ChefChek",
+    dependencies: [],
+    alwaysActive: false,
+    defaultEnabled: false,
+  },
 ];
 
 /**

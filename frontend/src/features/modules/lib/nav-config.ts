@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TrendingUp, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TrendingUp, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 
 /**
  * Navigation configuration driven by the module system.
@@ -154,6 +154,7 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Menús', href: '/dashboard/menus', moduleId: 'menus', icon: Utensils },
       { label: 'Menú digital', href: '/dashboard/digital-menu', moduleId: 'digital-menu', icon: QrCode },
       { label: 'Wiki', href: '/dashboard/wiki-procedimientos', moduleId: 'conocimiento', icon: BookOpen },
+      { label: 'Web', href: '/dashboard/web/configuracion', moduleId: 'web', icon: Globe, managerOnly: true },
     ],
   },
   {
@@ -216,6 +217,7 @@ export const ROUTE_MODULE_MAP: { prefix: string; moduleId: string }[] = [
   { prefix: '/dashboard/rrhh', moduleId: 'rrhh' },
   { prefix: '/dashboard/cuiner', moduleId: 'cuiner' },
   { prefix: '/dashboard/correo', moduleId: 'correo' },
+  { prefix: '/dashboard/web', moduleId: 'web' },
 ];
 
 /** ¿La ruta pertenece a un elemento del menú vetado para este rol (`hiddenForRoles`)? */
