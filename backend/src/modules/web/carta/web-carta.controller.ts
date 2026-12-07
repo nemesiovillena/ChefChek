@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,9 +11,14 @@ import {
   Put,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { BunnyStorageService } from "../../../common/bunny/bunny-storage.service";
+import { storeUploadedImage } from "../../../common/utils/store-uploaded-image.util";
 import { Roles } from "../../../decorators/roles.decorator";
 import { AuthGuard } from "../../../guards/auth.guard";
 import { ModuleGuard, RequireModule } from "../../../guards/module.guard";
@@ -44,7 +50,23 @@ export class WebCartaController {
     private readonly query: WebCartaQueryService,
     private readonly edit: WebCartaEditService,
     private readonly pos: PosCatalogService,
+    private readonly bunny: BunnyStorageService,
   ) {}
+
+  /** Foto de un plato (jpg, png o webp, hasta 5 MB): devuelve su URL para la ficha. */
+  @Post("photos")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  async uploadPhoto(@UploadedFile() file?: Express.Multer.File) {
+    if (
+      !file ||
+      !["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)
+    ) {
+      throw new BadRequestException("Sube una foto jpg, png o webp.");
+    }
+    return { photoUrl: await storeUploadedImage(this.bunny, "web", file) };
+  }
 
   @Get("categories")
   categories(@Req() req: any) {

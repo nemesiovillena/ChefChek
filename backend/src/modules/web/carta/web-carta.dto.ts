@@ -9,7 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUrl,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -95,7 +95,8 @@ export class UpdateWebDishDto {
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @IsUrl({ protocols: ["https"], require_protocol: true })
+  // URL del CDN, o ruta local de /uploads en desarrollo (sin Bunny).
+  @Matches(/^(https:\/\/\S+|\/uploads\/[\w./-]+)$/)
   @MaxLength(500)
   photoUrl?: string | null;
 
