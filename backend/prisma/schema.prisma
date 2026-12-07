@@ -1014,6 +1014,9 @@ model Warehouse {
   locationId String? // Local (entidad Location) al que pertenece el almacén
   capacity   Float?
   isActive   Boolean   @default(true)
+  // Almacén predeterminado («General»): recibe el stock que no indica almacén.
+  // Uno como mucho por tenant (índice único parcial creado en SQL en la migración).
+  isDefault  Boolean   @default(false)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
@@ -4568,6 +4571,25 @@ model ProductNameCaseBackup {
   backedUpAt DateTime @default(now())
 
   @@map("product_name_case_backups")
+}
+
+// Filas de stock tal como estaban antes de asignarlas al almacén predeterminado
+// y fusionar duplicados (migración 20261207170000). Solo para poder deshacerlo;
+// la aplicación no lo lee.
+model StockWarehouseBackup {
+  stockId       String   @id
+  tenantId      String
+  productId     String
+  warehouseId   String?
+  quantity      Float
+  reservedStock Float
+  minimumStock  Float
+  maximumStock  Float?
+  reorderLevel  Float
+  notes         String?
+  backedUpAt    DateTime @default(now())
+
+  @@map("stock_warehouse_backups")
 }
 
 model PortionCounter {

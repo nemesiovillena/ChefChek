@@ -26,6 +26,7 @@ import {
   CheckCircle,
   AlertTriangle,
   Loader2,
+  Star,
 } from 'lucide-react';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
@@ -42,6 +43,8 @@ export default function WarehousePage() {
     refetch,
     createWarehouse,
     createStockMovement,
+    setDefaultWarehouse,
+    isSettingDefault,
     isCreating,
   } = useWarehouse();
 
@@ -226,6 +229,12 @@ export default function WarehousePage() {
                             <div className="flex-1">
                               <div className="flex items-center gap-3 mb-2">
                                 <h3 className="text-lg font-semibold">{warehouse.name}</h3>
+                                {warehouse.isDefault && (
+                                  <Badge variant="outline" className="gap-1">
+                                    <Star className="h-3 w-3" />
+                                    Predeterminado
+                                  </Badge>
+                                )}
                                 <Badge variant={warehouse.isActive ? 'default' : 'secondary'}>
                                   {warehouse.isActive ? 'Activo' : 'Inactivo'}
                                 </Badge>
@@ -253,6 +262,22 @@ export default function WarehousePage() {
                               </div>
                             </div>
                           </div>
+                          {!warehouse.isDefault && warehouse.isActive && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isSettingDefault}
+                              onClick={() =>
+                                setDefaultWarehouse(warehouse.id).catch((err) =>
+                                  console.error('Error setting default warehouse:', err),
+                                )
+                              }
+                              title="Recibirá los albaranes y movimientos que no indiquen almacén"
+                            >
+                              <Star className="h-4 w-4 mr-2" />
+                              Hacer predeterminado
+                            </Button>
+                          )}
                         </div>
                       </Card>
                     ))
@@ -300,16 +325,16 @@ export default function WarehousePage() {
                     />
                   </div>
                   <div>
-                    <Label>Almacén (opcional)</Label>
+                    <Label>Almacén</Label>
                     <Select
                       value={selectedWarehouseId || '__none__'}
                       onValueChange={(value) => setSelectedWarehouseId(!value || value === '__none__' ? '' : value)}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="Sin almacén específico" />
+                        <SelectValue placeholder="Almacén predeterminado" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">Sin almacén específico</SelectItem>
+                        <SelectItem value="__none__">Almacén predeterminado</SelectItem>
                         {warehouses.map((warehouse) => (
                           <SelectItem key={warehouse.id} value={warehouse.id}>
                             {warehouse.name}

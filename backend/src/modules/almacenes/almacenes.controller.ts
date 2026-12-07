@@ -84,6 +84,18 @@ export class AlmacenesController {
     return await this.warehousesService.updateWarehouse(id, req.tenantId, dto);
   }
 
+  @Put(":id/predeterminado")
+  @ApiOperation({ summary: "Marcar un almacén como predeterminado" })
+  @ApiParam({ name: "id", description: "ID del almacén" })
+  @ApiResponse({
+    status: 200,
+    description: "Almacén predeterminado actualizado",
+  })
+  @ApiResponse({ status: 404, description: "Almacén no encontrado" })
+  async setDefaultWarehouse(@Req() req: any, @Param("id") id: string) {
+    return await this.warehousesService.setDefaultWarehouse(id, req.tenantId);
+  }
+
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Eliminar un almacén" })

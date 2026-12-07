@@ -6,6 +6,7 @@ import { ProductSupplierOffersService } from "../../products/product-supplier-of
 import { LotService } from "./lot.service";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
+import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -236,6 +237,8 @@ export class ManualAlbaranService {
     // la 3ª pasada, una a una.
     const internalNumber =
       await this.albaranNumberService.generateInternalNumber(tenantId);
+    // La entrada manual va al almacén predeterminado («General»).
+    const warehouseId = await resolveDefaultWarehouseId(this.prisma, tenantId);
     const baseTotal = processedLines.reduce(
       (sum, { line }) => sum + line.quantity * line.price,
       0,
@@ -253,6 +256,7 @@ export class ManualAlbaranService {
         total: baseTotal,
         status: "REVISADO",
         notes: "Entrada manual de mercancía",
+        warehouseId,
       },
     });
 
@@ -290,6 +294,7 @@ export class ManualAlbaranService {
             albaranLineId: createdLine.id,
             lotNumber: line.lot,
             quantity: line.quantity,
+            warehouseId,
             supplierId,
           })
         : null;
@@ -297,6 +302,7 @@ export class ManualAlbaranService {
       await this.prisma.stockMovement.create({
         data: {
           productId,
+          warehouseId,
           lotId: lot?.id,
           type: "ENTRANCE",
           quantity: line.quantity,
@@ -307,7 +313,7 @@ export class ManualAlbaranService {
 
       // Update stock quantity
       const stock = await this.prisma.stock.findFirst({
-        where: { productId, tenantId },
+        where: { productId, tenantId, warehouseId },
       });
       if (stock) {
         await this.prisma.stock.update({
@@ -319,6 +325,7 @@ export class ManualAlbaranService {
           data: {
             tenantId,
             productId,
+            warehouseId,
             quantity: line.quantity,
             minimumStock: 0,
             reorderLevel: 0,

@@ -12,6 +12,7 @@ import {
   measureToReferenceQuantity,
   explodeRecipe,
 } from "./cuiner-recipe-consumption";
+import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 
 /** Líneas pendientes procesadas por cada pulsación de «Aplicar ventas». */
 const BATCH_SIZE = 5000;
@@ -78,9 +79,11 @@ export class CuinerStockService {
         "El conector de Cuiner no está configurado",
       );
     }
-    // Sin almacén elegido, las ventas descuentan del stock general (sin
-    // almacén), el mismo en el que suman los albaranes confirmados sin almacén.
-    const warehouseId = config.warehouseId ?? null;
+    // Sin almacén elegido, las ventas descuentan del almacén predeterminado
+    // («General»), el mismo en el que suman los albaranes sin almacén.
+    const warehouseId =
+      config.warehouseId ??
+      (await resolveDefaultWarehouseId(this.prisma, tenantId));
     const plan = await this.buildPlan(tenantId);
     if (
       plan.appliedLineIds.length === 0 &&
