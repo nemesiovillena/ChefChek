@@ -1,18 +1,15 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, ChevronDown, Clock, Tag, TriangleAlert } from 'lucide-react';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
 import type { SalaTask } from '@/hooks/use-sala-tasks';
 import { useSictedStatus } from '@/hooks/use-sicted';
-import { useNotification } from '@/components/notification-system';
+import { useDelayedTaskComplete } from '@/hooks/use-delayed-task-complete';
 import { KitchenTaskRow, kitchenDayLabel } from './kitchen-task-row';
 import { KitchenSalaPanel } from './kitchen-sala-panel';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
-
-/** Tiempo para deshacer «Hecho» antes de guardarlo. */
-const UNDO_MS = 5000;
 
 interface KitchenListScreenProps {
   title: string;
@@ -44,40 +41,9 @@ const HEADER_LINK =
  */
 export function KitchenListScreen(props: KitchenListScreenProps) {
   const { tasks, tasksLoading, onComplete } = props;
-  const notify = useNotification();
   const { overdue } = useSictedStatus(props.showSicted);
   const [showLater, setShowLater] = useState(false);
-  // «Hecho» espera UNDO_MS antes de guardar; mientras, la fila ofrece Deshacer.
-  const [pendingIds, setPendingIds] = useState<string[]>([]);
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-
-  const forget = (id: string) => {
-    timers.current.delete(id);
-    setPendingIds((ids) => ids.filter((x) => x !== id));
-  };
-
-  const markDone = (task: UpcomingProductionTask) => {
-    setPendingIds((ids) => [...ids, task.id]);
-    timers.current.set(
-      task.id,
-      setTimeout(() => {
-        onComplete(task)
-          .catch(() =>
-            notify({
-              type: 'error',
-              title: `No se pudo marcar «${task.title}»`,
-              message: 'Sigue pendiente. Vuelve a pulsar Hecho.',
-            }),
-          )
-          .finally(() => forget(task.id));
-      }, UNDO_MS),
-    );
-  };
-
-  const undo = (id: string) => {
-    clearTimeout(timers.current.get(id));
-    forget(id);
-  };
+  const done = useDelayedTaskComplete(onComplete);
 
   const isToday = (task: UpcomingProductionTask) =>
     task.status === 'IN_PROGRESS' || kitchenDayLabel(task.lotDate) === 'para hoy';
@@ -88,9 +54,9 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
     <KitchenTaskRow
       key={task.id}
       task={task}
-      pendingDone={pendingIds.includes(task.id)}
-      onDone={() => markDone(task)}
-      onUndo={() => undo(task.id)}
+      pendingDone={done.isPending(task.id)}
+      onDone={() => done.markDone(task)}
+      onUndo={() => done.undo(task.id)}
       onPostpone={props.onPostpone && (() => props.onPostpone?.(task))}
       onLabel={props.onLabel && (() => props.onLabel?.(task))}
     />
