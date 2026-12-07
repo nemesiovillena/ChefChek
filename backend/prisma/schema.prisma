@@ -4274,6 +4274,65 @@ model WebDishPrice {
   @@map("web_dish_prices")
 }
 
+/// Grupo de menús de la web (p. ej. «Menús para grupos»). Con contraseña, sus
+/// menús no se listan hasta que el visitante la introduce.
+model WebMenuGroup {
+  id           String    @id @default(cuid())
+  tenantId     String
+  name         String
+  description  String?
+  // Hash bcrypt; null = grupo abierto.
+  passwordHash String?
+  visible      Boolean   @default(true)
+  order        Int       @default(0)
+  // { en: { name, description }, … }
+  translations Json      @default("{}")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  menus        WebMenu[]
+
+  @@index([tenantId, order])
+  @@map("web_menu_groups")
+}
+
+/// Menú de la web (degustación, del día, de temporada…). El precio por persona
+/// sale del menú enlazado del TPV salvo que se escriba en ChefChek.
+model WebMenu {
+  id              String        @id @default(cuid())
+  tenantId        String
+  groupId         String?
+  name            String
+  // Dirección de la página del menú: /menus/<slug>.
+  slug            String
+  label           String?
+  photoUrl        String?
+  posProductId    String?
+  manualPrice     Decimal?      @db.Decimal(10, 2)
+  // Texto destacado sobre el menú («Solo mediodías», «Nuevo»…).
+  availabilityTag String?
+  info            String?
+  schedule        String?
+  // Días de servicio, 1 = lunes … 7 = domingo; vacío = sin indicar.
+  weekDays        Int[]         @default([])
+  startDate       DateTime?     @db.Date
+  endDate         DateTime?     @db.Date
+  // HTML del editor, saneado al guardar.
+  descriptionHtml String?
+  pdfUrl          String?
+  visible         Boolean       @default(false)
+  order           Int           @default(0)
+  // { en: { name, label, availabilityTag, info, schedule, descriptionHtml }, … }
+  translations    Json          @default("{}")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  group           WebMenuGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, groupId, order])
+  @@index([tenantId, posProductId])
+  @@map("web_menus")
+}
+
 model CuinerSupplierMap {
   id         String   @id @default(cuid())
   tenantId   String

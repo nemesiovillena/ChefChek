@@ -1,3 +1,5 @@
+import { WebMenuController } from "./menus/web-menu.controller";
+import { WebMenuService } from "./menus/web-menu.service";
 import { AiAssistantModule } from "../ai-assistant/ai-assistant.module";
 import { WebCartaTranslateService } from "./carta/web-carta-translate.service";
 import { Module } from "@nestjs/common";
@@ -16,7 +18,12 @@ import { WebSiteService } from "./services/web-site.service";
 /** Módulo Web: la web pública del restaurante, gestionada desde ChefChek. */
 @Module({
   imports: [PrismaModule, AuthModule, CoreModule, AiAssistantModule],
-  controllers: [WebSiteController, WebCartaController, PublicWebController],
+  controllers: [
+    WebSiteController,
+    WebCartaController,
+    WebMenuController,
+    PublicWebController,
+  ],
   providers: [
     WebSiteService,
     SitesRevalidationService,
@@ -24,6 +31,7 @@ import { WebSiteService } from "./services/web-site.service";
     WebCartaEditService,
     PosCatalogService,
     WebCartaTranslateService,
+    WebMenuService,
   ],
   exports: [WebSiteService, SitesRevalidationService],
 })

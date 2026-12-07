@@ -29,8 +29,7 @@ describe("traducciones de la carta", () => {
   it("detecta lo que falta: nombre, descripción o etiqueta", () => {
     const item = {
       key: "a",
-      name: "Croquetas",
-      description: "Caseras",
+      fields: { name: "Croquetas", description: "Caseras" },
       labels: ["Ración"],
     };
     const full = {
@@ -51,7 +50,7 @@ describe("traducciones de la carta", () => {
     ).toBe(true);
     expect(
       missingTranslation(
-        { key: "b", name: "Agua" },
+        { key: "b", fields: { name: "Agua", description: null } },
         { en: { name: "Water" } },
         ["en"],
       ),
@@ -91,11 +90,33 @@ describe("traducciones de la carta", () => {
 
   it("el prompt incluye los idiomas y solo los campos que existen", () => {
     const { system, user } = translationPrompt(
-      [{ key: "a", name: "Agua", description: " " }],
+      [{ key: "a", fields: { name: "Agua", description: " " } }],
       "es",
       ["en"],
     );
     expect(system).toContain('"en" (inglés)');
     expect(JSON.parse(user)).toEqual([{ key: "a", name: "Agua" }]);
+  });
+
+  it("con campos propios solo guarda esos y limpia los HTML", () => {
+    const fields = {
+      name: { max: 20 },
+      html: {
+        max: 100,
+        clean: (v: string) => v.replace(/<script>.*<\/script>/, ""),
+      },
+    };
+    const t = sanitizeTranslations(
+      {
+        en: {
+          name: "Tasting menu",
+          html: "<p>Hi</p><script>x</script>",
+          description: "no",
+        },
+      },
+      ["en"],
+      fields,
+    );
+    expect(t).toEqual({ en: { name: "Tasting menu", html: "<p>Hi</p>" } });
   });
 });
