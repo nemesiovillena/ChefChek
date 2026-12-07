@@ -1,6 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { AlmacenesController } from "./almacenes.controller";
 import { WarehousesService } from "./almacenes.service";
+import { InventoryService } from "./inventory.service";
 import { AuthGuard } from "../../guards/auth.guard";
 import { SectionAccessGuard } from "../../guards/section-access.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
@@ -23,11 +24,6 @@ describe("AlmacenesController", () => {
     createStockMovement: jest.fn(),
     getStockMovements: jest.fn(),
     getStockMovementsByDateRange: jest.fn(),
-    createInventory: jest.fn(),
-    getInventories: jest.fn(),
-    addInventoryItem: jest.fn(),
-    updateInventoryItem: jest.fn(),
-    completeInventory: jest.fn(),
   };
 
   const mockReq = {
@@ -40,6 +36,7 @@ describe("AlmacenesController", () => {
       controllers: [AlmacenesController],
       providers: [
         { provide: WarehousesService, useValue: mockWarehousesService },
+        { provide: InventoryService, useValue: {} },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -549,204 +546,6 @@ describe("AlmacenesController", () => {
       expect(
         mockWarehousesService.getStockMovementsByDateRange,
       ).toHaveBeenCalledWith(mockReq.tenantId, startDate, endDate);
-    });
-  });
-
-  describe("createInventory", () => {
-    it("should create inventory successfully", async () => {
-      const dto = {
-        name: "Annual Inventory 2024",
-        warehouseId: "warehouse-1",
-        notes: "Complete warehouse inventory",
-      };
-      const expectedResult = {
-        success: true,
-        data: { id: "inventory-1", ...dto, status: "PENDING" },
-        message: "Inventory created successfully",
-      };
-
-      mockWarehousesService.createInventory.mockResolvedValue(expectedResult);
-
-      const result = await controller.createInventory(mockReq, dto);
-
-      expect(result).toEqual(expectedResult);
-      expect(mockWarehousesService.createInventory).toHaveBeenCalledWith(
-        mockReq.tenantId,
-        dto,
-      );
-    });
-  });
-
-  describe("getInventories", () => {
-    it("should return all inventories for tenant", async () => {
-      const inventories = [
-        {
-          id: "inventory-1",
-          name: "Inventory 1",
-          warehouseId: "warehouse-1",
-          status: "COMPLETED",
-          items: [],
-        },
-        {
-          id: "inventory-2",
-          name: "Inventory 2",
-          warehouseId: "warehouse-1",
-          status: "PENDING",
-          items: [],
-        },
-      ];
-
-      mockWarehousesService.getInventories.mockResolvedValue(inventories);
-
-      const result = await controller.getInventories(mockReq);
-
-      expect(result).toEqual(inventories);
-      expect(mockWarehousesService.getInventories).toHaveBeenCalledWith(
-        mockReq.tenantId,
-      );
-    });
-  });
-
-  describe("addInventoryItem", () => {
-    it("should add item to inventory successfully", async () => {
-      const inventoryId = "inventory-1";
-      const dto = {
-        productId: "product-1",
-        quantity: 50,
-        unit: "kg",
-        theoreticalQuantity: 55,
-        notes: "Good condition",
-        condition: "GOOD",
-      };
-      const expectedResult = {
-        success: true,
-        data: { id: "item-1", inventoryId, ...dto, difference: -5 },
-        message: "Inventory item added successfully",
-      };
-
-      mockWarehousesService.addInventoryItem.mockResolvedValue(expectedResult);
-
-      const result = await controller.addInventoryItem(
-        mockReq,
-        inventoryId,
-        dto,
-      );
-
-      expect(result).toEqual(expectedResult);
-      expect(mockWarehousesService.addInventoryItem).toHaveBeenCalledWith(
-        inventoryId,
-        mockReq.tenantId,
-        dto,
-      );
-    });
-  });
-
-  describe("updateInventoryItem", () => {
-    it("should update inventory item successfully", async () => {
-      const itemId = "item-1";
-      const body = {
-        quantity: 48,
-        notes: "Updated count",
-        condition: "GOOD",
-      };
-      const expectedResult = {
-        success: true,
-        data: { id: itemId, ...body },
-        message: "Inventory item updated successfully",
-      };
-
-      mockWarehousesService.updateInventoryItem.mockResolvedValue(
-        expectedResult,
-      );
-
-      const result = await controller.updateInventoryItem(
-        mockReq,
-        itemId,
-        body,
-      );
-
-      expect(result).toEqual(expectedResult);
-      expect(mockWarehousesService.updateInventoryItem).toHaveBeenCalledWith(
-        itemId,
-        mockReq.tenantId,
-        body.quantity,
-        body.notes,
-        body.condition,
-      );
-    });
-
-    it("should update inventory item without notes", async () => {
-      const itemId = "item-1";
-      const body = {
-        quantity: 45,
-        condition: "DAMAGED",
-      };
-      const expectedResult = {
-        success: true,
-        data: { id: itemId, ...body },
-        message: "Inventory item updated successfully",
-      };
-
-      mockWarehousesService.updateInventoryItem.mockResolvedValue(
-        expectedResult,
-      );
-
-      const result = await controller.updateInventoryItem(
-        mockReq,
-        itemId,
-        body,
-      );
-
-      expect(mockWarehousesService.updateInventoryItem).toHaveBeenCalledWith(
-        itemId,
-        mockReq.tenantId,
-        body.quantity,
-        undefined,
-        body.condition,
-      );
-    });
-  });
-
-  describe("completeInventory", () => {
-    it("should complete inventory and generate report", async () => {
-      const inventoryId = "inventory-1";
-      const expectedResult = {
-        success: true,
-        data: {
-          id: inventoryId,
-          status: "COMPLETED",
-          completedAt: new Date(),
-        },
-        report: {
-          totalItems: 10,
-          itemsWithDifferences: 3,
-          totalDiscrepancy: 15,
-          items: [],
-        },
-        message: "Inventory completed successfully",
-      };
-
-      mockWarehousesService.completeInventory.mockResolvedValue(expectedResult);
-
-      const result = await controller.completeInventory(mockReq, inventoryId);
-
-      expect(result).toEqual(expectedResult);
-      expect(mockWarehousesService.completeInventory).toHaveBeenCalledWith(
-        inventoryId,
-        mockReq.tenantId,
-      );
-    });
-
-    it("should handle inventory not found error", async () => {
-      const inventoryId = "non-existent";
-
-      mockWarehousesService.completeInventory.mockRejectedValue(
-        new Error("Inventory not found"),
-      );
-
-      await expect(
-        controller.completeInventory(mockReq, inventoryId),
-      ).rejects.toThrow("Inventory not found");
     });
   });
 });

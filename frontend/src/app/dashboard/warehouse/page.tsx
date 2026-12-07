@@ -28,7 +28,9 @@ import {
   Loader2,
   Star,
   ArrowLeftRight,
+  ClipboardList,
 } from 'lucide-react';
+import InventoryTab from './components/inventory-tab';
 import TransferStockPanel from './components/transfer-stock-panel';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
@@ -81,6 +83,7 @@ export default function WarehousePage() {
   const steps = [
     { title: 'Almacenes', icon: Warehouse },
     { title: 'Movimientos', icon: Package },
+    { title: 'Inventarios', icon: ClipboardList },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -518,6 +521,9 @@ export default function WarehousePage() {
             )}
           </div>
         );
+
+      case 2:
+        return <InventoryTab warehouses={warehouses} />;
 
       default:
         return null;
