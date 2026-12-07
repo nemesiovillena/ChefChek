@@ -17,6 +17,12 @@ type WarehouseDb = {
   };
 };
 
+export interface WarehouseOption {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
 export async function resolveDefaultWarehouseId(
   db: WarehouseDb,
   tenantId: string,
@@ -38,4 +44,22 @@ export async function resolveDefaultWarehouseId(
     select: { id: true },
   });
   return created.id;
+}
+
+/**
+ * Almacenes activos para los selectores (albarán, stock del artículo), con el
+ * predeterminado primero. Garantiza que el tenant tenga su «General».
+ */
+export async function listActiveWarehouseOptions(
+  db: WarehouseDb & {
+    warehouse: { findMany: (args: any) => Promise<WarehouseOption[]> };
+  },
+  tenantId: string,
+): Promise<WarehouseOption[]> {
+  await resolveDefaultWarehouseId(db, tenantId);
+  return db.warehouse.findMany({
+    where: { tenantId, isActive: true },
+    select: { id: true, name: true, isDefault: true },
+    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+  });
 }

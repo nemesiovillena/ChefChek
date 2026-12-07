@@ -14,6 +14,12 @@ import PesoPrecioFields from './peso-precio-fields';
 import ImagePicker from '@/components/image-picker';
 import ConservationFieldset from '@/components/conservation-fieldset';
 import TabAlergenos from './tab-alergenos';
+import {
+  changedStockLevels,
+  defaultWarehouseStock,
+  otherWarehouseLevels,
+  type StockLevelDraft,
+} from '@/lib/product-stock';
 import TabProveedorStock from './tab-proveedor-stock';
 import TabNutricion from './tab-nutricion';
 import TabMermas from './tab-mermas';
@@ -69,6 +75,7 @@ const emptyFormData = {
   categoryId: '',
   minimumStock: '',
   maximumStock: '',
+  stockLevels: {} as Record<string, StockLevelDraft>,
   tracksInventory: true,
   secondaryShelfLifeDays: '',
   shelfLifeFrozenDays: '',
@@ -105,8 +112,9 @@ function deriveFormData(article: Product | null | undefined) {
     lot: article.lot || '',
     supplierId: article.supplierId || '',
     categoryId: article.categoryId || '',
-    minimumStock: article.stocks?.[0]?.minimumStock?.toString() || '',
-    maximumStock: article.stocks?.[0]?.maximumStock?.toString() || '',
+    minimumStock: defaultWarehouseStock(article.stocks)?.minimumStock?.toString() || '',
+    maximumStock: defaultWarehouseStock(article.stocks)?.maximumStock?.toString() || '',
+    stockLevels: otherWarehouseLevels(article.stocks),
     tracksInventory: article.tracksInventory ?? true,
     secondaryShelfLifeDays: article.secondaryShelfLifeDays?.toString() ?? '',
     shelfLifeFrozenDays: article.shelfLifeFrozenDays?.toString() ?? '',
@@ -296,6 +304,10 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
       tracksInventory: formData.tracksInventory,
       minimumStock: parseFloat(formData.minimumStock) || undefined,
       maximumStock: parseFloat(formData.maximumStock) || undefined,
+      stockLevels: (() => {
+        const levels = changedStockLevels(formData.stockLevels, otherWarehouseLevels(article?.stocks));
+        return levels.length > 0 ? levels : undefined;
+      })(),
       secondaryShelfLifeDays: numOrUndef(formData.secondaryShelfLifeDays),
       shelfLifeFrozenDays: numOrUndef(formData.shelfLifeFrozenDays),
       storageCondition: formData.storageCondition || undefined,
@@ -541,7 +553,8 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
               suppliers={suppliersList}
               formData={formData}
               setFormData={(data) => setFormData({ ...formData, ...data })}
-              currentStock={article?.stocks?.[0]?.quantity}
+              currentStock={defaultWarehouseStock(article?.stocks)?.quantity}
+              stocks={article?.stocks}
               basePurchasePrice={formatPurchasePrice}
               baseReferenceUnit={formData.referenceUnit}
               onSupplierCreated={(supplier) => {

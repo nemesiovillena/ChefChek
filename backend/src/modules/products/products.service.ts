@@ -18,6 +18,35 @@ import {
   ProductsQueryDto,
 } from "./dto/create-product.dto";
 import { normalizeProductNameCase } from "../../common/utils/product-name-case.util";
+import {
+  listActiveWarehouseOptions,
+  resolveDefaultWarehouseId,
+} from "../almacenes/default-warehouse";
+
+/**
+ * Stock del artículo por almacén, el predeterminado primero. Se omiten los
+ * almacenes en la papelera; las filas sin almacén (anteriores a los almacenes)
+ * se mantienen para no esconder existencias.
+ */
+const STOCKS_BY_WAREHOUSE = {
+  where: {
+    OR: [{ warehouseId: null }, { warehouse: { deletedAt: null } }],
+  },
+  include: {
+    warehouse: { select: { id: true, name: true, isDefault: true } },
+  },
+  orderBy: [
+    { warehouse: { isDefault: "desc" as const } },
+    { warehouse: { name: "asc" as const } },
+  ],
+};
+
+/** Suma de existencias de todos los almacenes del artículo. */
+const STOCK_TOTAL_SQL = Prisma.sql`(SELECT COALESCE(SUM(s.quantity), 0) FROM stocks s WHERE s."productId" = p.id)`;
+/** Sin stock: tiene registro de stock y la suma de todos los almacenes es ≤ 0. */
+const STOCK_EMPTY_SQL = Prisma.sql`(EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id) AND ${STOCK_TOTAL_SQL} <= 0)`;
+/** Bajo mínimo en algún almacén que tiene mínimo definido. */
+const STOCK_BELOW_MIN_SQL = Prisma.sql`EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id AND s."minimumStock" > 0 AND s.quantity <= s."minimumStock")`;
 
 @Injectable()
 export class ProductsService {
@@ -167,12 +196,16 @@ export class ProductsService {
       );
     }
 
-    // Create stock record with min/max if provided
+    // Create stock record with min/max if provided (almacén predeterminado)
     if (minimumStock !== undefined || maximumStock !== undefined) {
       await this.prisma.stock.create({
         data: {
           tenantId: requestTenantId,
           productId: product.id,
+          warehouseId: await resolveDefaultWarehouseId(
+            this.prisma,
+            requestTenantId,
+          ),
           minimumStock: minimumStock || 0,
           maximumStock: maximumStock || null,
           quantity: 0,
@@ -496,12 +529,10 @@ export class ProductsService {
     }
 
     if (stockStatus === "empty") {
-      conditions.push(
-        Prisma.sql`EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id AND s.quantity <= 0)`,
-      );
+      conditions.push(STOCK_EMPTY_SQL);
     } else if (stockStatus === "low") {
       conditions.push(
-        Prisma.sql`EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id AND (s.quantity <= 0 OR (s.quantity > 0 AND s.quantity <= s."minimumStock")))`,
+        Prisma.sql`(${STOCK_EMPTY_SQL} OR ${STOCK_BELOW_MIN_SQL})`,
       );
     }
 
@@ -600,12 +631,16 @@ export class ProductsService {
         purchaseFormats: true,
         nutritionalInfo: true,
         stocks: {
+          where: STOCKS_BY_WAREHOUSE.where,
           select: {
             id: true,
             quantity: true,
             minimumStock: true,
             maximumStock: true,
+            warehouseId: true,
+            warehouse: STOCKS_BY_WAREHOUSE.include.warehouse,
           },
+          orderBy: STOCKS_BY_WAREHOUSE.orderBy,
         },
         albaranLines: {
           select: {
@@ -686,7 +721,7 @@ export class ProductsService {
         supplier: true,
         purchaseFormats: true,
         nutritionalInfo: true,
-        stocks: true,
+        stocks: STOCKS_BY_WAREHOUSE,
         albaranLines: {
           select: { albaran: { select: { date: true } } },
           orderBy: { albaran: { date: "desc" } },
@@ -734,6 +769,7 @@ export class ProductsService {
       nutritionalInfo,
       minimumStock,
       maximumStock,
+      stockLevels,
       ...updateData
     } = updateProductDto as any;
 
@@ -1037,28 +1073,25 @@ export class ProductsService {
       );
     }
 
-    // Update stock min/max if provided
+    // Mínimo/máximo de stock: los campos sueltos van al almacén
+    // predeterminado; stockLevels, a cada almacén indicado.
     if (minimumStock !== undefined || maximumStock !== undefined) {
-      const stock = existingProduct.stocks[0];
-      if (stock) {
-        await this.prisma.stock.update({
-          where: { id: stock.id },
-          data: {
-            ...(minimumStock !== undefined && { minimumStock }),
-            ...(maximumStock !== undefined && { maximumStock }),
-          },
-        });
-      } else {
-        await this.prisma.stock.create({
-          data: {
-            tenantId: requestTenantId,
-            productId: id,
-            minimumStock: minimumStock || 0,
-            maximumStock: maximumStock || null,
-            quantity: 0,
-          },
-        });
+      await this.setStockLimits(
+        id,
+        requestTenantId,
+        await resolveDefaultWarehouseId(this.prisma, requestTenantId),
+        { minimumStock, maximumStock },
+      );
+    }
+    for (const level of stockLevels ?? []) {
+      const warehouse = await this.prisma.warehouse.findFirst({
+        where: { id: level.warehouseId, tenantId: requestTenantId },
+        select: { id: true },
+      });
+      if (!warehouse) {
+        throw new BadRequestException("Almacén no encontrado");
       }
+      await this.setStockLimits(id, requestTenantId, warehouse.id, level);
     }
 
     const { albaranLines, ...productRest } = product as any;
@@ -1639,7 +1672,7 @@ export class ProductsService {
         orderBy: { name: "asc" },
         include: {
           category: true,
-          stocks: { take: 1 },
+          stocks: STOCKS_BY_WAREHOUSE,
         },
       }),
       this.prisma.product.count({
@@ -1781,22 +1814,73 @@ export class ProductsService {
     }));
   }
 
+  /**
+   * Fija mínimo/máximo del artículo en un almacén. Solo toca los campos que
+   * vienen; si el artículo no tiene fila de stock en ese almacén, la crea a 0.
+   */
+  private async setStockLimits(
+    productId: string,
+    tenantId: string,
+    warehouseId: string,
+    limits: { minimumStock?: number; maximumStock?: number | null },
+  ) {
+    const { minimumStock, maximumStock } = limits;
+    const stock = await this.prisma.stock.findFirst({
+      where: { productId, tenantId, warehouseId },
+      select: { id: true },
+    });
+    if (stock) {
+      await this.prisma.stock.update({
+        where: { id: stock.id },
+        data: {
+          ...(minimumStock !== undefined && { minimumStock }),
+          ...(maximumStock !== undefined && { maximumStock }),
+        },
+      });
+      return;
+    }
+    await this.prisma.stock.create({
+      data: {
+        tenantId,
+        productId,
+        warehouseId,
+        minimumStock: minimumStock || 0,
+        maximumStock: maximumStock || null,
+        quantity: 0,
+      },
+    });
+  }
+
+  /** Almacenes activos para el desglose de stock del artículo. */
+  async getWarehouseOptions(tenantId: string) {
+    return listActiveWarehouseOptions(this.prisma, tenantId);
+  }
+
+  /**
+   * Recuento para las tarjetas de alertas. Sin stock = la suma de todos sus
+   * almacenes ≤ 0; bajo = algún almacén con mínimo definido está en su mínimo
+   * o por debajo (aunque en otro almacén haya de sobra).
+   */
   async getStockAlertsCount(tenantId: string) {
     const products = await this.prisma.product.findMany({
       where: { tenantId, isActive: true },
-      include: { stocks: { take: 1 } },
+      include: {
+        stocks: { select: { quantity: true, minimumStock: true } },
+      },
     });
 
     let low = 0,
       empty = 0;
 
     products.forEach((p) => {
-      const qty = p.stocks[0]?.quantity ?? 0;
-      const min = p.stocks[0]?.minimumStock ?? 0;
+      const total = p.stocks.reduce((sum, s) => sum + s.quantity, 0);
+      const belowMin = p.stocks.some(
+        (s) => s.minimumStock > 0 && s.quantity <= s.minimumStock,
+      );
 
-      if (qty <= 0) {
+      if (total <= 0) {
         empty++;
-      } else if (qty <= min) {
+      } else if (belowMin) {
         low++;
       }
     });
@@ -2311,6 +2395,7 @@ export class ProductsService {
             data: {
               tenantId: requestTenantId,
               productId: product.id,
+              warehouseId: await resolveDefaultWarehouseId(tx, requestTenantId),
               minimumStock:
                 minimumStock !== undefined ? Number(minimumStock) : 0,
               maximumStock:

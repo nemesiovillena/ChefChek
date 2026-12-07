@@ -7,6 +7,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import StockBadge from './stock-badge';
 import CategoryPill from './category-pill';
 import ImageThumbnail from '@/components/image-thumbnail';
+import { summarizeProductStock } from '@/lib/product-stock';
 
 interface ArticuloCardsProps {
   products: Product[];
@@ -58,6 +59,7 @@ export default function ArticuloCards({
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
       {products.map((product) => {
+        const stockSummary = summarizeProductStock(product.stocks);
         const catName = categoryNameMap[product.categoryId || ''] || '-';
         const catColor = getCategoryColor(product.categoryId);
         const parent = tree.find((p) => p.children?.some((c) => c.id === product.categoryId));
@@ -116,8 +118,8 @@ export default function ArticuloCards({
                 {product.referenceUnit && `${formatEuro(product.purchasePrice / (product.unitSize || 1))}/${product.referenceUnit}`}
               </span>
               <StockBadge
-                current={product.stocks?.[0]?.quantity ?? 0}
-                minimum={product.stocks?.[0]?.minimumStock}
+                current={stockSummary.total}
+                status={stockSummary.status}
                 unit={product.referenceUnit}
               />
             </div>

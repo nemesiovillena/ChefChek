@@ -114,12 +114,13 @@ function SictedInventorySnapshotDetail({ id, onBack }: { id: string; onBack: () 
         <div className="space-y-1">
           {alerts.map((line) => (
             <div
-              key={line.productId}
+              key={`${line.productId}-${line.warehouseName ?? ''}`}
               className="flex items-center justify-between rounded-lg bg-[var(--error-container)] px-3 py-2 text-sm text-[var(--on-error-container)]"
             >
               <span className="flex items-center gap-2">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {line.productName}
+                {line.warehouseName && <span className="opacity-70">· {line.warehouseName}</span>}
               </span>
               <span>
                 {line.quantity} ({line.belowMinimum ? `mín. ${line.minimumStock}` : `máx. ${line.maximumStock}`})

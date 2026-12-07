@@ -36,6 +36,14 @@ describe("ProductsService", () => {
       findFirst: jest.fn(),
       delete: jest.fn(),
     },
+    // «w-general» es el predeterminado; cualquier otro id pedido existe.
+    warehouse: {
+      findFirst: jest.fn(async (args: any) =>
+        args.where.isDefault ? { id: "w-general" } : { id: args.where.id },
+      ),
+      findMany: jest.fn(),
+      create: jest.fn(),
+    },
     recipeIngredient: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -339,6 +347,7 @@ describe("ProductsService", () => {
       expect(prismaService.stock.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           productId: "prod-4",
+          warehouseId: "w-general",
           minimumStock: 5,
           maximumStock: 50,
           quantity: 0,
@@ -677,6 +686,76 @@ describe("ProductsService", () => {
       expect(result.success).toBe(true);
       expect(result.data.name).toBe("Tomate Cherry");
       expect(result.message).toBe("Product updated successfully");
+    });
+
+    describe("stock limits per warehouse", () => {
+      const product = {
+        id: "prod-1",
+        tenantId,
+        name: "Cerveza",
+        purchasePrice: 1,
+        netPrice: 1,
+        stocks: [],
+      };
+      beforeEach(() => {
+        prismaService.product.findFirst.mockResolvedValue(product);
+        prismaService.product.update.mockResolvedValue({
+          ...product,
+          purchaseFormats: [],
+        });
+      });
+
+      it("loose min/max go to the default warehouse", async () => {
+        prismaService.stock.findFirst.mockResolvedValue({ id: "s-general" });
+
+        await service.update("prod-1", { minimumStock: 24 } as any, tenantId);
+
+        expect(prismaService.stock.findFirst).toHaveBeenCalledWith({
+          where: { productId: "prod-1", tenantId, warehouseId: "w-general" },
+          select: { id: true },
+        });
+        expect(prismaService.stock.update).toHaveBeenCalledWith({
+          where: { id: "s-general" },
+          data: { minimumStock: 24 },
+        });
+      });
+
+      it("stockLevels create the row of a warehouse the product is not in", async () => {
+        prismaService.stock.findFirst.mockResolvedValue(null);
+
+        await service.update(
+          "prod-1",
+          {
+            stockLevels: [
+              { warehouseId: "w-barra", minimumStock: 6, maximumStock: 12 },
+            ],
+          } as any,
+          tenantId,
+        );
+
+        expect(prismaService.stock.create).toHaveBeenCalledWith({
+          data: {
+            tenantId,
+            productId: "prod-1",
+            warehouseId: "w-barra",
+            minimumStock: 6,
+            maximumStock: 12,
+            quantity: 0,
+          },
+        });
+      });
+
+      it("rejects a warehouse from another tenant", async () => {
+        prismaService.warehouse.findFirst.mockResolvedValueOnce(null);
+
+        await expect(
+          service.update(
+            "prod-1",
+            { stockLevels: [{ warehouseId: "ajeno", minimumStock: 1 }] } as any,
+            tenantId,
+          ),
+        ).rejects.toThrow(BadRequestException);
+      });
     });
 
     it("should throw NotFoundException when updating nonexistent product", async () => {
@@ -2069,6 +2148,33 @@ describe("ProductsService", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("getStockAlertsCount with several warehouses", () => {
+    it("counts empty by total and low by any warehouse under its minimum", async () => {
+      prismaService.product.findMany.mockResolvedValue([
+        // 10 en General y 1 en Barra (mín 3) → bajo
+        {
+          stocks: [
+            { quantity: 10, minimumStock: 0 },
+            { quantity: 1, minimumStock: 3 },
+          ],
+        },
+        // 0 en Barra sin mínimo pero 5 en General → bien
+        {
+          stocks: [
+            { quantity: 5, minimumStock: 0 },
+            { quantity: 0, minimumStock: 0 },
+          ],
+        },
+        // nada en ningún almacén → sin stock
+        { stocks: [{ quantity: 0, minimumStock: 2 }] },
+      ]);
+
+      const result = await service.getStockAlertsCount(tenantId);
+
+      expect(result).toEqual({ total: 3, low: 1, empty: 1 });
     });
   });
 });
