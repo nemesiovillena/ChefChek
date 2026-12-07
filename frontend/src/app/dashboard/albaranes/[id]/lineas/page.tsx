@@ -7,6 +7,7 @@ import { useInvalidateOrders } from '@/hooks/use-purchase-orders';
 import { useAuth } from '@/contexts/auth.context';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
+import { AlbaranWarehouseSelect } from '@/components/albaranes/albaran-warehouse-select';
 import { useAlbaranDetail } from '@/hooks/use-albaran-detail';
 import { confirmLine, rejectLine, updateStatus, updateAlbaran, matchLine as assignMatchedProduct, unmatchLine, dismissSuggestion, correctLineVat, correctLineQuantity } from '@/lib/api-albaran';
 import { AlbaranReturnsPanel, returnLineIds } from '@/components/albaranes/returns/albaran-returns-panel';
@@ -552,6 +553,9 @@ export default function AlbaranLineasPage() {
               <p className="text-sm text-text-muted mt-1">
                 {albaran.supplier?.name} - {lines.length} líneas totales
               </p>
+              <div className="mt-2">
+                <AlbaranWarehouseSelect albaran={albaran} onChanged={refetch} />
+              </div>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-2 whitespace-nowrap">
               <AlbaranStatusBadge status={albaran.status} />

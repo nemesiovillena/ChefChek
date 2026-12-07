@@ -161,6 +161,25 @@ export async function listAlbaranes(filters: AlbaranFilters = {}): Promise<Albar
   return response.json();
 }
 
+export interface AlbaranWarehouseOption {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
+/** Almacenes activos que se pueden elegir en un albarán (el predeterminado primero). */
+export async function getAlbaranWarehouseOptions(): Promise<AlbaranWarehouseOption[]> {
+  const response = await fetch(`${API_BASE_URL}/v1/albaranes/almacenes`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Error fetching warehouses' }));
+    throw new Error(errorMessage(error, 'Error fetching warehouses'));
+  }
+  return response.json();
+}
+
 // Get single albaran with lines
 export async function getAlbaran(id: string): Promise<Albaran> {
   const response = await fetch(`${API_BASE_URL}/v1/albaranes/${id}`, {
