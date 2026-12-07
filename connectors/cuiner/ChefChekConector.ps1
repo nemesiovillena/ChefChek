@@ -425,6 +425,30 @@ WHERE Orden = 1
   if ($skipped -gt 0) { Write-Log "Catálogo: $skipped registros con código no numérico omitidos" 'WARN' }
 }
 
+# Cuiner copia su carta a CartasLin solo de vez en cuando (al cargar una carta
+# editada), no a diario. En cada pasada de ventas se mira la fecha del último
+# volcado y, si ha cambiado, se envía el catálogo: los precios llegan a la web
+# a los pocos minutos sin esperar a la tarea diaria.
+function Invoke-CartaChangeSync {
+  param($Cfg, $Conn, $Remote)
+  $p = @{ empresa = $Remote.empresa; centro = $Remote.centro }
+  $last = (Invoke-SqlQuery $Conn @'
+SELECT CONVERT(varchar(23), MAX(ActFecha), 126) AS Ultimo FROM CartasLin WHERE Empresa = @empresa AND Centro = @centro
+'@ $p).Rows[0]
+  $current = [string](Get-Value $last 'Ultimo')
+  if (-not $current) { return }
+  $stateFile = Join-Path (Split-Path $Cfg.logDir -Parent) 'carta-ultimo-volcado.txt'
+  $seen = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
+  if ($current -eq $seen) { return }
+  # Primera vez: solo se apunta; la tarea diaria del catálogo ya lo ha enviado.
+  if ($seen) {
+    Write-Log "Carta de Cuiner volcada de nuevo ($current): se envía el catálogo"
+    Invoke-CatalogSync $Cfg $Conn $Remote
+  }
+  # Se apunta después de enviar: si el envío falla, se reintenta en la pasada siguiente.
+  Set-Content -Path $stateFile -Value $current -Encoding ASCII
+}
+
 # Líneas de venta del centro del tenant para los tickets con
 # @from < Id_VentasCab <= @to, listas para enviar a ChefChek.
 function Get-SaleLines {
@@ -764,6 +788,7 @@ try {
       # Solo informes de Gestión: si falla (p. ej. falta el permiso de lectura de
       # VentasFormasDePago) se avisa en el log, pero la tarea de ventas sigue OK.
       try { Invoke-TicketSync $cfg $conn $remote } catch { Write-Log ("Tickets (Gestión): " + $_.Exception.Message) 'WARN' }
+      try { Invoke-CartaChangeSync $cfg $conn $remote } catch { Write-Log ("Carta (precios para la web): " + $_.Exception.Message) 'WARN' }
     }
     if ($Task -in 'albaranes', 'all') { Invoke-AlbaranSync $cfg $conn $remote }
     if ($Task -in 'contador', 'all') { Invoke-PortionSync $cfg $remote }
