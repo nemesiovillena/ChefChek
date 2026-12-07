@@ -8,6 +8,7 @@ import { LotService } from "./lot.service";
 import { LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
+import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
 
 /**
  * Normaliza cualquier variante de unidad leída del OCR (kg, Kg, kilo, L,
@@ -73,15 +74,16 @@ export class AlbaranStockService {
         return;
       }
 
-      const albaran = await tx.albaran.findFirst({
+      const found = await tx.albaran.findFirst({
         where: { id: albaranId, tenantId },
         include: { lines: true, supplier: true },
       });
 
-      if (!albaran) {
+      if (!found) {
         this.logger.warn(`Albarán ${albaranId} no encontrado`);
         return;
       }
+      const albaran = await this.withWarehouse(tx, found, tenantId);
 
       const confirmedLines = albaran.lines.filter(
         (l) => l.lineStatus === LineStatus.CONFIRMADO,
@@ -128,7 +130,35 @@ export class AlbaranStockService {
     line: any,
     tenantId: string,
   ): Promise<void> {
-    await this.processConfirmedLine(tx, albaran, line, tenantId);
+    const target = await this.withWarehouse(tx, albaran, tenantId);
+    await this.processConfirmedLine(tx, target, line, tenantId);
+  }
+
+  /**
+   * Albarán sin almacén (anterior a los almacenes o creado sin elegirlo): se
+   * le asigna el predeterminado del tenant y se guarda, para que confirmación,
+   * líneas añadidas, correcciones y devoluciones vayan siempre al mismo almacén.
+   */
+  private async withWarehouse<
+    T extends { id: string; warehouseId: string | null },
+  >(tx: any, albaran: T, tenantId: string): Promise<T> {
+    if (albaran.warehouseId) {
+      return albaran;
+    }
+    // Se relee de BD: si el llamador no cargó el campo, no hay que pisarlo.
+    const stored = await tx.albaran.findFirst({
+      where: { id: albaran.id, tenantId },
+      select: { warehouseId: true },
+    });
+    if (stored?.warehouseId) {
+      return { ...albaran, warehouseId: stored.warehouseId };
+    }
+    const warehouseId = await resolveDefaultWarehouseId(tx, tenantId);
+    await tx.albaran.update({
+      where: { id: albaran.id },
+      data: { warehouseId },
+    });
+    return { ...albaran, warehouseId };
   }
 
   /**
@@ -150,6 +180,7 @@ export class AlbaranStockService {
     if (delta === 0 || !line.matchedProductId) {
       return;
     }
+    albaran = await this.withWarehouse(tx, albaran, tenantId);
     const product = await tx.product.findFirst({
       where: { id: line.matchedProductId, tenantId },
       select: { id: true, tracksInventory: true },

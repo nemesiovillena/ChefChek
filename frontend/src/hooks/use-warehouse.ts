@@ -7,6 +7,8 @@ export interface WarehouseResponse {
   location?: string;
   capacity?: number;
   isActive: boolean;
+  /** Almacén predeterminado: recibe el stock que no indica almacén. */
+  isDefault: boolean;
   currentStock: number;
   createdAt: string;
 }
@@ -36,6 +38,7 @@ interface RawWarehouse {
   location?: string;
   capacity?: number;
   isActive: boolean;
+  isDefault?: boolean;
   createdAt: string;
   stocks?: { quantity: number }[];
 }
@@ -69,6 +72,16 @@ export function useWarehouse() {
     },
   });
 
+  const setDefaultWarehouseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.put<RawWarehouse>(`/v1/almacenes/${id}/predeterminado`);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+    },
+  });
+
   const createStockMovementMutation = useMutation({
     mutationFn: async (data: {
       warehouseId?: string;
@@ -93,6 +106,7 @@ export function useWarehouse() {
     location: w.location,
     capacity: w.capacity,
     isActive: w.isActive,
+    isDefault: w.isDefault ?? false,
     createdAt: w.createdAt,
     currentStock: (w.stocks || []).reduce((sum, s) => sum + s.quantity, 0),
   }));
@@ -105,6 +119,8 @@ export function useWarehouse() {
     refetch,
     createWarehouse: createWarehouseMutation.mutateAsync,
     createStockMovement: createStockMovementMutation.mutateAsync,
+    setDefaultWarehouse: setDefaultWarehouseMutation.mutateAsync,
+    isSettingDefault: setDefaultWarehouseMutation.isPending,
     isCreating: createWarehouseMutation.isPending || createStockMovementMutation.isPending,
   };
 }

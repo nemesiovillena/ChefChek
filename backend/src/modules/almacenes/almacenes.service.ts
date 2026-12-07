@@ -14,6 +14,7 @@ import {
   StockQueryDto,
   InventoryDifferenceDto,
 } from "./dto/almacenes.dto";
+import { resolveDefaultWarehouseId } from "./default-warehouse";
 
 @Injectable()
 export class WarehousesService {
@@ -37,6 +38,8 @@ export class WarehousesService {
   }
 
   async getWarehouses(tenantId: string): Promise<any[]> {
+    // Todo tenant tiene su «General»; si es nuevo, se crea aquí.
+    await resolveDefaultWarehouseId(this.prisma, tenantId);
     return await this.prisma.warehouse.findMany({
       where: { tenantId },
       include: {
@@ -44,8 +47,44 @@ export class WarehousesService {
           include: { product: true },
         },
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     });
+  }
+
+  /**
+   * Marca un almacén como predeterminado (recibe el stock que no indica
+   * almacén). Solo puede haber uno: se desmarca el anterior en la misma
+   * transacción, antes de marcar el nuevo (índice único parcial en BD).
+   */
+  async setDefaultWarehouse(warehouseId: string, tenantId: string) {
+    const warehouse = await this.prisma.warehouse.findFirst({
+      where: { id: warehouseId, tenantId },
+    });
+    if (!warehouse) {
+      throw new NotFoundException("Almacén no encontrado");
+    }
+    if (!warehouse.isActive) {
+      throw new BadRequestException(
+        "Un almacén inactivo no puede ser el predeterminado",
+      );
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.warehouse.updateMany({
+        where: { tenantId, isDefault: true, id: { not: warehouseId } },
+        data: { isDefault: false },
+      });
+      return tx.warehouse.update({
+        where: { id: warehouseId },
+        data: { isDefault: true },
+      });
+    });
+
+    return {
+      success: true,
+      data: updated,
+      message: "Almacén predeterminado actualizado",
+    };
   }
 
   async getWarehouseById(warehouseId: string, tenantId: string): Promise<any> {
@@ -102,6 +141,12 @@ export class WarehousesService {
       throw new NotFoundException("Warehouse not found");
     }
 
+    if (warehouse.isDefault && dto.isActive === false) {
+      throw new BadRequestException(
+        "No se puede desactivar el almacén predeterminado. Elige antes otro como predeterminado.",
+      );
+    }
+
     const updated = await this.prisma.warehouse.update({
       where: { id: warehouseId },
       data: dto as any,
@@ -114,19 +159,40 @@ export class WarehousesService {
     };
   }
 
+  /**
+   * Borrado suave (va a la papelera). No se permite si es el predeterminado,
+   * si tiene existencias (cantidad distinta de 0) o si Cuiner descuenta de él.
+   * Las filas de stock a 0 se conservan: vuelven con el almacén si se recupera.
+   */
   async deleteWarehouse(warehouseId: string, tenantId: string): Promise<any> {
     const warehouse = await this.prisma.warehouse.findFirst({
       where: { id: warehouseId, tenantId },
-      include: { stocks: true },
+      include: { stocks: { where: { quantity: { not: 0 } } } },
     });
 
     if (!warehouse) {
       throw new NotFoundException("Warehouse not found");
     }
 
+    if (warehouse.isDefault) {
+      throw new BadRequestException(
+        "No se puede eliminar el almacén predeterminado. Elige antes otro como predeterminado.",
+      );
+    }
+
     if (warehouse.stocks.length > 0) {
       throw new BadRequestException(
-        "Cannot delete warehouse with active stock records. Please transfer or clear stock first.",
+        "No se puede eliminar un almacén con existencias. Traspasa o ajusta antes su stock.",
+      );
+    }
+
+    const cuinerConfig = await this.prisma.cuinerConfig.findFirst({
+      where: { tenantId, warehouseId },
+      select: { id: true },
+    });
+    if (cuinerConfig) {
+      throw new BadRequestException(
+        "Las ventas de Cuiner descuentan de este almacén. Cambia antes el almacén en la configuración de Cuiner.",
       );
     }
 
@@ -319,6 +385,14 @@ export class WarehousesService {
     tenantId: string,
     dto: CreateStockMovementDto,
   ): Promise<any> {
+    // Sin almacén indicado, el movimiento va al predeterminado.
+    dto = {
+      ...dto,
+      warehouseId:
+        dto.warehouseId ||
+        (await resolveDefaultWarehouseId(this.prisma, tenantId)),
+    };
+
     // Verificar stock disponible para salidas
     if (dto.type === "EXIT") {
       await this.verifyStockAvailability(

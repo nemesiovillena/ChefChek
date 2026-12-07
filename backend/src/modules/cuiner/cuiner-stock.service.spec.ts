@@ -30,6 +30,10 @@ function makePrisma(opts: {
     line("l4", { unidades: -1 }), // ticket de anulación de una hamburguesa
   ];
   const prisma = {
+    warehouse: {
+      findFirst: jest.fn(async () => ({ id: "w-general" })),
+      create: jest.fn(),
+    },
     cuinerConfig: {
       findUnique: jest.fn(async () => ({
         tenantId: "t1",
@@ -195,14 +199,14 @@ describe("CuinerStockService.preview (avisos)", () => {
 });
 
 describe("CuinerStockService.apply", () => {
-  it("sin almacén elegido descuenta del stock general (sin almacén)", async () => {
+  it("sin almacén elegido descuenta del almacén predeterminado", async () => {
     const prisma = makePrisma({ warehouseId: null, lines: [line("l1")] });
     await serviceWith(prisma).apply("t1");
     expect(prisma.stock.findFirst).toHaveBeenCalledWith({
-      where: { tenantId: "t1", productId: "carne", warehouseId: null },
+      where: { tenantId: "t1", productId: "carne", warehouseId: "w-general" },
     });
     expect(prisma.stockMovement.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ warehouseId: null }),
+      data: expect.objectContaining({ warehouseId: "w-general" }),
     });
   });
 
