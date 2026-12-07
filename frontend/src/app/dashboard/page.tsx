@@ -40,6 +40,7 @@ import { PersonalDashboardCard } from './personal-dashboard-card';
 import { canManageCheckIn } from './check-in/components/check-in-form-styles';
 import { NotasDashboardCard } from './notas-dashboard-card';
 import { KitchenListScreen } from './kitchen-list-screen';
+import { AttentionListScreen } from './attention-list-screen';
 import { useDelayedTaskComplete } from '@/hooks/use-delayed-task-complete';
 import { AllNotificationsDialog, DashboardNotificationRow } from './dashboard-notifications';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
@@ -695,6 +696,47 @@ export default function DashboardPage() {
     notas: showNotas && <NotasDashboardCard sharedDevice={Boolean(preview)} />,
   })[id];
 
+  // Móvil y tablet (<1280px): lista de lo que pide atención en vez de cards,
+  // con lo que la pantalla tenga activado.
+  const attentionScreen = (
+    <div className={preview && layout ? 'md:hidden' : 'xl:hidden'}>
+      <AttentionListScreen
+        tasks={
+          showPrepTasks
+            ? {
+                list: allPrepTasks,
+                isLoading: kpisLoading,
+                onComplete: saveTaskDone,
+                onPostpone: canSeeProduction ? (task) => setPostponingTask(task) : undefined,
+                onLabel: canLabel ? (task) => router.push(labelTaskUrl(task)) : undefined,
+              }
+            : null
+        }
+        sictedEnabled={showSicted}
+        expiringLabels={kpis?.expiringLabels}
+        showExpiring={showCaducidades}
+        dishesEnabled={layout ? showRaciones : moduleOn('raciones') && canSee('raciones')}
+        staffEnabled={!layout || showWidget('personal')}
+        pendingOrders={showPedidos ? (kpis?.pendingOrders ?? null) : null}
+        unreadNotices={
+          showAlerts
+            ? { count: notifications.filter((n) => !n.read).length, onOpen: () => setAllNotificationsOpen(true) }
+            : null
+        }
+        salaTasks={salaNotificacionesEnabled ? (salaTasks ?? []) : null}
+        kpisLoading={kpisLoading}
+        shortcuts={[
+          ...(showFichar ? [{ href: '/fichar', label: 'Fichar', icon: 'fichar' as const }] : []),
+          ...(showNotas ? [{ href: '/dashboard/notas', label: 'Notas', icon: 'notas' as const }] : []),
+          ...(showCrearOrden ? [{ href: '/dashboard/production', label: 'Crear orden', icon: 'orden' as const }] : []),
+          ...(showEtiquetado ? [{ href: '/dashboard/etiquetado/nueva', label: 'Etiquetar', icon: 'etiquetar' as const }] : []),
+          ...(showRecetas ? [{ href: '/dashboard/recipes', label: 'Recetas', icon: 'recetas' as const }] : []),
+          ...(showCompras ? [{ href: '/dashboard/compras', label: 'Compras', icon: 'compras' as const }] : []),
+        ]}
+      />
+    </div>
+  );
+
   return (
     <>
     {/* Por debajo de xl (1280px) el dashboard usa la vista apilada de una
@@ -808,38 +850,25 @@ export default function DashboardPage() {
           showLabels={canSeeEtiquetado}
         />
       ) : layout ? (
-        // Dispositivo con pantalla configurada: sus cards, en su orden y a su
-        // tamaño (el bento de abajo está ajustado a mano para el juego
-        // completo de cards y no admite huecos arbitrarios).
+        <>
+        {attentionScreen}
+        {/* Dispositivo con pantalla configurada: sus cards, en su orden y a su
+            tamaño (el bento de abajo está ajustado a mano para el juego
+            completo de cards y no admite huecos arbitrarios). */}
         <ConfiguredDashboardGrid
           slots={layout.widgets}
           renderCard={renderConfiguredCard}
           onChange={preview ? (widgets) => setPreviewEdits({ ...layout, widgets }) : undefined}
         />
+        </>
       ) : (
       <>
       {/* Gerencia: incidencias del personal, lo primero (también en móvil). */}
-      <div className="mt-stack-md empty:hidden md:shrink-0">
+      {attentionScreen}
+      <div className="mt-stack-md hidden empty:hidden xl:block xl:shrink-0">
         <PersonalDashboardCard />
       </div>
 
-      {/* Vista apilada (móvil y también tablet / portátiles hasta 1279px):
-          Tareas pendientes, Notificaciones de Sala, Pedidos Pendientes,
-          Notificaciones y Alertas, Caducidades, SICTED, Recetas,
-          Etiquetado, Compras. "Crear orden producción" es solo de escritorio
-          (cabecera). Telemetría de Cocina en Vivo no tiene datos reales
-          todavía y queda oculta en móvil. */}
-      <div className="flex flex-col gap-gutter mt-stack-xl xl:hidden">
-        {canSeePrepTasks && renderPrepTasksBoard(false)}
-        {salaNotificacionesEnabled && renderSalaTasksBoard(false)}
-        {canEnterCompras && pedidosPendientesCard}
-        {canSeeAlerts && renderNotificacionesCard(false)}
-        {canSeeEtiquetado && caducidadesAlertCard}
-        {canSeeSicted && <SictedDashboardCard />}
-        {canSeeRecipes && recetasCard}
-        {canSeeEtiquetado && etiquetadoCard}
-        {canEnterCompras && comprasCard}
-      </div>
 
       {/* Bento Grid Content (solo xl / escritorio ≥1280px). grid-rows minmax(0,1fr): si hay
           hueco de sobra, la fila lo llena entero (cards estiradas). Sin

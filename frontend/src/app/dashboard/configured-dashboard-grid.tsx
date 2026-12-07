@@ -57,7 +57,9 @@ export function ConfiguredDashboardGrid({
     onChange?.(slots.map((s) => (s.id === next.id ? next : s)));
 
   const grid = (
-    <div className="hidden md:grid md:flex-1 md:min-h-0 mt-stack-md grid-cols-3 auto-rows-[minmax(0,1fr)] grid-flow-row-dense gap-gutter">
+    // Solo en escritorio (≥1280px); por debajo el inicio es la lista de lo que
+    // pide atención. Editando la vista previa, también desde 768px.
+    <div className={`hidden ${onChange ? 'md:grid md:flex-1 md:min-h-0' : 'xl:grid xl:flex-1 xl:min-h-0'} mt-stack-md grid-cols-3 auto-rows-[minmax(0,1fr)] grid-flow-row-dense gap-gutter`}>
       {cells.map(({ slot, card }) =>
         onChange ? (
           <EditableCell key={slot.id} slot={slot} onResize={resize}>
@@ -74,12 +76,6 @@ export function ConfiguredDashboardGrid({
 
   return (
     <>
-      <div className="flex flex-col gap-gutter mt-stack-xl md:hidden">
-        {slots.map((slot) => {
-          const card = renderCard(slot.id, false);
-          return card ? <div key={slot.id}>{card}</div> : null;
-        })}
-      </div>
       {onChange ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={cells.map((c) => c.slot.id)} strategy={noShiftStrategy}>
