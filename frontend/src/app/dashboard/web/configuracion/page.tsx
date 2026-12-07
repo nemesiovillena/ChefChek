@@ -13,7 +13,7 @@ export default function WebConfigurationPage() {
   const site = useWebSite();
 
   return (
-    <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width pb-28 pt-8">
+    <div>
       <h2 className="font-headline-lg text-headline-lg text-primary mb-2">Web del restaurante</h2>
       <p className="mb-6 text-[var(--on-surface-variant)]">
         Dirección, plantilla, secciones e idiomas de la web pública. Todo lo que se ve en ella se gestiona desde ChefChek.

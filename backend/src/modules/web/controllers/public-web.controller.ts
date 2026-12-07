@@ -1,5 +1,7 @@
 import { Controller, Get, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
+import { toPublicCarta } from "../carta/web-carta-public";
+import { WebCartaQueryService } from "../carta/web-carta-query.service";
 import { WebSiteService } from "../services/web-site.service";
 
 /**
@@ -12,10 +14,24 @@ import { WebSiteService } from "../services/web-site.service";
 @Controller("api/v1/public/web")
 @Throttle({ default: { limit: 600, ttl: 60000 } })
 export class PublicWebController {
-  constructor(private readonly sites: WebSiteService) {}
+  constructor(
+    private readonly sites: WebSiteService,
+    private readonly carta: WebCartaQueryService,
+  ) {}
 
   @Get("resolve")
   resolve(@Query("host") host = "", @Query("preview") preview?: string) {
     return this.sites.requireVisible(host, preview);
+  }
+
+  /** Carta publicada: categorías visibles con sus platos, precios y alérgenos. */
+  @Get("carta")
+  async getCarta(@Query("host") host = "", @Query("preview") preview?: string) {
+    const tenantId = await this.sites.requireVisibleTenantId(host, preview);
+    const [categories, dishes] = await Promise.all([
+      this.carta.categories(tenantId),
+      this.carta.dishes(tenantId, { visible: true }),
+    ]);
+    return { categories: toPublicCarta(categories, dishes) };
   }
 }

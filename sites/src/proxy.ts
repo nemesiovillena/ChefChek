@@ -29,8 +29,9 @@ function siteHost(request: NextRequest): string | null {
 }
 
 export const config = {
-  // Todo pasa por el reescritor salvo los ficheros de Next y la API interna.
+  // Todo pasa por el reescritor salvo los ficheros de Next, la API interna y
+  // los pictogramas de alérgenos (comunes a todas las webs).
   // /web/… también se reescribe: desde un dominio nunca se puede pedir
   // directamente la web de otro.
-  matcher: ["/((?!_next/|api/|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/|api/|allergens/|favicon.ico|robots.txt).*)"],
 };

@@ -25,3 +25,31 @@
 .tpl-elegante .site-footer a { line-height: 2.6; }
 .tpl-elegante .site-footer a[aria-current="page"] { color: var(--ink); font-weight: 600; }
 .tpl-elegante .site-footer p { margin: 0; }
+.tpl-elegante .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tpl-elegante .site-header nav a[aria-current="page"] { color: var(--ink); }
+/* Carta */
+.tpl-elegante .carta { flex: 1; width: 100%; max-width: 880px; margin: 0 auto; padding: 48px clamp(16px, 5vw, 32px) 80px; box-sizing: border-box; }
+.tpl-elegante .carta > h1 { margin: 0 0 32px; font-size: clamp(36px, 6vw, 56px); font-weight: 400; text-align: center; }
+.tpl-elegante .carta-empty { text-align: center; color: var(--muted); font: 16px/1.6 system-ui, sans-serif; }
+.tpl-elegante .carta-category { margin-top: 48px; }
+.tpl-elegante .carta-category > h2 { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 28px; font-weight: 400; letter-spacing: 0.02em; }
+.tpl-elegante .carta-subcategory { margin-top: 24px; }
+.tpl-elegante .carta-subcategory > h3 { margin: 0 0 4px; font-size: 20px; font-weight: 400; font-style: italic; color: var(--muted); }
+.tpl-elegante .dishes { display: block; }
+.tpl-elegante .dish { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px dotted var(--line); }
+.tpl-elegante .dish-photo { width: 96px; height: 96px; flex: none; object-fit: cover; border-radius: 4px; }
+.tpl-elegante .dish-body { flex: 1; min-width: 0; }
+.tpl-elegante .dish-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.tpl-elegante .dish-head h3 { margin: 0; font-size: 19px; font-weight: 400; }
+.tpl-elegante .dish-prices { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tpl-elegante .price-label { color: var(--muted); }
+.tpl-elegante .dish-description { margin: 4px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.tpl-elegante .dish-allergens { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font: 14px/1.4 system-ui, sans-serif; }
+.tpl-elegante .allergen-filter { border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+.tpl-elegante .allergen-filter summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.tpl-elegante .allergen-filter p { margin: 0 0 12px; color: var(--muted); }
+.tpl-elegante .allergen-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin-bottom: 12px; }
+.tpl-elegante .allergen-options label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.tpl-elegante .allergen-options input { width: 18px; height: 18px; accent-color: var(--ink); }
+.tpl-elegante .allergen-filter button { min-height: 44px; margin-bottom: 16px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.tpl-elegante .allergen-filter .allergen-note { color: var(--ink); }
