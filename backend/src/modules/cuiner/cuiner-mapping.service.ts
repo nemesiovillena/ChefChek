@@ -11,6 +11,10 @@ import {
   SetSupplierMapDto,
   UploadCatalogDto,
 } from "./dto/cuiner.dto";
+import {
+  CUINER_POS_SOURCE,
+  cuinerDishToPosProduct,
+} from "./cuiner-pos-product";
 
 /**
  * Catálogos de Cuiner (los sube el conector, solo lectura en ChefChek) y los
@@ -115,6 +119,25 @@ export class CuinerMappingService {
           },
         }),
       ),
+      ...(dto.dishes ?? []).flatMap((d) => {
+        const pos = cuinerDishToPosProduct(d);
+        if (!pos) {
+          return [];
+        }
+        const key = {
+          tenantId,
+          source: CUINER_POS_SOURCE,
+          type: d.tipo,
+          code: d.producto,
+        };
+        return [
+          this.prisma.posProduct.upsert({
+            where: { tenantId_source_type_code: key },
+            create: { ...key, ...pos.create },
+            update: pos.update,
+          }),
+        ];
+      }),
     ];
     await this.prisma.$transaction(ops);
     return {

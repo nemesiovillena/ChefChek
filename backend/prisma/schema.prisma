@@ -4159,6 +4159,42 @@ model CuinerDish {
   @@map("cuiner_dishes")
 }
 
+// Catálogo de productos del TPV, común a cualquier TPV (Cuiner es el primero):
+// lo rellena cada conector y lo usa la web pública para precios y bajas, sin
+// depender de las tablas propias de un TPV concreto.
+model PosProduct {
+  id        String   @id @default(cuid())
+  tenantId  String
+  source    String // CUINER, …: el TPV que lo envía
+  type      String // P plato, M menú (el mismo código es distinto producto según el tipo)
+  code      String
+  name      String
+  family    String?
+  // PVP con IVA por tarifa: { mesas, barra, terraza, domicilio, llevar, otra }.
+  prices    Json     @default("{}")
+  byWeight  Boolean  @default(false) // el precio es por kilo
+  openPrice Boolean  @default(false) // precio libre: se fija al cobrar
+  hidden    Boolean  @default(false) // oculto en el TPV
+  inCatalog Boolean  @default(true) // false: ya no está en la carta vigente del TPV
+  createdAt DateTime @default(now())
+  syncedAt  DateTime @updatedAt
+
+  @@unique([tenantId, source, type, code])
+  @@map("pos_products")
+}
+
+// Familias del TPV que no se ofrecen al añadir platos a la web (p. ej. «PLATOS MENU»).
+model PosExcludedFamily {
+  id        String   @id @default(cuid())
+  tenantId  String
+  source    String
+  family    String
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, source, family])
+  @@map("pos_excluded_families")
+}
+
 model CuinerSupplierMap {
   id         String   @id @default(cuid())
   tenantId   String
