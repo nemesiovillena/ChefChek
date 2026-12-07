@@ -253,3 +253,12 @@ export const CHECKLIST_MODE_LABELS: Record<ChecklistMode, string> = {
   INSPECTION: '¿Está bien?',
   MEASUREMENT: 'Medición',
 };
+
+/**
+ * Cambia las claves de periodo entre paréntesis de un texto por fechas legibles:
+ * «"Bar Limpieza" (2026-W49) se cerró…» → «"Bar Limpieza" (semana del 30/11 al 06/12/2026) se cerró…».
+ * Para los avisos de hojas, que el servidor guarda con la clave tal cual.
+ */
+export function humanizePeriodKeys(text: string): string {
+  return text.replace(/\((\d{4}(?:-W\d{2}|-Q[1-4]|-\d{2}(?:-\d{2})?)?)\)/g, (_, key: string) => `(${formatPeriodKey(key)})`);
+}
