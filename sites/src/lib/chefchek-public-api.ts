@@ -45,3 +45,38 @@ async function fetchSite(
   }
   return (await response.json()) as PublicSite;
 }
+
+/** Textos de otro idioma de una categoría o plato: { en: { name, description } }. */
+export type Translations = Record<string, { name?: string; description?: string } | undefined>;
+
+export interface PublicDish {
+  name: string;
+  description: string | null;
+  photoUrl: string | null;
+  translations: Translations;
+  /** IDs de alérgeno (1-14); null si el restaurante no los ha revisado. */
+  allergens: number[] | null;
+  prices: { label: string | null; amount: number | null; byWeight: boolean }[];
+}
+
+export interface PublicCategory {
+  name: string;
+  translations: Translations;
+  dishes: PublicDish[];
+  subcategories: PublicCategory[];
+}
+
+/** Carta publicada de un dominio. Con token de vista previa, sin caché. */
+export async function getCarta(host: string, preview?: string): Promise<PublicCategory[]> {
+  const url = new URL("/api/v1/public/web/carta", API_URL);
+  url.searchParams.set("host", host);
+  if (preview) url.searchParams.set("preview", preview);
+  const response = await fetch(
+    url,
+    preview ? { cache: "no-store" } : { next: { revalidate: REVALIDATE_SECONDS, tags: [hostTag(host)] } },
+  );
+  if (!response.ok) {
+    throw new Error(`ChefChek respondió ${response.status} al pedir la carta de ${host}`);
+  }
+  return ((await response.json()) as { categories: PublicCategory[] }).categories;
+}
