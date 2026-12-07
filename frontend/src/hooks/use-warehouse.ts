@@ -26,6 +26,15 @@ export interface StockMovementResponse {
   createdAt: string;
 }
 
+export interface TransferStockData {
+  productId: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  quantity: number;
+  unit: string;
+  reason?: string;
+}
+
 export interface CreateWarehouseData {
   name: string;
   location?: string;
@@ -69,6 +78,20 @@ export function useWarehouse() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+    },
+  });
+
+  const transferStockMutation = useMutation({
+    mutationFn: async (data: TransferStockData) => {
+      const response = await apiClient.post('/v1/almacenes/stock/traspasar', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouse-product-stock'] });
+      // El stock del artículo también se ve en Artículos.
+      queryClient.invalidateQueries({ queryKey: ['products'] });
     },
   });
 
@@ -120,6 +143,8 @@ export function useWarehouse() {
     createWarehouse: createWarehouseMutation.mutateAsync,
     createStockMovement: createStockMovementMutation.mutateAsync,
     setDefaultWarehouse: setDefaultWarehouseMutation.mutateAsync,
+    transferStock: transferStockMutation.mutateAsync,
+    isTransferring: transferStockMutation.isPending,
     isSettingDefault: setDefaultWarehouseMutation.isPending,
     isCreating: createWarehouseMutation.isPending || createStockMovementMutation.isPending,
   };

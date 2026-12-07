@@ -27,7 +27,9 @@ import {
   AlertTriangle,
   Loader2,
   Star,
+  ArrowLeftRight,
 } from 'lucide-react';
+import TransferStockPanel from './components/transfer-stock-panel';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
@@ -45,12 +47,15 @@ export default function WarehousePage() {
     createStockMovement,
     setDefaultWarehouse,
     isSettingDefault,
+    transferStock,
+    isTransferring,
     isCreating,
   } = useWarehouse();
 
   const [currentStep, setCurrentStep] = useState(0);
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [newWarehouseName, setNewWarehouseName] = useState('');
   const [newWarehouseLocation, setNewWarehouseLocation] = useState('');
   const [newWarehouseCapacity, setNewWarehouseCapacity] = useState('');
@@ -127,9 +132,9 @@ export default function WarehousePage() {
       case 0:
         return (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">Gestión de Almacenes</h2>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Actualizar
@@ -215,7 +220,7 @@ export default function WarehousePage() {
                   ) : (
                     warehouses.map((warehouse) => (
                       <Card key={warehouse.id} className="p-6">
-                        <div className="flex items-start justify-between">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex items-start gap-4">
                             <div
                               className={`w-12 h-12 rounded-lg flex items-center justify-center ${
@@ -227,7 +232,7 @@ export default function WarehousePage() {
                               <Warehouse className="h-6 w-6" />
                             </div>
                             <div className="flex-1">
-                              <div className="flex items-center gap-3 mb-2">
+                              <div className="flex flex-wrap items-center gap-2 mb-2">
                                 <h3 className="text-lg font-semibold">{warehouse.name}</h3>
                                 {warehouse.isDefault && (
                                   <Badge variant="outline" className="gap-1">
@@ -242,7 +247,7 @@ export default function WarehousePage() {
                                   <Badge variant="outline">{warehouse.location}</Badge>
                                 )}
                               </div>
-                              <div className="flex items-center gap-6 text-sm">
+                              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                                 {warehouse.capacity && (
                                   <div className="flex items-center gap-2">
                                     <Package className="h-4 w-4" />
@@ -291,19 +296,34 @@ export default function WarehousePage() {
       case 1:
         return (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">Movimientos de Stock</h2>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Actualizar
                 </Button>
+                {warehouses.length > 1 && (
+                  <Button variant="outline" onClick={() => setIsTransferOpen(true)}>
+                    <ArrowLeftRight className="mr-2 h-4 w-4" />
+                    Traspasar
+                  </Button>
+                )}
                 <Button onClick={() => setIsMovementModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Nuevo Movimiento
                 </Button>
               </div>
             </div>
+
+            {isTransferOpen && (
+              <TransferStockPanel
+                warehouses={warehouses}
+                onTransfer={transferStock}
+                isTransferring={isTransferring}
+                onClose={() => setIsTransferOpen(false)}
+              />
+            )}
 
             {isMovementModalOpen && (
               <Card className="p-6">
