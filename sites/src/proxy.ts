@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { siteHost } from "@/lib/site-host";
 
 /**
  * Todas las webs las sirve este mismo servidor. Por cada petición se lee el
@@ -7,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * `/web-preview/<dominio>/…`, que nunca se guarda en caché.
  */
 export function proxy(request: NextRequest) {
-  const host = siteHost(request);
+  const host = siteHost(request.headers.get("host"));
   if (!host) return new NextResponse(null, { status: 400 });
 
   const url = request.nextUrl.clone();
@@ -15,17 +16,6 @@ export function proxy(request: NextRequest) {
   const base = preview ? "/web-preview" : "/web";
   url.pathname = `${base}/${encodeURIComponent(host)}${url.pathname === "/" ? "" : url.pathname}`;
   return NextResponse.rewrite(url);
-}
-
-/** Dominio de la petición en minúsculas y sin puerto. */
-function siteHost(request: NextRequest): string | null {
-  const raw = request.headers.get("host") ?? "";
-  const host = raw.toLowerCase().replace(/:\d+$/, "");
-  // En desarrollo, localhost hace de la web indicada en SITES_DEV_HOST.
-  if (process.env.NODE_ENV !== "production" && host === "localhost") {
-    return process.env.SITES_DEV_HOST?.toLowerCase() ?? null;
-  }
-  return /^[a-z0-9.-]+$/.test(host) ? host : null;
 }
 
 export const config = {
