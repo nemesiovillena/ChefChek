@@ -44,6 +44,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const { modules, refetch, isEnabled } = useModules();
   const { map: sectionAccess, refetch: refetchSections, canSee, canEnter } = useSectionAccess();
+  const showAssistant = isEnabled('asistente-ia') && canSee('asistente-ia');
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === 'undefined') return true;
     const savedTheme = localStorage.getItem('theme');
@@ -353,7 +354,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </header>
 
       {/* Main content wrapper with bottom padding on mobile to clear fixed bottom nav */}
-      <div className="pt-16 pb-28 md:pb-8 min-h-screen">
+      {/* Con el asistente, más hueco abajo en móvil: su botón flotante no tapa lo último de la página. */}
+      <div className={`pt-16 md:pb-8 min-h-screen ${showAssistant ? 'pb-40' : 'pb-28'}`}>
         {children}
       </div>
 
@@ -449,7 +451,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </button>
       </nav>
 
-      {isEnabled('asistente-ia') && canSee('asistente-ia') && <AssistantFloatingWidget />}
+      {showAssistant && <AssistantFloatingWidget />}
     </div>
   );
 }
