@@ -13,6 +13,7 @@ import {
   InventoryItemDto,
   StockQueryDto,
   InventoryDifferenceDto,
+  TransferStockDto,
 } from "./dto/almacenes.dto";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 
@@ -377,6 +378,122 @@ export class WarehousesService {
       success: true,
       data: updated,
       message: "Stock released successfully",
+    };
+  }
+
+  /**
+   * Traspasa existencias de un almacén a otro en una sola transacción: salida
+   * en el origen y entrada en el destino, con un movimiento en cada uno. El
+   * origen se descuenta primero y, si se queda por debajo de lo reservado
+   * (otra operación se adelantó), se deshace todo. Los lotes no se mueven.
+   */
+  async transferStock(tenantId: string, dto: TransferStockDto) {
+    if (dto.fromWarehouseId === dto.toWarehouseId) {
+      throw new BadRequestException(
+        "El almacén de origen y el de destino son el mismo",
+      );
+    }
+    const product = await this.prisma.product.findFirst({
+      where: { id: dto.productId, tenantId },
+      select: { id: true, name: true },
+    });
+    if (!product) {
+      throw new NotFoundException("Artículo no encontrado");
+    }
+    const [from, to] = await Promise.all([
+      this.prisma.warehouse.findFirst({
+        where: { id: dto.fromWarehouseId, tenantId },
+        select: { id: true, name: true },
+      }),
+      this.prisma.warehouse.findFirst({
+        where: { id: dto.toWarehouseId, tenantId, isActive: true },
+        select: { id: true, name: true },
+      }),
+    ]);
+    if (!from || !to) {
+      throw new NotFoundException(
+        "Almacén de origen o destino no encontrado o inactivo",
+      );
+    }
+
+    const reason =
+      `Traspaso ${from.name} → ${to.name}` +
+      (dto.reason ? `: ${dto.reason}` : "");
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const origin = await tx.stock.findFirst({
+        where: { tenantId, productId: product.id, warehouseId: from.id },
+        select: { id: true },
+      });
+      if (!origin) {
+        throw new BadRequestException(
+          `No hay existencias de ${product.name} en ${from.name}`,
+        );
+      }
+      const originAfter = await tx.stock.update({
+        where: { id: origin.id },
+        data: {
+          quantity: { decrement: dto.quantity },
+          lastUpdated: new Date(),
+        },
+      });
+      if (originAfter.quantity - originAfter.reservedStock < 0) {
+        const availableBefore =
+          originAfter.quantity + dto.quantity - originAfter.reservedStock;
+        throw new BadRequestException(
+          `Stock insuficiente en ${from.name}: hay ${availableBefore} disponible y se piden ${dto.quantity}`,
+        );
+      }
+
+      const destination = await tx.stock.findFirst({
+        where: { tenantId, productId: product.id, warehouseId: to.id },
+        select: { id: true },
+      });
+      const destinationAfter = destination
+        ? await tx.stock.update({
+            where: { id: destination.id },
+            data: {
+              quantity: { increment: dto.quantity },
+              lastUpdated: new Date(),
+            },
+          })
+        : await tx.stock.create({
+            data: {
+              tenantId,
+              productId: product.id,
+              warehouseId: to.id,
+              quantity: dto.quantity,
+            },
+          });
+
+      await tx.stockMovement.create({
+        data: {
+          productId: product.id,
+          warehouseId: from.id,
+          type: "EXIT",
+          quantity: dto.quantity,
+          unit: dto.unit,
+          reason,
+        },
+      });
+      await tx.stockMovement.create({
+        data: {
+          productId: product.id,
+          warehouseId: to.id,
+          type: "ENTRANCE",
+          quantity: dto.quantity,
+          unit: dto.unit,
+          reason,
+        },
+      });
+
+      return { from: originAfter, to: destinationAfter };
+    });
+
+    return {
+      success: true,
+      data: result,
+      message: reason,
     };
   }
 

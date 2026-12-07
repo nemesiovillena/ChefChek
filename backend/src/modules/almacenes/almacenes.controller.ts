@@ -36,6 +36,7 @@ import {
   CreateInventoryDto,
   InventoryItemDto,
   StockQueryDto,
+  TransferStockDto,
 } from "./dto/almacenes.dto";
 
 @ApiTags("Almacenes")
@@ -118,6 +119,17 @@ export class AlmacenesController {
   @ApiResponse({ status: 200, description: "Stock actualizado exitosamente" })
   async updateStock(@Req() req: any, @Body() dto: StockDto) {
     return await this.warehousesService.updateStock(req.tenantId, dto);
+  }
+
+  @Post("stock/traspasar")
+  @ApiOperation({ summary: "Traspasar stock de un almacén a otro" })
+  @ApiResponse({ status: 201, description: "Traspaso registrado" })
+  @ApiResponse({
+    status: 400,
+    description: "Stock insuficiente o mismo almacén",
+  })
+  async transferStock(@Req() req: any, @Body() dto: TransferStockDto) {
+    return await this.warehousesService.transferStock(req.tenantId, dto);
   }
 
   @Post("stock/reservar")

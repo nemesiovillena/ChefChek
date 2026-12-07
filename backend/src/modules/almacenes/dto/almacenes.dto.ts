@@ -197,3 +197,31 @@ export class InventoryDifferenceDto {
   @IsString({ each: true })
   itemIds: string[];
 }
+
+// DTO para traspasar stock de un almacén a otro
+export class TransferStockDto {
+  @IsString()
+  @IsNotEmpty()
+  productId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  fromWarehouseId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  toWarehouseId: string;
+
+  @IsNumber()
+  @IsPositive()
+  quantity: number;
+
+  @IsString()
+  @IsNotEmpty()
+  unit: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
