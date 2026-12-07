@@ -40,6 +40,7 @@ model Tenant {
   closedWeekdays Int[] @default([])
 
   calendarExceptions         TenantCalendarException[]
+  webSite                    WebSite?
   backupDestinations         BackupDestination[]
   backupDestinationUploads   BackupDestinationUpload[]
   backupEncryptionKey        BackupEncryptionKey?
@@ -4856,4 +4857,34 @@ model AttendanceIncidentReview {
 
   @@unique([tenantId, incidentKey])
   @@map("attendance_incident_reviews")
+}
+
+// ─── Módulo Web: web pública del restaurante ────────────────────────────────
+
+enum WebSiteStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Web pública de un tenant. La app `sites/` la encuentra por el host de la
+/// petición (`customDomain`). Plantilla, secciones e idiomas se eligen aquí;
+/// los contenidos (carta, páginas…) cuelgan del tenant en otros modelos.
+model WebSite {
+  id            String        @id @default(cuid())
+  tenantId      String        @unique
+  // Dominio propio en minúsculas y sin puerto, p. ej. «chefchek.warynessy.com».
+  customDomain  String?       @unique
+  templateKey   String        @default("elegante")
+  status        WebSiteStatus @default(DRAFT)
+  // Mapa sección → visible: { "carta": true, "galeria": false, … }
+  sections      Json          @default("{}")
+  defaultLocale String        @default("es")
+  // Idiomas activos además del de por defecto (en, fr, de, ca).
+  locales       String[]      @default([])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("web_sites")
 }

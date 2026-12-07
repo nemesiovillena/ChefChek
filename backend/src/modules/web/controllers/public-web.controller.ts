@@ -1,0 +1,21 @@
+import { Controller, Get, Query } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import { WebSiteService } from "../services/web-site.service";
+
+/**
+ * API pública de solo lectura para la app `sites/`, sin autenticación.
+ * Nunca devuelve ids internos ni nada que no se vea en la web. Un host sin
+ * web, o una web en borrador sin vista previa válida, responde 404.
+ * El límite es alto porque todas las visitas llegan desde el servidor de
+ * `sites/`, que además guarda en caché la respuesta.
+ */
+@Controller("api/v1/public/web")
+@Throttle({ default: { limit: 600, ttl: 60000 } })
+export class PublicWebController {
+  constructor(private readonly sites: WebSiteService) {}
+
+  @Get("resolve")
+  resolve(@Query("host") host = "", @Query("preview") preview?: string) {
+    return this.sites.requireVisible(host, preview);
+  }
+}

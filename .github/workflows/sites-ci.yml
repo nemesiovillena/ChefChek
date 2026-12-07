@@ -1,0 +1,35 @@
+name: Sites CI
+
+# App pública de las webs de restaurante (sites/).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'sites/**'
+      - '.github/workflows/sites-ci.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'sites/**'
+      - '.github/workflows/sites-ci.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: sites
+
+jobs:
+  quality:
+    name: Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
