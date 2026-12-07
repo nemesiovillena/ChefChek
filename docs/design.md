@@ -33,6 +33,7 @@ colors:
   on-error: '#690005'
   error-container: '#93000a'
   on-error-container: '#ffdad6'
+  warning: '#f2c063'
   primary-fixed: '#e0e3e5'
   primary-fixed-dim: '#c4c7c9'
   on-primary-fixed: '#191c1e'
