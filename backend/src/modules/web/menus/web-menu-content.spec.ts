@@ -1,4 +1,6 @@
+import { sanitizeTranslations } from "../carta/web-carta-translations";
 import {
+  MENU_FIELDS,
   hasVisibleText,
   menuIsCurrent,
   menuSlug,
@@ -36,5 +38,20 @@ describe("contenido de los menús de la web", () => {
     expect(menuIsCurrent(null, today)).toBe(true);
     expect(menuIsCurrent(new Date("2026-12-07"), today)).toBe(true);
     expect(menuIsCurrent(new Date("2026-12-06"), today)).toBe(false);
+  });
+
+  it("una descripción traducida vacía no tapa la del idioma principal", () => {
+    const out = sanitizeTranslations(
+      {
+        en: { name: "Tasting", descriptionHtml: "<p></p>" },
+        fr: { descriptionHtml: "<p>Bon <script>x</script></p>" },
+      },
+      ["en", "fr"],
+      MENU_FIELDS,
+    );
+    expect(out).toEqual({
+      en: { name: "Tasting" },
+      fr: { descriptionHtml: "<p>Bon </p>" },
+    });
   });
 });

@@ -6,11 +6,25 @@ import { formatWebPrice, usePosCatalog, type PosCatalogItem } from '@/hooks/use-
 import { hintCls, bareInputCls, searchBoxCls } from './web-carta-styles';
 
 /** Buscador del catálogo del TPV para enlazar un precio del plato a su código. */
-export function WebPosProductPicker({ onPick }: { onPick: (product: PosCatalogItem) => void }) {
+export function WebPosProductPicker({
+  onPick,
+  type,
+  placeholder = 'Buscar en el TPV por nombre o código',
+}: {
+  onPick: (product: PosCatalogItem) => void;
+  /** P = platos (por defecto), M = menús. */
+  type?: 'P' | 'M';
+  placeholder?: string;
+}) {
   const [q, setQ] = useState('');
   const term = q.trim();
   // Aquí se busca en todo: también lo que ya está en la web o en familias excluidas.
-  const results = usePosCatalog({ q: term, includeInWeb: true, includeExcludedFamilies: true }, term.length >= 2);
+  // Los menús son pocos: se listan sin escribir nada.
+  const minChars = type === 'M' ? 0 : 2;
+  const results = usePosCatalog(
+    { q: term || undefined, type, includeInWeb: true, includeExcludedFamilies: true },
+    term.length >= minChars,
+  );
 
   return (
     <div className="space-y-2">
@@ -19,15 +33,19 @@ export function WebPosProductPicker({ onPick }: { onPick: (product: PosCatalogIt
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar en el TPV por nombre o código"
+          placeholder={placeholder}
           aria-label="Buscar en el catálogo del TPV"
           className={bareInputCls}
         />
       </label>
-      {term.length >= 2 && (
+      {term.length >= minChars && (
         <ul className="max-h-60 overflow-y-auto rounded-lg border border-[var(--outline-variant)]">
           {results.isLoading && <li className={`px-3 py-2 ${hintCls}`}>Buscando…</li>}
-          {results.data?.length === 0 && <li className={`px-3 py-2 ${hintCls}`}>Nada en el TPV con «{term}».</li>}
+          {results.data?.length === 0 && (
+            <li className={`px-3 py-2 ${hintCls}`}>
+              {term ? `Nada en el TPV con «${term}».` : 'No hay menús en el TPV.'}
+            </li>
+          )}
           {results.data?.slice(0, 20).map((p) => (
             <li key={p.id}>
               <button

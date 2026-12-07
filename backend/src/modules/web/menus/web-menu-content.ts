@@ -85,7 +85,14 @@ export const MENU_FIELDS: TranslationFields = {
   availabilityTag: { max: 120 },
   info: { max: 800 },
   schedule: { max: 300 },
-  descriptionHtml: { max: 60000, clean: sanitizeMenuHtml },
+  // Un editor vaciado deja «<p></p>»: cuenta como sin traducir.
+  descriptionHtml: {
+    max: 60000,
+    clean: (html) => {
+      const safe = sanitizeMenuHtml(html);
+      return hasVisibleText(safe) ? safe : "";
+    },
+  },
 };
 export const GROUP_FIELDS: TranslationFields = {
   name: { max: 160 },
