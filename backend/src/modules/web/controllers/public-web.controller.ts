@@ -1,8 +1,10 @@
-import { Controller, Get, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { toPublicCarta } from "../carta/web-carta-public";
 import { WebCartaQueryService } from "../carta/web-carta-query.service";
 import { WebSiteService } from "../services/web-site.service";
+import { UnlockWebMenuGroupDto } from "../menus/web-menu.dto";
+import { WebMenuService } from "../menus/web-menu.service";
 
 /**
  * API pública de solo lectura para la app `sites/`, sin autenticación.
@@ -17,6 +19,7 @@ export class PublicWebController {
   constructor(
     private readonly sites: WebSiteService,
     private readonly carta: WebCartaQueryService,
+    private readonly menus: WebMenuService,
   ) {}
 
   @Get("resolve")
@@ -33,5 +36,38 @@ export class PublicWebController {
       this.carta.dishes(tenantId, { visible: true }),
     ]);
     return { categories: toPublicCarta(categories, dishes) };
+  }
+
+  /** Menús publicados: los sueltos y los grupos (los de contraseña, bloqueados). */
+  @Get("menus")
+  async getMenus(@Query("host") host = "", @Query("preview") preview?: string) {
+    const tenantId = await this.sites.requireVisibleTenantId(host, preview);
+    return this.menus.publicMenus(tenantId);
+  }
+
+  /** Página de un menú publicado. */
+  @Get("menus/:slug")
+  async getMenu(
+    @Param("slug") slug: string,
+    @Query("host") host = "",
+    @Query("preview") preview?: string,
+  ) {
+    const tenantId = await this.sites.requireVisibleTenantId(host, preview);
+    return this.menus.publicMenu(tenantId, slug);
+  }
+
+  /**
+   * Menús de un grupo con contraseña. Los intentos fallidos se limitan por
+   * grupo en el servicio (aquí todas las peticiones vienen de `sites/`).
+   */
+  @Post("menu-groups/:id/unlock")
+  async unlockGroup(
+    @Param("id") id: string,
+    @Query("host") host = "",
+    @Query("preview") preview: string | undefined,
+    @Body() dto: UnlockWebMenuGroupDto,
+  ) {
+    const tenantId = await this.sites.requireVisibleTenantId(host, preview);
+    return this.menus.unlockGroup(tenantId, id, dto.password);
   }
 }

@@ -83,3 +83,93 @@ export async function getCarta(host: string, preview?: string): Promise<PublicCa
   }
   return ((await response.json()) as { categories: PublicCategory[] }).categories;
 }
+
+/** Textos de otro idioma de un menú o grupo: { en: { name, label, … } }. */
+export type MenuTranslations = Record<string, Record<string, string | undefined> | undefined>;
+
+export interface PublicMenuCard {
+  slug: string;
+  name: string;
+  label: string | null;
+  photoUrl: string | null;
+  /** Por persona, con IVA; null = sin precio. */
+  price: number | null;
+  availabilityTag: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  translations: MenuTranslations;
+}
+
+export interface PublicMenuDetail extends PublicMenuCard {
+  info: string | null;
+  schedule: string | null;
+  /** 1 = lunes … 7 = domingo. */
+  weekDays: number[];
+  /** HTML ya saneado por ChefChek. */
+  descriptionHtml: string | null;
+  pdfUrl: string | null;
+  /** Está en un grupo con contraseña: no se indexa. */
+  private: boolean;
+}
+
+export interface PublicMenuGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  translations: MenuTranslations;
+  locked: boolean;
+  menus: PublicMenuCard[];
+}
+
+export interface PublicMenus {
+  menus: PublicMenuCard[];
+  groups: PublicMenuGroup[];
+}
+
+function contentInit(host: string, preview?: string): RequestInit {
+  return preview ? { cache: "no-store" } : { next: { revalidate: REVALIDATE_SECONDS, tags: [hostTag(host)] } };
+}
+
+/** Menús publicados de un dominio. Con token de vista previa, sin caché. */
+export async function getMenus(host: string, preview?: string): Promise<PublicMenus> {
+  const url = new URL("/api/v1/public/web/menus", API_URL);
+  url.searchParams.set("host", host);
+  if (preview) url.searchParams.set("preview", preview);
+  const response = await fetch(url, contentInit(host, preview));
+  if (!response.ok) {
+    throw new Error(`ChefChek respondió ${response.status} al pedir los menús de ${host}`);
+  }
+  return (await response.json()) as PublicMenus;
+}
+
+/** Un menú publicado, o null si no existe o ya no se publica. */
+export async function getMenu(host: string, slug: string, preview?: string): Promise<PublicMenuDetail | null> {
+  const url = new URL(`/api/v1/public/web/menus/${encodeURIComponent(slug)}`, API_URL);
+  url.searchParams.set("host", host);
+  if (preview) url.searchParams.set("preview", preview);
+  const response = await fetch(url, contentInit(host, preview));
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`ChefChek respondió ${response.status} al pedir el menú ${slug} de ${host}`);
+  }
+  return (await response.json()) as PublicMenuDetail;
+}
+
+/** Pide al backend los menús de un grupo con contraseña. Devuelve su estado HTTP. */
+export async function unlockMenuGroup(
+  host: string,
+  groupId: string,
+  password: string,
+  preview?: string,
+): Promise<{ status: number; body: unknown }> {
+  const url = new URL(`/api/v1/public/web/menu-groups/${encodeURIComponent(groupId)}/unlock`, API_URL);
+  url.searchParams.set("host", host);
+  if (preview) url.searchParams.set("preview", preview);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+    cache: "no-store",
+  });
+  return { status: response.status, body: response.ok ? await response.json() : null };
+}

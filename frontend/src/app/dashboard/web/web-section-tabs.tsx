@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 const TABS = [
   { href: '/dashboard/web/carta', label: 'Carta' },
+  { href: '/dashboard/web/menus', label: 'Menús' },
   { href: '/dashboard/web/carta/limpieza', label: 'Limpieza del TPV' },
   { href: '/dashboard/web/configuracion', label: 'Configuración' },
 ];

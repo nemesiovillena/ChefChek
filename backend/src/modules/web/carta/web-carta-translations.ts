@@ -9,14 +9,26 @@ export interface ItemTranslation {
   name?: string;
   description?: string;
   labels?: Record<string, string>;
+  [field: string]: string | Record<string, string> | undefined;
 }
 export type Translations = Record<string, ItemTranslation>;
 
-/** Lo que hay que traducir de un plato o categoría. */
+/** Campos traducibles de un tipo de elemento: longitud máxima y limpieza extra. */
+export type TranslationFields = Record<
+  string,
+  { max: number; clean?: (value: string) => string }
+>;
+
+/** Platos y categorías de la carta. */
+export const CARTA_FIELDS: TranslationFields = {
+  name: { max: 160 },
+  description: { max: 1200 },
+};
+
+/** Lo que hay que traducir de un elemento: sus textos por campo y etiquetas de precio. */
 export interface TranslatableItem {
   key: string;
-  name: string;
-  description?: string | null;
+  fields: Record<string, string | null | undefined>;
   labels?: string[];
 }
 
@@ -28,8 +40,6 @@ const LANGUAGE_NAMES: Record<string, string> = {
   es: "español",
 };
 
-const MAX_NAME = 160;
-const MAX_DESCRIPTION = 1200;
 const MAX_LABEL = 40;
 
 function cleanText(value: unknown, max: number): string | undefined {
@@ -51,6 +61,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function sanitizeTranslations(
   input: unknown,
   locales: string[],
+  fields: TranslationFields = CARTA_FIELDS,
 ): Translations {
   const out: Translations = {};
   if (!isRecord(input)) {
@@ -62,13 +73,14 @@ export function sanitizeTranslations(
       continue;
     }
     const entry: ItemTranslation = {};
-    const name = cleanText(raw.name, MAX_NAME);
-    const description = cleanText(raw.description, MAX_DESCRIPTION);
-    if (name) {
-      entry.name = name;
-    }
-    if (description) {
-      entry.description = description;
+    for (const [field, spec] of Object.entries(fields)) {
+      let text = cleanText(raw[field], spec.max);
+      if (text && spec.clean) {
+        text = spec.clean(text) || undefined;
+      }
+      if (text) {
+        entry[field] = text;
+      }
     }
     if (isRecord(raw.labels)) {
       const labels: Record<string, string> = {};
@@ -95,14 +107,14 @@ export function missingTranslation(
   item: TranslatableItem,
   current: unknown,
   locales: string[],
+  fields: TranslationFields = CARTA_FIELDS,
 ): boolean {
-  const t = sanitizeTranslations(current, locales);
+  const t = sanitizeTranslations(current, locales, fields);
   return locales.some((locale) => {
     const e = t[locale];
     return (
-      !e?.name ||
-      (!!item.description?.trim() && !e.description) ||
-      (item.labels ?? []).some((l) => !e.labels?.[l])
+      Object.entries(item.fields).some(([f, v]) => !!v?.trim() && !e?.[f]) ||
+      (item.labels ?? []).some((l) => !e?.labels?.[l])
     );
   });
 }
@@ -120,13 +132,16 @@ export function translationPrompt(
     `Traduces la carta de un restaurante desde el ${LANGUAGE_NAMES[sourceLocale] ?? sourceLocale} a: ${targets}.`,
     "Tono de carta de restaurante, breve y natural. No inventes ni añadas nada.",
     "Respeta nombres propios, marcas, denominaciones de origen y nombres de vinos o bebidas: esos no se traducen.",
-    'Responde SOLO con JSON: {"<key>": {"<idioma>": {"name": "...", "description": "...", "labels": {"<etiqueta original>": "<traducida>"}}}}.',
-    "Incluye description solo si el original la tiene, y labels solo con las etiquetas recibidas.",
+    'Responde SOLO con JSON: {"<key>": {"<idioma>": {"<campo>": "...", "labels": {"<etiqueta original>": "<traducida>"}}}}, con los mismos campos que el original.',
+    "Incluye labels solo con las etiquetas recibidas. En los campos HTML conserva exactamente las etiquetas y traduce solo el texto.",
   ].join("\n");
   const payload = items.map((i) => ({
     key: i.key,
-    name: i.name,
-    ...(i.description?.trim() ? { description: i.description.trim() } : {}),
+    ...Object.fromEntries(
+      Object.entries(i.fields)
+        .map(([f, v]) => [f, v?.trim()])
+        .filter(([, v]) => !!v),
+    ),
     ...(i.labels?.length ? { labels: i.labels } : {}),
   }));
   return { system, user: JSON.stringify(payload) };
@@ -137,6 +152,7 @@ export function parseTranslationResponse(
   content: string,
   keys: string[],
   locales: string[],
+  fields: TranslationFields = CARTA_FIELDS,
 ): Map<string, Translations> {
   const json = content
     .trim()
@@ -148,7 +164,7 @@ export function parseTranslationResponse(
     return result;
   }
   for (const key of keys) {
-    const t = sanitizeTranslations(parsed[key], locales);
+    const t = sanitizeTranslations(parsed[key], locales, fields);
     if (Object.keys(t).length) {
       result.set(key, t);
     }

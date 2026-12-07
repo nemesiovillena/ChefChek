@@ -92,6 +92,8 @@ export interface PosFamily {
 
 export interface PosCatalogFilter {
   q?: string;
+  /** P = plato, M = menú. */
+  type?: 'P' | 'M';
   soldWithinDays?: number;
   unsoldForDays?: number;
   includeExcludedFamilies?: boolean;
@@ -231,11 +233,16 @@ export function useTranslateWebText() {
 }
 
 /** Traduce y guarda lo que falta de toda la carta (sin pisar lo escrito a mano). */
+/** Traduce lo que falta en la carta y en los menús de la web. */
 export function useTranslateMissing() {
-  const invalidate = useInvalidateCarta();
+  const qc = useQueryClient();
   return useMutation<{ translated: number; remaining: number }, Error, void>({
     mutationFn: async () => (await apiClient.post(`${BASE}/translate-missing`)).data,
-    onSuccess: invalidate,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['web-carta'] }),
+        qc.invalidateQueries({ queryKey: ['web-menus'] }),
+      ]),
   });
 }
 
