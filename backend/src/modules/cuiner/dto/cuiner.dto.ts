@@ -235,6 +235,45 @@ export class CatalogArticleSupplierDto {
   ultImporteUC?: boolean | null;
 }
 
+/** PVP con IVA de cada tarifa de la carta del TPV. */
+export class CatalogDishPricesDto {
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  mesas?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  barra?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  terraza?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  domicilio?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  llevar?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  otra?: number | null;
+}
+
 export class CatalogDishDto {
   /** P plato, I ingrediente/modificador, M menú (el código depende del tipo). */
   @IsIn(["P", "I", "M"])
@@ -252,6 +291,32 @@ export class CatalogDishDto {
   @IsString()
   @MaxLength(200)
   familia?: string | null;
+
+  /** PVP con IVA por tarifa de la carta vigente. Un conector antiguo no lo envía. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CatalogDishPricesDto)
+  precios?: CatalogDishPricesDto;
+
+  /** El precio es por kilo. */
+  @IsOptional()
+  @IsBoolean()
+  peso?: boolean;
+
+  /** Precio libre: se fija al cobrar. */
+  @IsOptional()
+  @IsBoolean()
+  precioLibre?: boolean;
+
+  /** Oculto en el TPV. */
+  @IsOptional()
+  @IsBoolean()
+  ocultar?: boolean;
+
+  /** false: el código ya no está en la carta vigente (solo quedan filas antiguas). */
+  @IsOptional()
+  @IsBoolean()
+  enCarta?: boolean;
 }
 
 /** Lotes acotados: el conector trocea catálogos grandes (≈3.000 artículos). */

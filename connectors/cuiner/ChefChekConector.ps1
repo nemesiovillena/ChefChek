@@ -388,10 +388,17 @@ FROM ArticulosProv WHERE Empresa = @empresa
   # Un código tiene varias filas (cartas guardadas en distintas fechas) y el
   # TPV lo renombra o lo reutiliza: nombre y familia salen de la fila más
   # reciente, no de MAX(), que elegía por orden alfabético un nombre antiguo.
+  # La carta se vuelca entera cada mañana: un código cuya fila más reciente es
+  # de un volcado anterior ya no está en la carta vigente (EnCarta = 0).
   $dishes = foreach ($r in (Invoke-SqlQuery $Conn @'
-SELECT Tipo, Codigo, Descripcion, Familias
+SELECT Tipo, Codigo, Descripcion, Familias,
+  PVPMesas, PVPBarra, PVPTerraza, PVPADomicilio, PVPParaLlevar, PVPOtra,
+  ISNULL(Peso, 0) AS Peso, ISNULL(PrecioLibre, 0) AS PrecioLibre, ISNULL(Ocultar, 0) AS Ocultar,
+  CASE WHEN ActFecha >= (SELECT CAST(MAX(ActFecha) AS date) FROM CartasLin WHERE Empresa = @empresa AND Centro = @centro)
+       THEN 1 ELSE 0 END AS EnCarta
 FROM (
-  SELECT Tipo, Codigo, Descripcion, Familias,
+  SELECT Tipo, Codigo, Descripcion, Familias, ActFecha,
+    PVPMesas, PVPBarra, PVPTerraza, PVPADomicilio, PVPParaLlevar, PVPOtra, Peso, PrecioLibre, Ocultar,
     ROW_NUMBER() OVER (PARTITION BY Tipo, Codigo ORDER BY ActFecha DESC, Id_CartasLin DESC) AS Orden
   FROM CartasLin
   WHERE Empresa = @empresa AND Centro = @centro AND Tipo IN ('P', 'I', 'M') AND ISNULL(Baja, 0) = 0
@@ -402,7 +409,16 @@ WHERE Orden = 1
     if ($code -notmatch $CodePattern) { $skipped++; continue }
     $name = Get-Value $r 'Descripcion'; if (-not $name) { $name = $code }
     # Familia de la carta como ruta «NIVEL1-NIVEL2-NIVEL3»: la usan los informes de ventas.
-    @{ tipo = (Get-Value $r 'Tipo'); producto = $code; nombre = $name; familia = (Get-Value $r 'Familias') }
+    # PVP con IVA de cada tarifa: la web muestra el de mesas.
+    $precios = @{}
+    foreach ($t in @(@('mesas', 'PVPMesas'), @('barra', 'PVPBarra'), @('terraza', 'PVPTerraza'),
+                     @('domicilio', 'PVPADomicilio'), @('llevar', 'PVPParaLlevar'), @('otra', 'PVPOtra'))) {
+      $v = Get-Value $r $t[1]
+      if ($null -ne $v) { $precios[$t[0]] = [double]$v }
+    }
+    @{ tipo = (Get-Value $r 'Tipo'); producto = $code; nombre = $name; familia = (Get-Value $r 'Familias');
+       precios = $precios; peso = [bool](Get-Value $r 'Peso'); precioLibre = [bool](Get-Value $r 'PrecioLibre');
+       ocultar = [bool](Get-Value $r 'Ocultar'); enCarta = [bool](Get-Value $r 'EnCarta') }
   }
   Send-InChunks $Cfg 'dishes' @($dishes)
 
