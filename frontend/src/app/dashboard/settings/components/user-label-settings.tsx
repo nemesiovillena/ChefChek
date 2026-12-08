@@ -3,11 +3,12 @@
 import { Tag } from 'lucide-react';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { ZebraPrinterStatus } from './zebra-printer-status';
+import { LabelFormatPicker } from './label-format-picker';
 
 /**
  * Configuración para el rol Usuario: solo la impresora de etiquetas (comprobar
- * que Zebra Browser Print la reconoce, elegirla y sacar una prueba). Medidas
- * de rollo y formato no aparecen: guardarlas está reservado a ADMIN.
+ * que Zebra Browser Print la reconoce, elegirla y sacar una prueba) y el
+ * formato del rollo puesto. Las medidas de los rollos son solo de ADMIN.
  */
 export function UserLabelSettings() {
   const { isEnabled } = useModules();
@@ -22,7 +23,10 @@ export function UserLabelSettings() {
             <h2 className="text-xl font-semibold">Etiquetas</h2>
           </div>
           {isEnabled('etiquetado') ? (
-            <ZebraPrinterStatus />
+            <>
+              <LabelFormatPicker />
+              <ZebraPrinterStatus />
+            </>
           ) : (
             <p className="mt-2 text-sm text-text-muted">No hay nada que configurar.</p>
           )}
