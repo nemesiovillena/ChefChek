@@ -29,6 +29,7 @@ import {
 } from "../../guards/section-access.guard";
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
+import { StockUnitReviewService } from "./stock-unit-review.service";
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
@@ -38,6 +39,7 @@ import {
   InventoryCountDto,
   StockQueryDto,
   TransferStockDto,
+  ConfirmStockUnitsDto,
 } from "./dto/almacenes.dto";
 
 @ApiTags("Almacenes")
@@ -49,7 +51,33 @@ export class AlmacenesController {
   constructor(
     private readonly warehousesService: WarehousesService,
     private readonly inventoryService: InventoryService,
+    private readonly stockUnitReviewService: StockUnitReviewService,
   ) {}
+
+  // Revisión de unidades del stock (antes de las rutas con :id)
+  @Get("revisar-unidades")
+  @ApiOperation({ summary: "Artículos con dudas en la unidad de su stock" })
+  async listStockUnitReview(@Req() req: any) {
+    return this.stockUnitReviewService.list(req.tenantId);
+  }
+
+  @Get("revisar-unidades/resumen")
+  @ApiOperation({ summary: "Cuántos artículos tienen dudas de unidades" })
+  async countStockUnitReview(@Req() req: any) {
+    return this.stockUnitReviewService.count(req.tenantId);
+  }
+
+  @Post("revisar-unidades/:productId")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Confirmar el stock de un artículo en su unidad" })
+  @ApiParam({ name: "productId" })
+  async confirmStockUnits(
+    @Req() req: any,
+    @Param("productId") productId: string,
+    @Body() dto: ConfirmStockUnitsDto,
+  ) {
+    return this.stockUnitReviewService.confirm(req.tenantId, productId, dto);
+  }
 
   // Gestión de Almacenes
   @Post()

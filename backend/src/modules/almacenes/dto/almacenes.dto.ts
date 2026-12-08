@@ -11,7 +11,9 @@ import {
   MaxLength,
   IsPositive,
   IsIn,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 
 // DTO para crear almacén
 export class CreateWarehouseDto {
@@ -211,4 +213,21 @@ export class TransferStockDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+export class ConfirmStockUnitRowDto {
+  // Fila de stock (artículo en un almacén)
+  @IsString()
+  stockId: string;
+
+  // Cantidad en la unidad de referencia del artículo
+  @IsNumber()
+  quantity: number;
+}
+
+export class ConfirmStockUnitsDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ConfirmStockUnitRowDto)
+  rows: ConfirmStockUnitRowDto[];
 }

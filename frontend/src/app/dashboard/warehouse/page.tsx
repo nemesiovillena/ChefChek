@@ -29,13 +29,16 @@ import {
   Star,
   ArrowLeftRight,
   ClipboardList,
+  Scale,
 } from 'lucide-react';
 import InventoryTab from './components/inventory-tab';
+import StockUnitReviewTab from './components/stock-unit-review-tab';
+import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import TransferStockPanel from './components/transfer-stock-panel';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
-const TAB_IDS = ['almacenes', 'movimientos', 'inventarios'] as const;
+const TAB_IDS = ['almacenes', 'movimientos', 'inventarios', 'revisar'] as const;
 
 export const dynamic = 'force-dynamic';
 export default function WarehousePage() {
@@ -58,6 +61,7 @@ export default function WarehousePage() {
 
   // Pestaña en la URL (?tab=…) para poder enlazarla y que sobreviva a recargar.
   const searchParams = useSearchParams();
+  const { data: pendingUnitReview = 0 } = useStockUnitReviewCount();
   const tabIndex = TAB_IDS.indexOf(searchParams.get('tab') as (typeof TAB_IDS)[number]);
   const currentStep = tabIndex === -1 ? 0 : tabIndex;
   const setCurrentStep = (index: number) =>
@@ -90,6 +94,7 @@ export default function WarehousePage() {
     { title: 'Almacenes', icon: Warehouse },
     { title: 'Movimientos', icon: Package },
     { title: 'Inventarios', icon: ClipboardList },
+    { title: 'Revisar', icon: Scale },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -516,6 +521,9 @@ export default function WarehousePage() {
       case 2:
         return <InventoryTab warehouses={warehouses} />;
 
+      case 3:
+        return <StockUnitReviewTab />;
+
       default:
         return null;
     }
@@ -546,9 +554,14 @@ export default function WarehousePage() {
                   : 'border-transparent text-text-muted hover:border-line hover:text-text-default'
               }`}
             >
-              {/* Sin icono en móvil: así caben las tres pestañas. */}
+              {/* Sin icono en móvil: así caben las pestañas. */}
               <step.icon className="hidden sm:block h-4 w-4" />
               {step.title}
+              {index === 3 && pendingUnitReview > 0 && (
+                <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs text-warning">
+                  {pendingUnitReview}
+                </span>
+              )}
             </button>
           );
         })}
