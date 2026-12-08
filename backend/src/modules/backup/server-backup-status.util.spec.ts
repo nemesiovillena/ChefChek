@@ -46,13 +46,13 @@ describe("evaluateServerBackups", () => {
     expect(report).toMatchObject({ state: "MISSING", lastGoodAt: null });
   });
 
-  it("STALE solo cuando pasan más de 26 horas", () => {
-    const files = [dump(9)];
+  it("STALE solo cuando pasan más de 8 horas", () => {
+    const files = [dump(10)];
     expect(
-      evaluateServerBackups(files, new Date("2026-12-10T05:30:00Z")).state,
+      evaluateServerBackups(files, new Date("2026-12-10T11:30:00Z")).state,
     ).toBe("OK");
     expect(
-      evaluateServerBackups(files, new Date("2026-12-10T05:30:01Z")).state,
+      evaluateServerBackups(files, new Date("2026-12-10T11:30:01Z")).state,
     ).toBe("STALE");
   });
 

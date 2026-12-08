@@ -35,7 +35,7 @@ export class SuperadminBackupController {
     private readonly serverBackups: ServerBackupMonitorService,
   ) {}
 
-  /** Estado e historial de la copia diaria del servidor. */
+  /** Estado e historial de la copia automática del servidor. */
   @Get("server-status")
   async serverStatus() {
     return { success: true, data: await this.serverBackups.getHistory() };
