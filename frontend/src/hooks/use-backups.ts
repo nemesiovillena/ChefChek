@@ -50,7 +50,7 @@ export interface ServerBackupStatus {
   copies?: { createdAt: string; sizeBytes: number; normalSize: boolean }[];
 }
 
-/** Estado de la copia diaria del servidor (OWNER/ADMIN; con historial, SUPERADMIN). */
+/** Estado de la copia automática del servidor (OWNER/ADMIN; con historial, SUPERADMIN). */
 export function useServerBackupStatus(baseUrl: string, enabled: boolean) {
   return useApiQuery<ServerBackupStatus>(['server-backup-status', baseUrl], `${baseUrl}/server-status`, {
     enabled,

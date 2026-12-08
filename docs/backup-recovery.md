@@ -92,9 +92,9 @@ Checksums:
 ### Objetivos de Recuperación
 
 #### RPO (Recovery Point Objective)
-- **Máxima pérdida de datos aceptable**: 24 horas
-- **Implementación**: Backup diario + WAL archiving
-- **Nota**: Con WAL archiving, RPO real puede ser ~minutes
+- **Máxima pérdida de datos aceptable**: 6 horas (copia del servidor cada 6 h; ver `docs/deployment.md`)
+- **Implementación actual**: volcado `pg_dump` cada 6 h, sin WAL archiving
+- **Nota**: Con WAL archiving el RPO bajaría a minutos; no está implantado
 
 #### RTO (Recovery Time Objective)
 - **Tiempo máximo de downtime**: 2 horas

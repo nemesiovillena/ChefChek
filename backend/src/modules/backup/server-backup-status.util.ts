@@ -1,9 +1,9 @@
-/** Carpeta de Bunny donde el script del servidor deja el volcado diario. */
+/** Carpeta de Bunny donde el script del servidor deja sus volcados. */
 export const SERVER_DUMPS_FOLDER = "server-pg-dumps";
 
 const HOUR_MS = 60 * 60 * 1000;
-/** La copia es diaria: 26 h dejan margen a un retraso puntual. */
-export const MAX_COPY_AGE_MS = 26 * HOUR_MS;
+/** El servidor copia cada 6 h: 8 h dejan margen a un retraso puntual. */
+export const MAX_COPY_AGE_MS = 8 * HOUR_MS;
 /** Una copia que pesa menos del 70 % de lo habitual se considera anómala. */
 export const MIN_SIZE_RATIO = 0.7;
 /** Copias normales anteriores que definen el tamaño habitual. */
