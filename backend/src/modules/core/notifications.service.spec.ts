@@ -243,7 +243,13 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+          type: {
+            notIn: [
+              "SERVER_BACKUP",
+              "BACKUP_DESTINATION",
+              "SICTED_CLOSED_DAY_PUNCH",
+            ],
+          },
         },
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -265,7 +271,13 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+          type: {
+            notIn: [
+              "SERVER_BACKUP",
+              "BACKUP_DESTINATION",
+              "SICTED_CLOSED_DAY_PUNCH",
+            ],
+          },
           userId: "user-1",
         },
         orderBy: { createdAt: "desc" },
@@ -281,7 +293,13 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+          type: {
+            notIn: [
+              "SERVER_BACKUP",
+              "BACKUP_DESTINATION",
+              "SICTED_CLOSED_DAY_PUNCH",
+            ],
+          },
         },
         orderBy: { createdAt: "desc" },
         take: 10,
@@ -304,7 +322,13 @@ describe("NotificationsService", () => {
       expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
         where: {
           tenantId: "tenant-1",
-          type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+          type: {
+            notIn: [
+              "SERVER_BACKUP",
+              "BACKUP_DESTINATION",
+              "SICTED_CLOSED_DAY_PUNCH",
+            ],
+          },
           NOT: {
             OR: [
               { type: { in: ["PRICE_CHANGE", "PRICE_AGREEMENT_DEVIATION"] } },
@@ -594,7 +618,13 @@ describe("NotificationsService", () => {
         expect(mockPrismaService.alert.findMany).toHaveBeenCalledWith({
           where: {
             tenantId: "tenant-1",
-            type: { notIn: ["SERVER_BACKUP", "BACKUP_DESTINATION"] },
+            type: {
+              notIn: [
+                "SERVER_BACKUP",
+                "BACKUP_DESTINATION",
+                "SICTED_CLOSED_DAY_PUNCH",
+              ],
+            },
           },
           orderBy: { createdAt: "desc" },
           take: 50,

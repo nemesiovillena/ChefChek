@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, Circle, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
-import { useSictedMyAreas, useSictedRunsToday } from '@/hooks/use-sicted';
+import { useSictedMyAreas, useSictedRunsToday, useSictedTodayStatus } from '@/hooks/use-sicted';
 import {
   CHECKLIST_FREQUENCIES,
   CHECKLIST_MODE_LABELS,
@@ -15,6 +15,7 @@ import {
   type ChecklistRunSummary,
 } from '@/lib/sicted-types';
 import { SictedRunChecklist } from '../components/sicted-run-checklist';
+import { SictedClosedDayCard, SictedOpenedTodayStrip } from '../components/sicted-closed-day-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ export default function SictedHoyPage() {
   const { isLoading: authLoading } = useAuth();
   const { data: runs, isLoading } = useSictedRunsToday();
   const { data: myAreas, isLoading: areasLoading } = useSictedMyAreas();
+  const { data: todayStatus, isLoading: statusLoading } = useSictedTodayStatus();
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [showAllAreas, setShowAllAreas] = useState(false);
   // Última hoja guardada a medias: el aviso sigue en la lista hasta cerrarlo o abrir otra hoja.
@@ -49,7 +51,7 @@ export default function SictedHoyPage() {
     setSelectedRunId(runId);
   };
 
-  if (authLoading || isLoading || areasLoading) {
+  if (authLoading || isLoading || areasLoading || statusLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-[var(--primary)]" />
@@ -136,7 +138,11 @@ export default function SictedHoyPage() {
         />
       )}
 
-      {visibleRuns.length === 0 ? (
+      {todayStatus && <SictedOpenedTodayStrip status={todayStatus} />}
+
+      {todayStatus?.closed ? (
+        <SictedClosedDayCard />
+      ) : visibleRuns.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-[var(--outline-variant)] p-10 text-center text-[var(--on-surface-variant)]">
           {filterByArea ? 'No hay hojas pendientes en tus áreas.' : 'No hay hojas pendientes.'}
         </div>

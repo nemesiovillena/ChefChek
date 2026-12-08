@@ -47,3 +47,10 @@ export class JustifyClosedDayRunsDto {
   @IsString()
   supervisorUserId?: string;
 }
+
+export class OpenTodayDto {
+  /** Quién abre, si la sesión es una cuenta compartida. */
+  @IsOptional()
+  @IsString()
+  performedByUserId?: string;
+}

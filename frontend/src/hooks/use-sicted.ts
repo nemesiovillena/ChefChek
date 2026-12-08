@@ -10,6 +10,7 @@ import type {
   ChecklistRunSummary,
   ChecklistTemplate,
   ChecklistTemplateInput,
+  ChecklistTodayStatus,
 } from '@/lib/sicted-types';
 
 const BASE_URL = '/v1/sicted/checklists';
@@ -19,6 +20,7 @@ const RUNS_KEY = 'sicted-runs';
 const RUN_KEY = 'sicted-run';
 const PERFORMERS_KEY = 'sicted-performers';
 const MY_AREAS_KEY = 'sicted-my-areas';
+const TODAY_STATUS_KEY = 'sicted-today-status';
 
 // Cada consulta de las hojas de hoy también las genera si faltan (escribe en
 // BD): 5 min bastan para el cambio de jornada sin cargar el servidor.
@@ -116,6 +118,42 @@ export function useSictedRunsToday(enabled = true) {
     enabled,
     refetchInterval: RUNS_TODAY_REFRESH_MS,
     refetchOnWindowFocus: 'always',
+  });
+}
+
+/** Si hoy figura de cierre: se refresca a la par que las hojas de hoy. */
+export function useSictedTodayStatus() {
+  return useQuery<ChecklistTodayStatus, Error>({
+    queryKey: [TODAY_STATUS_KEY],
+    queryFn: async () => (await apiClient.get(`${BASE_URL}/today-status`)).data,
+    refetchInterval: RUNS_TODAY_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
+  });
+}
+
+/** Abrir o cerrar hoy cambia qué hojas salen: se recargan las dos consultas. */
+function useInvalidateToday() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: [TODAY_STATUS_KEY] });
+    queryClient.invalidateQueries({ queryKey: [RUNS_TODAY_KEY] });
+  };
+}
+
+/** «Hoy abrimos»: en una cuenta compartida hay que decir quién abre. */
+export function useOpenSictedToday() {
+  const invalidate = useInvalidateToday();
+  return useMutation<ChecklistTodayStatus, Error, { performedByUserId?: string }>({
+    mutationFn: async (data) => (await apiClient.post(`${BASE_URL}/today-open`, data)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useUndoOpenSictedToday() {
+  const invalidate = useInvalidateToday();
+  return useMutation<ChecklistTodayStatus, Error, void>({
+    mutationFn: async () => (await apiClient.delete(`${BASE_URL}/today-open`)).data,
+    onSuccess: invalidate,
   });
 }
 

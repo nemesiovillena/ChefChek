@@ -1,6 +1,7 @@
 import { WebSocketModule } from "../../websocket/websocket.module";
 import { Module } from "@nestjs/common";
 import { PrismaModule } from "../../common/services/prisma.module";
+import { ChecklistsModule } from "../checklists/checklists.module";
 import { AuthModule } from "../auth/auth.module";
 import { LocationsService } from "../compras/services/locations.service";
 import { EmployeesController } from "./employees.controller";
@@ -54,6 +55,7 @@ import { AgreementExtractionService } from "./services/agreement-extraction.serv
     AiAssistantModule,
     AiAssistantConfigModule,
     RecipeCaptureConfigModule,
+    ChecklistsModule,
   ],
   controllers: [
     EmployeesController,
