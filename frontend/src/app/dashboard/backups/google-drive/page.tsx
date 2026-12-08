@@ -9,7 +9,7 @@ import { useNotification } from '@/components/notification-system';
 import { useCompleteGoogleDrive } from '@/hooks/use-backup-destinations';
 import { useMountEffect } from '@/hooks/use-mount-effect';
 
-const SETTINGS_URL = '/dashboard/settings#copias-seguridad';
+const BACKUPS_URL = '/dashboard/backups#copias-propias';
 
 /**
  * Vuelta de Google tras dar permiso a Drive. Envía el código al backend con la
@@ -61,7 +61,7 @@ function CompleteConnection() {
       .mutateAsync({ code, state })
       .then(() => {
         notify({ type: 'success', title: 'Google Drive conectado: la prueba ha funcionado', message: '' });
-        router.replace(SETTINGS_URL);
+        router.replace(BACKUPS_URL);
       })
       .catch((e: Error) => setError(e.message));
   });
@@ -72,7 +72,7 @@ function CompleteConnection() {
       <p role="alert" className="rounded-lg bg-[var(--error-container)] p-3 text-sm text-[var(--on-error-container)]">
         {error}
       </p>
-      <Link href={SETTINGS_URL} className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--primary)]">
+      <Link href={BACKUPS_URL} className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--primary)]">
         Volver a Copias de seguridad
       </Link>
     </div>

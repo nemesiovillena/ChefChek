@@ -46,10 +46,13 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
       },
       backupDestination: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
+        updateMany: jest.fn(),
         delete: jest.fn(),
       },
+      $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
       backupDestinationUpload: {
         findMany: jest.fn().mockResolvedValue([]),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -112,6 +115,22 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
     bunny.isChefChekZone.mockReturnValue(true);
     await expect(connect()).rejects.toThrow("es de ChefChek");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("no conecta Bunny si las copias ya van a Google Drive", async () => {
+    prisma.backupDestination.findFirst.mockResolvedValue({
+      provider: "GOOGLE_DRIVE",
+    });
+    await expect(connect()).rejects.toThrow(
+      "Ya guardas las copias en Google Drive",
+    );
+    expect(prisma.backupDestination.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: "t1", provider: { not: "BUNNY" } },
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prisma.backupDestination.upsert).not.toHaveBeenCalled();
   });
 
   it("exige una clave confirmada antes de conectar", async () => {
@@ -212,6 +231,23 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
         "t1",
         "u1",
         "KEY_CREATED",
+      );
+    });
+
+    it("con la clave nueva, la próxima copia vuelve a subir las imágenes", async () => {
+      prisma.backupEncryptionKey.findUnique.mockResolvedValue({
+        pendingRecipient: recipient,
+        confirmedAt: new Date(),
+      });
+      await service.confirmKey("t1", "u1", recipient);
+      expect(prisma.backupDestination.updateMany).toHaveBeenCalledWith({
+        where: { tenantId: "t1" },
+        data: { filesFingerprint: null },
+      });
+      expect(alerts.configChanged).toHaveBeenCalledWith(
+        "t1",
+        "u1",
+        "KEY_REPLACED",
       );
     });
   });
