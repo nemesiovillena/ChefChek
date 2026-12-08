@@ -117,7 +117,7 @@ export class ChecklistRunService {
         computePeriodKey(workday, f),
       ),
     });
-    return runs.filter(
+    const current = runs.filter(
       (run) =>
         run.template.frequency === "DAILY" ||
         run.status === "OPEN" ||
@@ -125,6 +125,51 @@ export class ChecklistRunService {
           computePeriodKey(checklistWorkdayInstant(run.closedAt), "DAILY") ===
             todayKey),
     );
+    const issuesByRun = await this.countItemsWithIssuesByRun(
+      current.map((r) => r.id),
+    );
+    return current.map((run) => ({
+      ...run,
+      issuesCount: issuesByRun.get(run.id) ?? 0,
+    }));
+  }
+
+  /**
+   * Tareas cuya marca vigente es «mal» o una medida fuera de rango, por hoja.
+   * Cuenta la última marca de cada tarea: si se corrige a «bien», deja de
+   * avisarse. Solo para las hojas de hoy (pocas), no para el histórico.
+   */
+  private async countItemsWithIssuesByRun(
+    runIds: string[],
+  ): Promise<Map<string, number>> {
+    if (runIds.length === 0) {
+      return new Map();
+    }
+    const entries = await this.prisma.checklistEntry.findMany({
+      where: { runId: { in: runIds } },
+      select: {
+        runId: true,
+        itemId: true,
+        recordedAt: true,
+        outcome: true,
+        withinRange: true,
+      },
+    });
+    const latest = new Map<string, (typeof entries)[number]>();
+    for (const entry of entries) {
+      const key = `${entry.runId}:${entry.itemId}`;
+      const prev = latest.get(key);
+      if (!prev || entry.recordedAt >= prev.recordedAt) {
+        latest.set(key, entry);
+      }
+    }
+    const counts = new Map<string, number>();
+    for (const entry of latest.values()) {
+      if (entry.outcome === "BAD" || entry.withinRange === false) {
+        counts.set(entry.runId, (counts.get(entry.runId) ?? 0) + 1);
+      }
+    }
+    return counts;
   }
 
   async listRuns(

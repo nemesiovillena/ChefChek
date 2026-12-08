@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, Circle, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
-import { useSictedMyAreas, useSictedRunsToday, useSictedTodayStatus } from '@/hooks/use-sicted';
+import { useSictedMyAreas, useSictedRunsToday, useSictedStatus, useSictedTodayStatus } from '@/hooks/use-sicted';
 import {
   CHECKLIST_FREQUENCIES,
   CHECKLIST_MODE_LABELS,
+  canManageSicted,
+  makeAreaFilter,
   formatPeriodKey,
   missingRequiredItems,
   type ChecklistFrequency,
@@ -16,6 +18,7 @@ import {
 } from '@/lib/sicted-types';
 import { SictedRunChecklist } from '../components/sicted-run-checklist';
 import { SictedClosedDayCard, SictedOpenedTodayStrip } from '../components/sicted-closed-day-card';
+import { SictedAlertsList } from '../components/sicted-alerts-list';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,12 +40,15 @@ const PERIOD_SECTION_TITLES: Record<ChecklistFrequency, string> = {
  */
 export default function SictedHoyPage() {
   const router = useRouter();
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  // La portada SICTED es de gestión: el resto del equipo vuelve al dashboard.
+  const canManage = canManageSicted(user?.role);
   const { data: runs, isLoading } = useSictedRunsToday();
   const { data: myAreas, isLoading: areasLoading } = useSictedMyAreas();
   const { data: todayStatus, isLoading: statusLoading } = useSictedTodayStatus();
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [showAllAreas, setShowAllAreas] = useState(false);
+  const { overdue, withIssues } = useSictedStatus(true, { allAreas: showAllAreas });
   // Última hoja guardada a medias: el aviso sigue en la lista hasta cerrarlo o abrir otra hoja.
   const [partialRun, setPartialRun] = useState<ChecklistRunDetail | null>(null);
 
@@ -84,11 +90,9 @@ export default function SictedHoyPage() {
     );
   }
 
-  // El área de la hoja es texto libre en el Plan: se compara sin espacios ni mayúsculas.
-  const normalizeArea = (area: string) => area.trim().toLocaleLowerCase('es');
-  const ownAreas = new Set((myAreas ?? []).map(normalizeArea));
-  const filterByArea = ownAreas.size > 0 && !showAllAreas;
-  const visibleRuns = (runs ?? []).filter((run) => !filterByArea || ownAreas.has(normalizeArea(run.template.area)));
+  const hasOwnAreas = (myAreas ?? []).length > 0;
+  const filterByArea = hasOwnAreas && !showAllAreas;
+  const visibleRuns = (runs ?? []).filter(makeAreaFilter(showAllAreas ? [] : myAreas));
   const pending = visibleRuns.filter((run) => run.status === 'OPEN');
   const done = visibleRuns.filter((run) => run.status !== 'OPEN');
   const pendingSections = CHECKLIST_FREQUENCIES.map((frequency) => ({
@@ -105,18 +109,18 @@ export default function SictedHoyPage() {
     <div className="px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 pt-8">
       <button
         type="button"
-        onClick={() => router.push('/dashboard/sicted')}
+        onClick={() => router.push(canManage ? '/dashboard/sicted' : '/dashboard')}
         className="mb-4 flex min-h-[40px] items-center gap-2 text-[var(--on-surface-variant)]"
       >
         <ArrowLeft className="h-4 w-4" />
-        Volver a SICTED
+        {canManage ? 'Volver a SICTED' : 'Volver al dashboard'}
       </button>
       <h2 className="font-headline-lg text-headline-lg text-primary mb-1">Hojas</h2>
       <p className="mb-1 text-sm font-medium first-letter:uppercase text-[var(--on-surface)]">
         {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
 
-      {ownAreas.size > 0 && (
+      {hasOwnAreas && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-[var(--on-surface-variant)]">
           <span>{showAllAreas ? 'Todas las áreas' : `Tus áreas: ${(myAreas ?? []).join(', ')}`}</span>
           <button
@@ -139,6 +143,10 @@ export default function SictedHoyPage() {
       )}
 
       {todayStatus && <SictedOpenedTodayStrip status={todayStatus} />}
+
+      <div className="mt-4">
+        <SictedAlertsList overdue={overdue} withIssues={withIssues} onOpenToday={openRun} />
+      </div>
 
       {todayStatus?.closed ? (
         <SictedClosedDayCard />

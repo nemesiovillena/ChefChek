@@ -12,6 +12,7 @@ import type {
   ChecklistTemplateInput,
   ChecklistTodayStatus,
 } from '@/lib/sicted-types';
+import { makeAreaFilter } from '@/lib/sicted-types';
 
 const BASE_URL = '/v1/sicted/checklists';
 const TEMPLATES_KEY = 'sicted-templates';
@@ -158,10 +159,11 @@ export function useUndoOpenSictedToday() {
 }
 
 /** Áreas que le tocan al usuario por su ficha de puesto; vacío = ve todas (encargados, sin puesto). */
-export function useSictedMyAreas() {
+export function useSictedMyAreas(enabled = true) {
   return useQuery<string[], Error>({
     queryKey: [MY_AREAS_KEY],
     queryFn: async () => (await apiClient.get(`${BASE_URL}/my-areas`)).data,
+    enabled,
   });
 }
 
@@ -201,9 +203,11 @@ const OVERDUE_DAYS = 7;
 
 /**
  * Estado de SICTED para el dashboard y la portada: hojas de hoy (y cuántas faltan),
- * hojas terminadas sin validar de los últimos 30 días (no solo de hoy) y hojas vencidas sin completar.
+ * hojas terminadas sin validar de los últimos 30 días (no solo de hoy), hojas vencidas sin completar
+ * y hojas de hoy con tareas mal. Solo las de las áreas del puesto de la cuenta (Cocina no ve las de
+ * Sala); `allAreas` las enseña todas («Ver todas» en Hojas de hoy).
  */
-export function useSictedStatus(enabled = true) {
+export function useSictedStatus(enabled = true, { allAreas = false }: { allAreas?: boolean } = {}) {
   const { validationFrom, overdueFrom } = useMemo(
     () => ({ validationFrom: daysAgoIso(PENDING_VALIDATION_DAYS), overdueFrom: daysAgoIso(OVERDUE_DAYS) }),
     [],
@@ -211,15 +215,18 @@ export function useSictedStatus(enabled = true) {
   const today = useSictedRunsToday(enabled);
   const completed = useSictedRuns({ status: 'COMPLETED', from: validationFrom }, enabled);
   const overdue = useSictedRuns({ status: 'INCOMPLETE', closedFrom: overdueFrom }, enabled);
+  const myAreas = useSictedMyAreas(enabled);
 
-  const runsToday = today.data ?? [];
+  const inMyAreas = makeAreaFilter(allAreas ? [] : myAreas.data);
+  const runsToday = (today.data ?? []).filter(inMyAreas);
   return {
     runsToday,
     pendingToday: runsToday.filter((r) => r.status === 'OPEN'),
-    pendingValidation: (completed.data ?? []).filter((r) => r.snapshot.requiresSupervisor && !r.supervisedAt),
+    pendingValidation: (completed.data ?? []).filter((r) => r.snapshot.requiresSupervisor && !r.supervisedAt && inMyAreas(r)),
     // Justificada por el encargado = ya gestionada: deja de avisarse.
-    overdue: (overdue.data ?? []).filter((r) => !r.supervisedAt),
-    isLoading: today.isLoading || completed.isLoading || overdue.isLoading,
+    overdue: (overdue.data ?? []).filter((r) => !r.supervisedAt && inMyAreas(r)),
+    withIssues: runsToday.filter((r) => (r.issuesCount ?? 0) > 0),
+    isLoading: today.isLoading || completed.isLoading || overdue.isLoading || myAreas.isLoading,
   };
 }
 
