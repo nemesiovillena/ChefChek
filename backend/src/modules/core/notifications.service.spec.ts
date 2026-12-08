@@ -1,6 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import {
   NotificationsService,
+  MANAGER_ONLY_ALERT_TYPES,
   canSeeManagerAlerts,
 } from "./notifications.service";
 import { PrismaService } from "../../common/services/prisma.service";
@@ -244,11 +245,7 @@ describe("NotificationsService", () => {
         where: {
           tenantId: "tenant-1",
           type: {
-            notIn: [
-              "SERVER_BACKUP",
-              "BACKUP_DESTINATION",
-              "SICTED_CLOSED_DAY_PUNCH",
-            ],
+            notIn: [...MANAGER_ONLY_ALERT_TYPES],
           },
         },
         orderBy: { createdAt: "desc" },
@@ -272,11 +269,7 @@ describe("NotificationsService", () => {
         where: {
           tenantId: "tenant-1",
           type: {
-            notIn: [
-              "SERVER_BACKUP",
-              "BACKUP_DESTINATION",
-              "SICTED_CLOSED_DAY_PUNCH",
-            ],
+            notIn: [...MANAGER_ONLY_ALERT_TYPES],
           },
           userId: "user-1",
         },
@@ -294,11 +287,7 @@ describe("NotificationsService", () => {
         where: {
           tenantId: "tenant-1",
           type: {
-            notIn: [
-              "SERVER_BACKUP",
-              "BACKUP_DESTINATION",
-              "SICTED_CLOSED_DAY_PUNCH",
-            ],
+            notIn: [...MANAGER_ONLY_ALERT_TYPES],
           },
         },
         orderBy: { createdAt: "desc" },
@@ -323,11 +312,7 @@ describe("NotificationsService", () => {
         where: {
           tenantId: "tenant-1",
           type: {
-            notIn: [
-              "SERVER_BACKUP",
-              "BACKUP_DESTINATION",
-              "SICTED_CLOSED_DAY_PUNCH",
-            ],
+            notIn: [...MANAGER_ONLY_ALERT_TYPES],
           },
           NOT: {
             OR: [
@@ -619,11 +604,7 @@ describe("NotificationsService", () => {
           where: {
             tenantId: "tenant-1",
             type: {
-              notIn: [
-                "SERVER_BACKUP",
-                "BACKUP_DESTINATION",
-                "SICTED_CLOSED_DAY_PUNCH",
-              ],
+              notIn: [...MANAGER_ONLY_ALERT_TYPES],
             },
           },
           orderBy: { createdAt: "desc" },
