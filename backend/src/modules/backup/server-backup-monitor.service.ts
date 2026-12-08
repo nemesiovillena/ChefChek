@@ -29,23 +29,23 @@ const MESSAGES: Record<
   OK: {
     severity: "INFO",
     title: "Copias de seguridad: todo correcto",
-    message: "La última copia diaria es reciente y tiene un tamaño normal.",
+    message:
+      "La última copia del servidor es reciente y tiene un tamaño normal.",
   },
   MISSING: {
     severity: "ERROR",
-    title: "No se encuentra ninguna copia diaria",
-    message:
-      "No hay copias diarias de la base de datos. Avisa al soporte de ChefChek.",
+    title: "No se encuentra ninguna copia del servidor",
+    message: "No hay copias de la base de datos. Avisa al soporte de ChefChek.",
   },
   STALE: {
     severity: "ERROR",
-    title: "Falta la copia diaria",
+    title: "Falta la copia del servidor",
     message:
-      "La última copia de la base de datos tiene más de 26 horas. Avisa al soporte de ChefChek.",
+      "La última copia de la base de datos tiene más de 8 horas. Avisa al soporte de ChefChek.",
   },
   SMALL: {
     severity: "ERROR",
-    title: "Copia diaria más pequeña de lo normal",
+    title: "Copia del servidor más pequeña de lo normal",
     message:
       "La última copia de la base de datos podría estar incompleta. Avisa al soporte de ChefChek.",
   },
@@ -58,7 +58,7 @@ const MESSAGES: Record<
 };
 
 /**
- * Vigila el volcado diario del servidor. No puede avisar si se cae el servidor
+ * Vigila los volcados del servidor, uno cada 6 h. No puede avisar si se cae el servidor
  * entero: de eso se encarga el vigilante externo, al que aquí solo se le
  * comunica que una copia falta o es anómala.
  */

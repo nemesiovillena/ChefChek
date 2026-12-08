@@ -11,20 +11,20 @@ const STATES: Record<
   OK: {
     icon: CircleCheck,
     tone: NEUTRAL_TONE,
-    title: 'La copia diaria está al día',
+    title: 'La copia del servidor está al día',
     detail: 'Es reciente y tiene un tamaño normal. Esta comprobación no prueba a restaurarla.',
   },
   MISSING: {
     icon: CircleAlert,
     tone: ERROR_TONE,
-    title: 'No se encuentra ninguna copia diaria',
+    title: 'No se encuentra ninguna copia del servidor',
     detail: 'Avisa al soporte de ChefChek.',
   },
   STALE: {
     icon: CircleAlert,
     tone: ERROR_TONE,
-    title: 'Falta la copia diaria',
-    detail: 'La última tiene más de 26 horas. Avisa al soporte de ChefChek.',
+    title: 'Falta la copia del servidor',
+    detail: 'La última tiene más de 8 horas. Avisa al soporte de ChefChek.',
   },
   SMALL: {
     icon: CircleAlert,
@@ -41,7 +41,7 @@ const STATES: Record<
   DISABLED: {
     icon: CircleHelp,
     tone: NEUTRAL_TONE,
-    title: 'La copia diaria no se comprueba en este entorno',
+    title: 'La copia del servidor no se comprueba en este entorno',
     detail: 'El almacenamiento de copias no está configurado.',
   },
 };
@@ -50,7 +50,7 @@ export function formatBackupDate(iso: string): string {
   return new Date(iso).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-/** Estado de la copia diaria del servidor, con texto además de icono y color. */
+/** Estado de la copia automática del servidor, con texto además de icono y color. */
 export function ServerBackupStatusCard({ status }: { status: ServerBackupStatus }) {
   const { icon: Icon, tone, title, detail } = STATES[status.state];
   return (

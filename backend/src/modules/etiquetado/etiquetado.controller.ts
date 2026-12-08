@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Body,
   Controller,
   Get,
@@ -35,10 +36,12 @@ import { ListFoodLabelsDto } from "./dto/list-food-labels.dto";
 import { VoidFoodLabelDto } from "./dto/void-food-label.dto";
 import { RetireFoodLabelsDto } from "./dto/retire-food-labels.dto";
 import { UpdateEtiquetadoConfigDto } from "./dto/update-etiquetado-config.dto";
-import { SetDefaultLabelFormatDto } from "./dto/set-default-label-format.dto";
 import { EtiquetadoConfigService } from "./services/etiquetado-config.service";
 import { LabelPrintLogService } from "./services/label-print-log.service";
 import { CreateLabelPrintLogDto } from "./dto/create-label-print-log.dto";
+
+/** Roles que pueden cambiar el aviso de caducidad (APPCC). */
+const CONFIG_ADMIN_ROLES = ["ADMIN", "OWNER", "SUPERADMIN"];
 
 @ApiTags("Etiquetado")
 @ApiBearerAuth()
@@ -80,9 +83,22 @@ export class EtiquetadoController {
     return this.config.getConfig(req.tenantId);
   }
 
+  /**
+   * Rollos (medidas) y formato en uso los cambia cualquiera que use la
+   * etiquetadora: en cocina cambian de rollo con su propia cuenta. El aviso de
+   * caducidad afecta a APPCC y sigue siendo de administración.
+   */
   @Put("config")
-  @Roles("ADMIN")
+  @Roles("USER")
   async updateConfig(@Req() req: any, @Body() dto: UpdateEtiquetadoConfigDto) {
+    if (
+      dto.expiryWarningDays !== undefined &&
+      !CONFIG_ADMIN_ROLES.includes(req.user?.role)
+    ) {
+      throw new ForbiddenException(
+        "Solo administración puede cambiar el aviso de caducidad",
+      );
+    }
     if (
       dto.thermalProfiles === undefined &&
       dto.defaultFormat === undefined &&
@@ -118,26 +134,6 @@ export class EtiquetadoController {
         req.user.id,
       );
     }
-    return this.config.getConfig(req.tenantId);
-  }
-
-  /**
-   * Cambiar el formato de impresión al cambiar el rollo. Lo hace cocina con su
-   * propia cuenta, así que basta con poder emitir etiquetas; las medidas de
-   * los rollos siguen siendo solo de administración (PUT /config).
-   */
-  @Put("config/default-format")
-  @Roles("ADMIN", "USER")
-  @RequireSection("etiquetado.emit")
-  async setDefaultFormat(
-    @Req() req: any,
-    @Body() dto: SetDefaultLabelFormatDto,
-  ) {
-    await this.config.setDefaultFormat(
-      req.tenantId,
-      req.user.id,
-      dto.defaultFormat,
-    );
     return this.config.getConfig(req.tenantId);
   }
 

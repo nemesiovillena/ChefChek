@@ -43,7 +43,7 @@ export class BackupController {
     private readonly serverBackups: ServerBackupMonitorService,
   ) {}
 
-  /** Estado de la copia diaria del servidor, común a todos los restaurantes. */
+  /** Estado de la copia automática del servidor, común a todos los restaurantes. */
   @Get("server-status")
   @Roles("ADMIN", "OWNER")
   async serverStatus() {

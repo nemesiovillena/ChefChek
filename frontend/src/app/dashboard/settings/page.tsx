@@ -626,7 +626,7 @@ function FullSettingsPage() {
           <PushAlertsSection />
         </div>
 
-        {/* Copias de seguridad (OWNER/ADMIN): estado de la copia diaria */}
+        {/* Copias de seguridad (OWNER/ADMIN): estado de la copia del servidor */}
         <div id="copias-seguridad" className="scroll-mt-40 mt-6 empty:hidden">
           <BackupConfigSection />
         </div>

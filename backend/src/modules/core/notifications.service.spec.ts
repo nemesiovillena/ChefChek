@@ -322,7 +322,7 @@ describe("NotificationsService", () => {
   describe("avisos reservados a OWNER/ADMIN", () => {
     const backupAlert = {
       type: "SERVER_BACKUP",
-      title: "Falta la copia diaria",
+      title: "Falta la copia del servidor",
       message: "Aviso",
       severity: "ERROR",
     };
