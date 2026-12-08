@@ -264,7 +264,7 @@ export function ZebraPrinterStatus() {
         </p>
         <ol className="list-decimal space-y-0.5 pl-4">
           <li>Pon el rollo, centrado y con las guías ajustadas a su ancho, y cierra la tapa hasta el clic.</li>
-          <li>Elige su formato más arriba en esta página.</li>
+          <li>Elige su formato arriba y pulsa Guardar.</li>
           <li>
             Al imprimir, ChefChek ve que la impresora tiene la medida del otro rollo y la
             ajusta sola: sacará unas etiquetas en blanco y después la tuya.
