@@ -37,7 +37,7 @@ export function DashboardNotificationRow({
 
 /** Área de cada aviso según su origen: lo legal (SICTED, APPCC) va primero. */
 const NOTIFICATION_GROUPS: { label: string; entityTypes: string[] }[] = [
-  { label: 'Calidad y seguridad alimentaria', entityTypes: ['CHECKLIST_RUN', 'CHECKLIST_MAINTENANCE_PLAN', 'SICTED_COMPLIANCE_DOC'] },
+  { label: 'Calidad y seguridad alimentaria', entityTypes: ['CHECKLIST_RUN', 'CHECKLIST_MAINTENANCE_PLAN', 'SICTED_COMPLIANCE_DOC', 'SICTED_CLOSED_DAY'] },
   { label: 'Sala y producción', entityTypes: ['SALA', 'PRODUCTION_ORDER'] },
   { label: 'Compras y precios', entityTypes: ['PRODUCT', 'PURCHASE_ORDER'] },
 ];

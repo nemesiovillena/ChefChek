@@ -229,6 +229,15 @@ export interface ChecklistPerformer {
   name: string;
 }
 
+/** Si hoy figura de cierre y si se abrió con «Hoy abrimos» (quién y cuándo). */
+export interface ChecklistTodayStatus {
+  day: string;
+  closed: boolean;
+  openedToday: { openedByName: string; openedAt: string } | null;
+  /** Deshacer solo mientras nadie haya marcado nada hoy. */
+  canUndo: boolean;
+}
+
 export const CHECKLIST_KIND_LABELS: Record<ChecklistKind, string> = {
   CLEANING: 'Limpieza',
   OPENING: 'Apertura',

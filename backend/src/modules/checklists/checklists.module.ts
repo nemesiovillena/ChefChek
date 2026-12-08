@@ -7,6 +7,7 @@ import { ChecklistAssetService } from "./services/checklist-asset.service";
 import { ChecklistMaintenanceService } from "./services/checklist-maintenance.service";
 import { ChecklistIncidentService } from "./services/checklist-incident.service";
 import { ChecklistMaintenanceReminderService } from "./services/checklist-maintenance-reminder.service";
+import { ChecklistOpenTodayService } from "./services/checklist-open-today.service";
 
 /**
  * Motor de checklist compartido entre `sicted` y (en un futuro plan) `appcc`.
@@ -37,6 +38,7 @@ import { ChecklistMaintenanceReminderService } from "./services/checklist-mainte
     ChecklistMaintenanceService,
     ChecklistIncidentService,
     ChecklistMaintenanceReminderService,
+    ChecklistOpenTodayService,
   ],
   exports: [
     ChecklistTemplateService,
@@ -45,6 +47,7 @@ import { ChecklistMaintenanceReminderService } from "./services/checklist-mainte
     ChecklistAssetService,
     ChecklistMaintenanceService,
     ChecklistIncidentService,
+    ChecklistOpenTodayService,
   ],
 })
 export class ChecklistsModule {}

@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import {
@@ -17,6 +18,7 @@ import { WebSocketService } from "../../../websocket/websocket.service";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { CreatePunchDto, SyncPunchItemDto } from "../dto/punch.dto";
 import { KioskKeyService } from "./kiosk-key.service";
+import { ChecklistOpenTodayService } from "../../checklists/services/checklist-open-today.service";
 import { EmployeePinService } from "./employee-pin.service";
 import { LegalAcksService } from "./legal-acks.service";
 import { LegalTextsService } from "./legal-texts.service";
@@ -118,6 +120,8 @@ const RECENT_WINDOW_MS = 48 * 60 * 60 * 1000;
  */
 @Injectable()
 export class PunchService {
+  private readonly logger = new Logger(PunchService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly pins: EmployeePinService,
@@ -126,6 +130,7 @@ export class PunchService {
     private readonly settings: CheckInSettingsService,
     private readonly kioskKeys: KioskKeyService,
     private readonly realtime: WebSocketService,
+    private readonly openToday: ChecklistOpenTodayService,
   ) {}
 
   async record(
@@ -216,7 +221,7 @@ export class PunchService {
       );
     }
 
-    return this.append(tenantId, employee, {
+    const punch = await this.append(tenantId, employee, {
       id: dto.id,
       type: dto.type,
       // Con conexión manda el reloj del servidor (se toma al insertar); el
@@ -234,6 +239,17 @@ export class PunchService {
       enforceSequence: true,
       review: [],
     });
+    if (punch.type === PunchType.IN) {
+      // El aviso nunca debe impedir ni retrasar el fichaje.
+      this.openToday
+        .alertPunchOnClosedDay(tenantId, punch.employeeName, punch.occurredAt)
+        .catch((error) =>
+          this.logger.error(
+            `Aviso de fichaje en día de cierre: ${error instanceof Error ? error.message : error}`,
+          ),
+        );
+    }
+    return punch;
   }
 
   /**
