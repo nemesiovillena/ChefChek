@@ -246,12 +246,14 @@ export default function WarehousePage() {
                                 )}
                               </div>
                               <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                                {warehouse.currentStock !== undefined && (
-                                  <div className="flex items-center gap-2">
-                                    <CheckCircle className="h-4 w-4" />
-                                    <span>Stock actual: {warehouse.currentStock}</span>
-                                  </div>
-                                )}
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle className="h-4 w-4" />
+                                  <span>
+                                    {warehouse.productsWithStock === 1
+                                      ? '1 artículo con stock'
+                                      : `${warehouse.productsWithStock} artículos con stock`}
+                                  </span>
+                                </div>
                                 <div className="flex items-center gap-2">
                                   <CheckCircle className="h-4 w-4" />
                                   <span>Creado: {new Date(warehouse.createdAt).toLocaleDateString()}</span>
