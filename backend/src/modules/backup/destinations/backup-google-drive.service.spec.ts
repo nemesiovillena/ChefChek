@@ -13,7 +13,10 @@ describe("Conexión del Google Drive del restaurante", () => {
     CONFIG_ENCRYPTION_KEY: "clave-solo-para-pruebas-de-drive",
   };
   let prisma: any;
-  let destinations: { requireRecipient: jest.Mock };
+  let destinations: {
+    requireRecipient: jest.Mock;
+    requireNoOtherDestination: jest.Mock;
+  };
   let alerts: { configChanged: jest.Mock };
   let service: BackupGoogleDriveService;
   let saved: Record<string, string | undefined>;
@@ -32,7 +35,10 @@ describe("Conexión del Google Drive del restaurante", () => {
         count: jest.fn().mockResolvedValue(0),
       },
     };
-    destinations = { requireRecipient: jest.fn().mockResolvedValue("age1x") };
+    destinations = {
+      requireRecipient: jest.fn().mockResolvedValue("age1x"),
+      requireNoOtherDestination: jest.fn().mockResolvedValue(undefined),
+    };
     alerts = { configChanged: jest.fn() };
     service = new BackupGoogleDriveService(
       prisma,
@@ -64,6 +70,22 @@ describe("Conexión del Google Drive del restaurante", () => {
   });
 
   const stateOf = (url: string) => new URL(url).searchParams.get("state")!;
+
+  it("no guarda el permiso si entretanto se ha conectado Bunny", async () => {
+    const { url } = await service.start("t1", "u1");
+    destinations.requireNoOtherDestination.mockRejectedValue(
+      new Error("Ya guardas las copias en Bunny"),
+    );
+    await expect(
+      service.complete("t1", "u1", "codigo", stateOf(url)),
+    ).rejects.toThrow("Bunny");
+    expect(destinations.requireNoOtherDestination).toHaveBeenCalledWith(
+      "t1",
+      "GOOGLE_DRIVE",
+    );
+    expect(driveClient.exchangeGoogleCode).not.toHaveBeenCalled();
+    expect(prisma.backupDestination.upsert).not.toHaveBeenCalled();
+  });
 
   it("guarda el permiso cifrado y avisa del cambio", async () => {
     const { url } = await service.start("t1", "u1");

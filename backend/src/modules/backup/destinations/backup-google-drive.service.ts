@@ -63,6 +63,7 @@ export class BackupGoogleDriveService {
   async start(tenantId: string, userId: string): Promise<{ url: string }> {
     const app = this.requireApp();
     await this.destinations.requireRecipient(tenantId);
+    await this.destinations.requireNoOtherDestination(tenantId, PROVIDER);
     this.dropExpired();
     const state = randomBytes(32).toString("base64url");
     const { verifier, challenge } = createPkcePair();
@@ -104,6 +105,7 @@ export class BackupGoogleDriveService {
       throw new BadRequestException("Google no ha dado permiso.");
     }
     const recipient = await this.destinations.requireRecipient(tenantId);
+    await this.destinations.requireNoOtherDestination(tenantId, PROVIDER);
     const { refreshToken } = await this.wrap(() =>
       exchangeGoogleCode(app, code, pending.codeVerifier),
     );

@@ -166,16 +166,24 @@ export class BackupDestinationsService {
       );
     }
     const replaced = Boolean(current.confirmedAt);
-    await this.prisma.backupEncryptionKey.update({
-      where: { tenantId },
-      data: {
-        recipient,
-        confirmedAt: new Date(),
-        pendingRecipient: null,
-        pendingCreatedAt: null,
-        updatedBy: userId,
-      },
-    });
+    await this.prisma.$transaction([
+      this.prisma.backupEncryptionKey.update({
+        where: { tenantId },
+        data: {
+          recipient,
+          confirmedAt: new Date(),
+          pendingRecipient: null,
+          pendingCreatedAt: null,
+          updatedBy: userId,
+        },
+      }),
+      // El paquete de imágenes subido va cifrado con la clave anterior, que
+      // quizá se perdió: la próxima copia lo vuelve a subir con la nueva.
+      this.prisma.backupDestination.updateMany({
+        where: { tenantId },
+        data: { filesFingerprint: null },
+      }),
+    ]);
     await this.alerts.configChanged(
       tenantId,
       userId,
@@ -205,6 +213,7 @@ export class BackupDestinationsService {
       );
     }
     const recipient = await this.requireRecipient(tenantId);
+    await this.requireNoOtherDestination(tenantId, "BUNNY");
     const existing = await this.prisma.backupDestination.findUnique({
       where: { tenantId_provider: { tenantId, provider: "BUNNY" } },
     });
@@ -296,6 +305,26 @@ export class BackupDestinationsService {
       );
     }
     return key.recipient;
+  }
+
+  /**
+   * Cada restaurante guarda sus copias en un único sitio: para cambiar, antes
+   * se desconecta el otro (sus copias ya subidas se quedan donde están).
+   */
+  async requireNoOtherDestination(
+    tenantId: string,
+    provider: BackupDestinationProvider,
+  ): Promise<void> {
+    const other = await this.prisma.backupDestination.findFirst({
+      where: { tenantId, provider: { not: provider } },
+      select: { provider: true },
+    });
+    if (other) {
+      const name = other.provider === "BUNNY" ? "Bunny" : "Google Drive";
+      throw new BadRequestException(
+        `Ya guardas las copias en ${name}. Desconéctalo antes de cambiar de sitio.`,
+      );
+    }
   }
 
   private async requireDestination(tenantId: string) {
