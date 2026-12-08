@@ -166,16 +166,24 @@ export class BackupDestinationsService {
       );
     }
     const replaced = Boolean(current.confirmedAt);
-    await this.prisma.backupEncryptionKey.update({
-      where: { tenantId },
-      data: {
-        recipient,
-        confirmedAt: new Date(),
-        pendingRecipient: null,
-        pendingCreatedAt: null,
-        updatedBy: userId,
-      },
-    });
+    await this.prisma.$transaction([
+      this.prisma.backupEncryptionKey.update({
+        where: { tenantId },
+        data: {
+          recipient,
+          confirmedAt: new Date(),
+          pendingRecipient: null,
+          pendingCreatedAt: null,
+          updatedBy: userId,
+        },
+      }),
+      // El paquete de imágenes subido va cifrado con la clave anterior, que
+      // quizá se perdió: la próxima copia lo vuelve a subir con la nueva.
+      this.prisma.backupDestination.updateMany({
+        where: { tenantId },
+        data: { filesFingerprint: null },
+      }),
+    ]);
     await this.alerts.configChanged(
       tenantId,
       userId,

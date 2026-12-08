@@ -49,8 +49,10 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
+        updateMany: jest.fn(),
         delete: jest.fn(),
       },
+      $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
       backupDestinationUpload: {
         findMany: jest.fn().mockResolvedValue([]),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -229,6 +231,23 @@ describe("Configuración de las copias en la cuenta del restaurante", () => {
         "t1",
         "u1",
         "KEY_CREATED",
+      );
+    });
+
+    it("con la clave nueva, la próxima copia vuelve a subir las imágenes", async () => {
+      prisma.backupEncryptionKey.findUnique.mockResolvedValue({
+        pendingRecipient: recipient,
+        confirmedAt: new Date(),
+      });
+      await service.confirmKey("t1", "u1", recipient);
+      expect(prisma.backupDestination.updateMany).toHaveBeenCalledWith({
+        where: { tenantId: "t1" },
+        data: { filesFingerprint: null },
+      });
+      expect(alerts.configChanged).toHaveBeenCalledWith(
+        "t1",
+        "u1",
+        "KEY_REPLACED",
       );
     });
   });
