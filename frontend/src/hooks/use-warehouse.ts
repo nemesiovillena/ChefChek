@@ -9,7 +9,8 @@ export interface WarehouseResponse {
   isActive: boolean;
   /** Almacén predeterminado: recibe el stock que no indica almacén. */
   isDefault: boolean;
-  currentStock: number;
+  /** Artículos con cantidad distinta de 0 (sumar cantidades mezclaría kg, ud y cajas). */
+  productsWithStock: number;
   createdAt: string;
 }
 
@@ -131,7 +132,7 @@ export function useWarehouse() {
     isActive: w.isActive,
     isDefault: w.isDefault ?? false,
     createdAt: w.createdAt,
-    currentStock: (w.stocks || []).reduce((sum, s) => sum + s.quantity, 0),
+    productsWithStock: (w.stocks || []).filter((s) => s.quantity !== 0).length,
   }));
 
   return {
