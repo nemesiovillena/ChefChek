@@ -35,6 +35,8 @@ import {
 import { BackupDestinationRunnerService } from "./backup-destination-runner.service";
 import { BackupDestinationsService } from "./backup-destinations.service";
 import { BackupGoogleDriveService } from "./backup-google-drive.service";
+import { BackupTenantFilesService } from "./backup-tenant-files.service";
+import { isFilesArchive } from "./backup-tenant-files.util";
 
 const RESTORE_MAX_BYTES = 200 * 1024 * 1024;
 
@@ -52,6 +54,7 @@ export class BackupDestinationsController {
     private readonly runner: BackupDestinationRunnerService,
     private readonly backups: BackupService,
     private readonly drive: BackupGoogleDriveService,
+    private readonly tenantFiles: BackupTenantFilesService,
   ) {}
 
   private overviewFor(tenantId: string) {
@@ -151,6 +154,7 @@ export class BackupDestinationsController {
    * Restaura una copia descargada de la cuenta del restaurante (.age). La
    * clave solo se usa en memoria para esta petición; luego sigue el mismo
    * camino que cualquier copia subida (validaciones y copia previa).
+   * Si es el paquete de imágenes y adjuntos, solo devuelve los que falten.
    */
   @Post("restore")
   @UseInterceptors(
@@ -167,6 +171,10 @@ export class BackupDestinationsController {
     }
     const identity = parseRecoveryKey(String(recoveryKey ?? ""));
     const decrypted = await decryptWithRecoveryKey(file.buffer, identity);
+    if (await isFilesArchive(decrypted)) {
+      const files = await this.tenantFiles.restore(req.tenantId, decrypted);
+      return { success: true, data: { files } };
+    }
     const payload = await this.backups.parseUpload(decrypted);
     const data = await this.backups.restoreFromPayload(
       payload,

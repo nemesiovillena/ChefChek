@@ -3285,27 +3285,29 @@ model BackupEncryptionKey {
 }
 
 model BackupDestination {
-  id              String                    @id @default(cuid())
-  tenantId        String
-  provider        BackupDestinationProvider
+  id               String                    @id @default(cuid())
+  tenantId         String
+  provider         BackupDestinationProvider
   // Bunny: región y nombre de la zona. Google Drive: "google" y el correo de la cuenta.
-  region          String
-  zoneName        String
+  region           String
+  zoneName         String
   // Google Drive: carpeta creada por ChefChek donde se guardan las copias.
-  folderId        String?
+  folderId         String?
+  // Huella de las imágenes y adjuntos ya subidos: si no cambian, no se suben otra vez.
+  filesFingerprint String?
   // Cifrado con encryptSecret (contraseña de Bunny o permiso de Google); nunca sale del backend.
-  secretEncrypted String                    @db.Text
-  alertEmail      String?
-  enabled         Boolean                   @default(true)
+  secretEncrypted  String                    @db.Text
+  alertEmail       String?
+  enabled          Boolean                   @default(true)
   // Bloqueo de la copia en curso: evita dos subidas a la vez.
-  runningSince    DateTime?
-  lastAttemptAt   DateTime?
-  lastSuccessAt   DateTime?
-  lastError       String?                   @db.Text
-  createdBy       String?
-  updatedBy       String?
-  createdAt       DateTime                  @default(now())
-  updatedAt       DateTime                  @updatedAt
+  runningSince     DateTime?
+  lastAttemptAt    DateTime?
+  lastSuccessAt    DateTime?
+  lastError        String?                   @db.Text
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
 
   tenant  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   uploads BackupDestinationUpload[]

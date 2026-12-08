@@ -92,16 +92,32 @@ export const useDisconnectGoogleDrive = () => useDestinationMutation<void, void>
 export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
 
 /** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */
+/** Resultado del paquete de imágenes y adjuntos: solo se devuelven los que faltan. */
+export interface FilesRestoreSummary {
+  restored: number;
+  alreadyPresent: number;
+  skipped: number;
+}
+
+export type EncryptedRestoreResult =
+  | { id: string; preBackupId: string; files?: undefined }
+  | { files: FilesRestoreSummary };
+
+/** Los paquetes de imágenes se llaman `…_archivos.json.gz.age`. */
+export function isFilesArchiveName(name: string): boolean {
+  return /_archivos\.json\.gz\.age$/i.test(name);
+}
+
 export function restoreFromEncryptedFile(
   file: File,
   recoveryKey: string,
   onProgress: (pct: number) => void,
-): Promise<{ id: string; preBackupId: string }> {
+): Promise<EncryptedRestoreResult> {
   const form = new FormData();
   form.append('file', file);
   form.append('recoveryKey', recoveryKey);
   return apiClient
-    .post<{ id: string; preBackupId: string }>(`${BASE}/restore`, form, {
+    .post<EncryptedRestoreResult>(`${BASE}/restore`, form, {
       onUploadProgress: (e) => onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
     })
     .then((res) => res.data);
