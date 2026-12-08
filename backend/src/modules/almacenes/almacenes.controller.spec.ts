@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AlmacenesController } from "./almacenes.controller";
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
+import { StockUnitReviewService } from "./stock-unit-review.service";
 import { AuthGuard } from "../../guards/auth.guard";
 import { SectionAccessGuard } from "../../guards/section-access.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
@@ -37,6 +38,7 @@ describe("AlmacenesController", () => {
       providers: [
         { provide: WarehousesService, useValue: mockWarehousesService },
         { provide: InventoryService, useValue: {} },
+        { provide: StockUnitReviewService, useValue: {} },
       ],
     })
       .overrideGuard(AuthGuard)

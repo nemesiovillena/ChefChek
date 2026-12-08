@@ -1,7 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
+import { canManageSicted, sictedAlertsHref } from '@/lib/sicted-types';
 import { useRowsThatFit } from '@/hooks/use-rows-that-fit';
 import { BadgeCheck, Circle, CircleCheckBig } from 'lucide-react';
 
@@ -11,22 +13,26 @@ const PENDING_LIST_LIMIT = 4;
 
 /**
  * Card SICTED del dashboard: hojas de hoy que faltan (con su nombre), y avisos
- * de hojas por validar (último mes, no solo hoy) y vencidas sin completar.
- * La card abre Hojas de hoy; los avisos abren la portada SICTED, que los lista.
+ * de hojas vencidas sin completar y de hojas de hoy con tareas mal. «Por
+ * validar» solo lo ve el encargado, que es quien valida. La card abre Hojas de
+ * hoy; los avisos del encargado abren la portada SICTED, y los del resto, Hojas
+ * de hoy (que los lista sin las pantallas de gestión).
  */
 /** fitToHeight: la card llena una celda de la rejilla y nombra las hojas que caben enteras. */
 export function SictedDashboardCard({ fitToHeight = false }: { fitToHeight?: boolean }) {
   const router = useRouter();
-  const { runsToday, pendingToday, pendingValidation, overdue, isLoading } = useSictedStatus();
+  const { user } = useAuth();
+  const canManage = canManageSicted(user?.role);
+  const { runsToday, pendingToday, pendingValidation, overdue, withIssues, isLoading } = useSictedStatus();
   // Filas que caben enteras en la lista (la última, "+N más", si no caben todas).
   const { ref: listRef, rows } = useRowsThatFit(PENDING_LIST_LIMIT, 1);
   const limit = fitToHeight ? rows : PENDING_LIST_LIMIT;
   const shown = pendingToday.length <= limit ? pendingToday.length : Math.max(limit - 1, 0);
   const hidden = pendingToday.length - shown;
 
-  const openHub = (e: React.MouseEvent) => {
+  const openAlerts = (e: React.MouseEvent) => {
     e.stopPropagation();
-    router.push('/dashboard/sicted');
+    router.push(sictedAlertsHref(user?.role));
   };
 
   return (
@@ -45,10 +51,10 @@ export function SictedDashboardCard({ fitToHeight = false }: { fitToHeight?: boo
           </div>
         </div>
         <div className="flex flex-wrap gap-stack-sm">
-          {pendingValidation.length > 0 && (
+          {canManage && pendingValidation.length > 0 && (
             <button
               type="button"
-              onClick={openHub}
+              onClick={openAlerts}
               className="rounded-full border border-secondary px-3 py-1 font-label-sm text-label-sm text-secondary hover:bg-surface-container-low"
             >
               {pendingValidation.length} por validar
@@ -57,10 +63,19 @@ export function SictedDashboardCard({ fitToHeight = false }: { fitToHeight?: boo
           {overdue.length > 0 && (
             <button
               type="button"
-              onClick={openHub}
+              onClick={openAlerts}
               className="rounded-full bg-error-container px-3 py-1 font-label-sm text-label-sm text-on-error-container"
             >
               Atrasadas: {overdue.length}
+            </button>
+          )}
+          {withIssues.length > 0 && (
+            <button
+              type="button"
+              onClick={openAlerts}
+              className="rounded-full bg-error-container px-3 py-1 font-label-sm text-label-sm text-on-error-container"
+            >
+              Con tareas mal: {withIssues.length}
             </button>
           )}
         </div>

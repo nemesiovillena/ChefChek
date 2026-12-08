@@ -52,7 +52,7 @@ export interface SalesConsumptionPlan {
 /**
  * Aplica al stock de ChefChek las ventas del TPV de Cuiner: cada línea
  * enlazada a una receta (o artículo de venta directa) descuenta sus artículos
- * en formatos de compra, la misma unidad en que suma el albarán. Se hace a
+ * en la unidad de referencia (kg, L, ud), la misma en que suma el albarán. Se hace a
  * mano con «Aplicar ventas» tras revisar la previsualización: un único
  * movimiento por artículo y tanda, y cada línea solo se aplica una vez.
  */
@@ -95,11 +95,14 @@ export class CuinerStockService {
 
     const products = await this.prisma.product.findMany({
       where: { tenantId, id: { in: plan.consumption.map((c) => c.productId) } },
-      select: { id: true, purchaseFormat: true, referenceUnit: true },
+      select: {
+        id: true,
+        purchaseFormat: true,
+        referenceUnit: true,
+        unitSize: true,
+      },
     });
-    const unitOf = new Map(
-      products.map((p) => [p.id, p.purchaseFormat || p.referenceUnit]),
-    );
+    const productOf = new Map(products.map((p) => [p.id, p]));
     const period = this.describePeriod(plan.dateFrom, plan.dateTo);
 
     const movements = await this.prisma.$transaction(
@@ -138,7 +141,13 @@ export class CuinerStockService {
 
         const movementIds: string[] = [];
         for (const item of plan.consumption) {
-          const quantity = Math.round(Math.abs(item.formats) * 10000) / 10000;
+          // El plan va en formatos de compra; el stock, en la unidad de
+          // referencia del artículo (formatos × tamaño del formato).
+          const product = productOf.get(item.productId);
+          const formats = Math.round(Math.abs(item.formats) * 10000) / 10000;
+          const unitSize =
+            product && product.unitSize > 0 ? product.unitSize : 1;
+          const quantity = Math.round(formats * unitSize * 10000) / 10000;
           if (quantity === 0) {
             continue;
           }
@@ -148,7 +157,9 @@ export class CuinerStockService {
               warehouseId,
               type: item.formats > 0 ? "EXIT" : "ENTRANCE",
               quantity,
-              unit: unitOf.get(item.productId) ?? item.unit,
+              unit: product?.referenceUnit ?? item.unit,
+              originalQuantity: formats,
+              originalUnit: product?.purchaseFormat || null,
               reason: `Ventas Cuiner ${period}`,
             },
           });

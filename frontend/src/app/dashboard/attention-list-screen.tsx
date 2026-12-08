@@ -5,7 +5,9 @@ import type { ReactNode } from 'react';
 import { BookOpen, ChevronRight, ClipboardPlus, Clock, NotebookPen, ShoppingCart, Tag } from 'lucide-react';
 import type { ExpiringLabelsSummary, UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
 import { salaTaskDayLabel, type SalaTask } from '@/hooks/use-sala-tasks';
+import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
+import { sictedAlertsHref } from '@/lib/sicted-types';
 import { usePortionOverview } from '@/hooks/use-raciones';
 import { useTeamIncidents } from '@/hooks/use-team-incidents';
 import { summarizeIncidents } from '@/lib/check-in-incidents';
@@ -71,6 +73,7 @@ function andMore(first: string, more: number): string {
  * está a cero no sale. Cada fila lleva a su pantalla.
  */
 export function AttentionListScreen(props: AttentionListScreenProps) {
+  const { user } = useAuth();
   const sicted = useSictedStatus(props.sictedEnabled);
   const dishes = usePortionOverview(props.dishesEnabled);
   const staff = useTeamIncidents();
@@ -84,10 +87,13 @@ export function AttentionListScreen(props: AttentionListScreenProps) {
         value: sicted.overdue.length,
         detail: sicted.pendingToday.length > 0 ? `${sicted.pendingToday.length} hojas por hacer hoy` : undefined,
         tone: 'error',
-        href: '/dashboard/sicted',
+        href: sictedAlertsHref(user?.role),
       });
     } else if (sicted.pendingToday.length > 0) {
       rows.push({ key: 'sicted-today', label: 'Hojas SICTED de hoy', value: sicted.pendingToday.length, tone: 'neutral', href: '/dashboard/sicted/hoy' });
+    }
+    if (sicted.withIssues.length > 0) {
+      rows.push({ key: 'sicted-issues', label: 'SICTED con tareas mal', value: sicted.withIssues.length, tone: 'error', href: '/dashboard/sicted/hoy' });
     }
   }
   if (props.showExpiring && props.expiringLabels && props.expiringLabels.count > 0) {

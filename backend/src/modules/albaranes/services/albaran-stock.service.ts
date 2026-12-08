@@ -9,6 +9,10 @@ import { LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
+import {
+  STOCK_UNIT_PRODUCT_FIELDS,
+  toStockEntry,
+} from "../../../common/utils/stock-units.util";
 
 /**
  * Normaliza cualquier variante de unidad leída del OCR (kg, Kg, kilo, L,
@@ -42,6 +46,22 @@ function normalizeUnit(unit: string): string {
     return "unidad";
   }
   return unit;
+}
+
+/** Entrada de stock en la unidad de referencia del artículo (ver toStockEntry). */
+function stockEntry(
+  product: Parameters<typeof toStockEntry>[0],
+  quantity: number,
+  unit: string | null | undefined,
+  unitPrice?: number | null,
+) {
+  return toStockEntry(
+    product,
+    quantity,
+    unit,
+    unitPrice,
+    normalizeUnit(product.referenceUnit || "kilo"),
+  );
 }
 
 @Injectable()
@@ -171,7 +191,12 @@ export class AlbaranStockService {
   async applyQuantityCorrection(
     tx: any,
     albaran: { id: string; internalNumber: string; warehouseId: string | null },
-    line: { id: string; matchedProductId: string | null; unit: string | null },
+    line: {
+      id: string;
+      matchedProductId: string | null;
+      unit: string | null;
+      unitPrice?: number | null;
+    },
     oldQuantity: number,
     newQuantity: number,
     tenantId: string,
@@ -183,11 +208,12 @@ export class AlbaranStockService {
     albaran = await this.withWarehouse(tx, albaran, tenantId);
     const product = await tx.product.findFirst({
       where: { id: line.matchedProductId, tenantId },
-      select: { id: true, tracksInventory: true },
+      select: { id: true, tracksInventory: true, ...STOCK_UNIT_PRODUCT_FIELDS },
     });
     if (!product?.tracksInventory) {
       return;
     }
+    const entry = stockEntry(product, delta, line.unit, line.unitPrice);
 
     const lot = await tx.lot.findUnique({ where: { albaranLineId: line.id } });
     if (lot) {
@@ -203,8 +229,7 @@ export class AlbaranStockService {
         warehouseId: albaran.warehouseId,
         lotId: lot?.id,
         type: "ADJUSTMENT",
-        quantity: delta,
-        unit: normalizeUnit(line.unit || "kilo"),
+        ...entry.movement,
         reason: `Corrección de cantidad en albarán ${albaran.internalNumber} (${albaran.id}): ${oldQuantity} → ${newQuantity}`,
       },
     });
@@ -219,7 +244,7 @@ export class AlbaranStockService {
     if (existingStock) {
       await tx.stock.update({
         where: { id: existingStock.id },
-        data: { quantity: { increment: delta } },
+        data: { quantity: { increment: entry.quantity } },
       });
     } else {
       await tx.stock.create({
@@ -227,7 +252,7 @@ export class AlbaranStockService {
           tenantId,
           productId: product.id,
           warehouseId: albaran.warehouseId,
-          quantity: delta,
+          quantity: entry.quantity,
         },
       });
     }
@@ -266,11 +291,17 @@ export class AlbaranStockService {
     const product = line.matchedProductId
       ? await tx.product.findFirst({
           where: { id: line.matchedProductId, tenantId },
-          select: { id: true, name: true, tracksInventory: true },
+          select: {
+            id: true,
+            name: true,
+            tracksInventory: true,
+            ...STOCK_UNIT_PRODUCT_FIELDS,
+          },
         })
       : null;
 
     if (product?.tracksInventory && quantity !== 0) {
+      const entry = stockEntry(product, quantity, line.unit, line.unitPrice);
       const lot = albaranReturn.lineId
         ? await tx.lot.findUnique({
             where: { albaranLineId: albaranReturn.lineId },
@@ -289,8 +320,7 @@ export class AlbaranStockService {
           warehouseId: albaran.warehouseId,
           lotId: lot?.id,
           type: "ADJUSTMENT",
-          quantity,
-          unit: normalizeUnit(line.unit || "kilo"),
+          ...entry.movement,
           reason: `Devolución al proveedor en albarán ${albaran.internalNumber} (${albaran.id})`,
         },
       });
@@ -305,7 +335,7 @@ export class AlbaranStockService {
       if (existingStock) {
         await tx.stock.update({
           where: { id: existingStock.id },
-          data: { quantity: { increment: quantity } },
+          data: { quantity: { increment: entry.quantity } },
         });
       } else {
         await tx.stock.create({
@@ -313,7 +343,7 @@ export class AlbaranStockService {
             tenantId,
             productId: product.id,
             warehouseId: albaran.warehouseId,
-            quantity,
+            quantity: entry.quantity,
           },
         });
       }
@@ -557,15 +587,22 @@ export class AlbaranStockService {
           });
         }
 
-        // Create stock movement
+        // Movimiento y stock en la unidad de referencia del artículo. Se usa
+        // el artículo tal como estaba antes de esta línea: su precio dice si
+        // «unidad» era una caja entera o una unidad suelta.
+        const entry = stockEntry(
+          product,
+          lineQuantity,
+          lineUnit,
+          Number(line.unitPrice),
+        );
         await tx.stockMovement.create({
           data: {
             productId: product.id,
             warehouseId: albaran.warehouseId,
             lotId: lot?.id,
             type: "ENTRANCE",
-            quantity: lineQuantity,
-            unit: normalizeUnit(lineUnit),
+            ...entry.movement,
             reason: `Entrada desde albarán ${albaran.internalNumber} (${albaran.id})`,
           },
         });
@@ -582,7 +619,7 @@ export class AlbaranStockService {
         if (existingStock) {
           await tx.stock.update({
             where: { id: existingStock.id },
-            data: { quantity: { increment: lineQuantity } },
+            data: { quantity: { increment: entry.quantity } },
           });
         } else {
           await tx.stock.create({
@@ -590,13 +627,13 @@ export class AlbaranStockService {
               tenantId,
               productId: product.id,
               warehouseId: albaran.warehouseId,
-              quantity: lineQuantity,
+              quantity: entry.quantity,
             },
           });
         }
 
         this.logger.log(
-          `Stock actualizado: ${product.name} +${lineQuantity} ${lineUnit}`,
+          `Stock actualizado: ${product.name} +${entry.quantity} ${entry.movement.unit} (${lineQuantity} ${lineUnit})`,
         );
       }
     } else {

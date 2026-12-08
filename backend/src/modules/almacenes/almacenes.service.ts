@@ -13,6 +13,10 @@ import {
   TransferStockDto,
 } from "./dto/almacenes.dto";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
+import {
+  STOCK_UNIT_PRODUCT_FIELDS,
+  toStockEntry,
+} from "../../common/utils/stock-units.util";
 
 @Injectable()
 export class WarehousesService {
@@ -507,11 +511,22 @@ export class WarehousesService {
         (await resolveDefaultWarehouseId(this.prisma, tenantId)),
     };
 
+    // La cantidad se pasa a la unidad de referencia del artículo, la del
+    // stock: «2 cajas» de 24 latas son 48 ud.
+    const product = await this.prisma.product.findFirst({
+      where: { id: dto.productId, tenantId },
+      select: STOCK_UNIT_PRODUCT_FIELDS,
+    });
+    if (!product) {
+      throw new NotFoundException("Artículo no encontrado");
+    }
+    const entry = toStockEntry(product, dto.quantity, dto.unit);
+
     // Verificar stock disponible para salidas
     if (dto.type === "EXIT") {
       await this.verifyStockAvailability(
         dto.productId,
-        dto.quantity,
+        entry.quantity,
         dto.warehouseId,
       );
     }
@@ -521,8 +536,7 @@ export class WarehousesService {
         productId: dto.productId,
         warehouseId: dto.warehouseId,
         type: dto.type,
-        quantity: dto.quantity,
-        unit: dto.unit,
+        ...entry.movement,
         reason: dto.reason,
       },
     });

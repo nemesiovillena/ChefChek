@@ -191,6 +191,35 @@ export interface ChecklistRunSummary {
   template: ChecklistRunTemplateRef;
   /** Ítems distintos con al menos una marca — no nº de filas de `entries` (una corrección no lo infla). */
   entriesCount: number;
+  /** Solo en las hojas de hoy: tareas cuya marca vigente es «mal» o fuera de rango. */
+  issuesCount?: number;
+}
+
+/**
+ * Filtro por las áreas del puesto de la cuenta (Cocina no ve las de Sala y al
+ * revés). El área es texto libre en el Plan: se compara sin espacios ni
+ * mayúsculas. Sin áreas (encargado, o puesto sin áreas) no filtra.
+ */
+export function makeAreaFilter(areas: string[] | undefined): (run: Pick<ChecklistRunSummary, 'template'>) => boolean {
+  const normalize = (area: string) => area.trim().toLocaleLowerCase('es');
+  const own = new Set((areas ?? []).map(normalize));
+  return (run) => own.size === 0 || own.has(normalize(run.template.area));
+}
+
+/** Roles que gestionan SICTED (Plan, validar, justificar). El resto solo rellena hojas. */
+export const SICTED_MANAGER_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
+
+export function canManageSicted(role: string | undefined): boolean {
+  return SICTED_MANAGER_ROLES.includes(role ?? '');
+}
+
+/**
+ * Adónde llevan los avisos de SICTED del dashboard: el encargado, a la portada
+ * (valida y justifica); los demás, a «Hojas de hoy», que lista sus avisos sin
+ * las pantallas de gestión.
+ */
+export function sictedAlertsHref(role: string | undefined): string {
+  return canManageSicted(role) ? '/dashboard/sicted' : '/dashboard/sicted/hoy';
 }
 
 /** Forma de `GET runs/:id` y de la respuesta de `POST runs/:id/entries`. */

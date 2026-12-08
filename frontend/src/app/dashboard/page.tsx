@@ -2,6 +2,7 @@
 
 import { useState, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -59,7 +60,7 @@ import {
   useWebSocketNotifications,
   useWebSocketRooms,
 } from '@/hooks/use-websocket';
-import { ArrowRight, BookOpen, ChartLine, CircleCheck, ClipboardPlus, Clock, Eye, IdCard, LoaderCircle, Plus, ShoppingCart, Tag, Truck } from 'lucide-react';
+import { ArrowRight, BookOpen, ChartLine, CircleCheck, ClipboardPlus, Clock, Eye, IdCard, LoaderCircle, Plus, Scale, ShoppingCart, Tag, Truck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -146,6 +147,12 @@ export default function DashboardPage() {
   const showRaciones = !!layout && moduleOn('raciones') && canSee('raciones') && showWidget('raciones');
   const showFichar = !!layout && moduleOn('check-in') && canSee('check-in') && showWidget('fichar');
   const showNotas = !!layout && moduleOn('notas') && canSee('notas') && showWidget('notas');
+  // Aviso de stock con dudas de unidades: para quien gestiona almacenes, no en
+  // dispositivos compartidos ni en la vista previa de una pantalla.
+  const canReviewUnits =
+    moduleOn('almacenes') && canSee('almacenes') && !preview && !user?.isSharedAccount;
+  const { data: pendingUnitReview = 0 } = useStockUnitReviewCount(canReviewUnits);
+  const showUnitReview = canReviewUnits && pendingUnitReview > 0;
   const { data: salaTasks, isLoading: salaTasksLoading } = useSalaTasks(salaNotificacionesEnabled);
   const [editingSalaTask, setEditingSalaTask] = useState<SalaTask | null>(null);
   const dndSensors = useSensors(
@@ -832,6 +839,20 @@ export default function DashboardPage() {
       // Pantalla configurada: cabe entera en el alto de la pantalla desde md.
       layout ? ' md:flex md:flex-col md:h-[calc(100dvh-6rem)]' : ' xl:flex xl:flex-col xl:h-[calc(100dvh-6rem)]'
     }`}>
+      {showUnitReview && (
+        <Link
+          href="/dashboard/warehouse?tab=revisar"
+          className={`mb-stack-md flex items-center justify-between gap-stack-md rounded-xl border border-warning/40 bg-warning/10 px-stack-lg py-stack-sm md:shrink-0 ${cardLinkFocus}`}
+        >
+          <span className="font-label-md text-label-md text-warning">
+            <Scale aria-hidden className="h-[18px] w-[18px] mr-2 inline align-middle" />
+            {pendingUnitReview === 1
+              ? '1 artículo con dudas en las unidades de su stock'
+              : `${pendingUnitReview} artículos con dudas en las unidades de su stock`}
+          </span>
+          <span className="font-label-md text-label-md text-warning underline">Revisar</span>
+        </Link>
+      )}
       {preview && (
         <div className="mb-stack-md flex flex-wrap items-center justify-between gap-stack-md rounded-xl border border-secondary bg-secondary-container/20 px-stack-lg py-stack-sm md:shrink-0">
           <p className="font-label-md text-label-md text-primary">
