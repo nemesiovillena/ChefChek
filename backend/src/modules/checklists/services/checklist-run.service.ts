@@ -333,7 +333,7 @@ export class ChecklistRunService {
    * tenant que no sea a su vez una cuenta compartida. El nombre se toma
    * siempre de la base de datos, nunca del cliente.
    */
-  private async resolvePerformer(
+  async resolvePerformer(
     tenantId: string,
     sessionUserId: string,
     requestedUserId: string | undefined,

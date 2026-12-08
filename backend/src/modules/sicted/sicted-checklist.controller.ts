@@ -22,9 +22,11 @@ import { Roles } from "../../decorators/roles.decorator";
 import { ChecklistTemplateService } from "../checklists/services/checklist-template.service";
 import { ChecklistRunService } from "../checklists/services/checklist-run.service";
 import { ChecklistClosureCalendarService } from "../checklists/services/checklist-closure-calendar.service";
+import { ChecklistOpenTodayService } from "../checklists/services/checklist-open-today.service";
 import {
   CreateCalendarExceptionDto,
   JustifyClosedDayRunsDto,
+  OpenTodayDto,
   UpdateClosedWeekdaysDto,
 } from "../checklists/dto/checklist-closure-calendar.dto";
 import { SictedJobProfileService } from "./services/sicted-job-profile.service";
@@ -58,6 +60,7 @@ export class SictedChecklistController {
     private readonly runs: ChecklistRunService,
     private readonly jobProfiles: SictedJobProfileService,
     private readonly closureCalendar: ChecklistClosureCalendarService,
+    private readonly openTodayService: ChecklistOpenTodayService,
   ) {}
 
   /** Días de cierre del local y cuántas hojas vencidas caen en ellos. */
@@ -213,6 +216,37 @@ export class SictedChecklistController {
   @Roles("USER")
   async myAreas(@Req() req: any) {
     const data = await this.jobProfiles.areasForUser(req.tenantId, req.user.id);
+    return { success: true, data };
+  }
+
+  /** Si hoy figura cerrado y si se abrió desde las hojas (con quién y cuándo). */
+  @Get("today-status")
+  @Roles("USER")
+  async todayStatus(@Req() req: any) {
+    const data = await this.openTodayService.getStatus(req.tenantId);
+    return { success: true, data };
+  }
+
+  /**
+   * «Hoy abrimos»: cualquiera con acceso a las hojas abre un día de cierre;
+   * queda su nombre (o el de la persona elegida en una cuenta compartida).
+   */
+  @Post("today-open")
+  @Roles("USER")
+  async openToday(@Req() req: any, @Body() dto: OpenTodayDto) {
+    const data = await this.openTodayService.openToday(
+      req.tenantId,
+      this.module,
+      req.user.id,
+      dto.performedByUserId,
+    );
+    return { success: true, data };
+  }
+
+  @Delete("today-open")
+  @Roles("USER")
+  async undoOpenToday(@Req() req: any) {
+    const data = await this.openTodayService.undoOpenToday(req.tenantId);
     return { success: true, data };
   }
 

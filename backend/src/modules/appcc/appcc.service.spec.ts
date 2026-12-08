@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AppccService } from "./appcc.service";
 import { PrismaService } from "../../common/services/prisma.service";
 import { NotFoundException } from "@nestjs/common";
+import { MANAGER_ONLY_ALERT_TYPES } from "../core/notifications.service";
 
 describe("AppccService", () => {
   let service: AppccService;
@@ -438,7 +439,7 @@ describe("AppccService", () => {
       expect(prismaService.alert.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            NOT: { type: { in: ["SERVER_BACKUP", "BACKUP_DESTINATION"] } },
+            NOT: { type: { in: [...MANAGER_ONLY_ALERT_TYPES] } },
           }),
         }),
       );

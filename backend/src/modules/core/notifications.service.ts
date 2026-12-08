@@ -16,6 +16,8 @@ export const COST_ALERT_TYPES: ReadonlySet<string> = new Set([
 export const SERVER_BACKUP_ALERT_TYPE = "SERVER_BACKUP";
 /** Copias en la cuenta del restaurante: fallos y cambios de configuración. */
 export const BACKUP_DESTINATION_ALERT_TYPE = "BACKUP_DESTINATION";
+/** Alguien ficha la entrada un día que figura de cierre (SICTED sin hojas). */
+export const SICTED_CLOSED_DAY_PUNCH_ALERT_TYPE = "SICTED_CLOSED_DAY_PUNCH";
 
 /**
  * Tipos de `Alert` reservados a OWNER/ADMIN. `Alert` es común a todo el
@@ -24,6 +26,7 @@ export const BACKUP_DESTINATION_ALERT_TYPE = "BACKUP_DESTINATION";
 export const MANAGER_ONLY_ALERT_TYPES: readonly string[] = [
   SERVER_BACKUP_ALERT_TYPE,
   BACKUP_DESTINATION_ALERT_TYPE,
+  SICTED_CLOSED_DAY_PUNCH_ALERT_TYPE,
 ];
 
 const MANAGER_ROLES: UserRole[] = [UserRole.OWNER, UserRole.ADMIN];

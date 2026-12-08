@@ -16,6 +16,8 @@ const ENTITY_ROUTES: Record<string, (id: string) => string> = {
   // Aquí el estado sale arriba; Configuración es larga y su ancla falla al cargar.
   SERVER_BACKUP: () => '/dashboard/backups',
   BACKUP_DESTINATION: () => '/dashboard/backups',
+  // Alguien fichó un día de cierre: «Hoy abrimos» está en las hojas de hoy.
+  SICTED_CLOSED_DAY: () => '/dashboard/sicted/hoy',
 };
 
 export function resolveNotificationRoute(
