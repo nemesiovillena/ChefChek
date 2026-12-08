@@ -485,24 +485,6 @@ export function useUpdateEtiquetadoConfig() {
   });
 }
 
-/**
- * Cambia solo el formato con el que se imprime. Lo usa cocina (rol Usuario) al
- * cambiar de rollo; las medidas de los rollos siguen en useUpdateEtiquetadoConfig.
- */
-export function useSetDefaultLabelFormat() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (defaultFormat: string) => {
-      const res = await apiClient.put<EtiquetadoConfig>(
-        '/v1/etiquetado/config/default-format',
-        { defaultFormat },
-      );
-      return res.data;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['etiquetado-config'] }),
-  });
-}
-
 /** Opciones de formato para los selectores de impresión (perfiles + A4). */
 export function labelFormatOptions(
   config: EtiquetadoConfig | undefined,

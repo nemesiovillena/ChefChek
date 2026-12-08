@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { EtiquetadoController } from "./etiquetado.controller";
 import { FoodLabelService } from "./services/food-label.service";
 import { FoodLabelContextService } from "./services/food-label-context.service";
@@ -49,6 +49,7 @@ describe("EtiquetadoController", () => {
             getConfig: jest.fn(),
             setThermalProfiles: jest.fn(),
             setDefaultFormat: jest.fn(),
+            setExpiryWarningDays: jest.fn(),
             resolveSpec: jest.fn(),
             resolveThermalProfile: jest.fn(),
           },
@@ -114,30 +115,37 @@ describe("EtiquetadoController", () => {
       controller.prepContext(req, undefined, undefined),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
-  // Cocina cambia de rollo con la cuenta compartida (rol Usuario): tiene que
-  // poder elegir el formato sin poder tocar las medidas de los rollos.
-  it("lets label printers (ADMIN/USER) change only the default format", async () => {
-    const handler = EtiquetadoController.prototype.setDefaultFormat;
-    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual(["ADMIN", "USER"]);
-    expect(Reflect.getMetadata(SECTION_METADATA_KEY, handler)).toEqual([
-      "etiquetado.emit",
-    ]);
+  // Cocina cambia de rollo con su cuenta (rol Usuario): tiene que poder
+  // guardar medidas y formato, pero no el aviso de caducidad de APPCC.
+  it("lets any label user save rolls and format, not the expiry warning", async () => {
     expect(
       Reflect.getMetadata(
         ROLES_KEY,
         EtiquetadoController.prototype.updateConfig,
       ),
-    ).toEqual(["ADMIN"]);
+    ).toEqual(["USER"]);
 
     const config = (controller as any).config;
+    config.setThermalProfiles.mockResolvedValue([{ id: "b" }]);
     config.getConfig.mockResolvedValue({ defaultFormat: "thermal:b" });
-    await expect(
-      controller.setDefaultFormat(req, { defaultFormat: "thermal:b" }),
-    ).resolves.toEqual({ defaultFormat: "thermal:b" });
+    const cocina = { ...req, user: { id: "u1", role: "USER" } };
+    const rolls = [{ id: "b", name: "B", widthMm: 57, heightMm: 32 }];
+
+    await controller.updateConfig(cocina, {
+      thermalProfiles: rolls,
+      defaultFormat: "thermal:b",
+    });
+    expect(config.setThermalProfiles).toHaveBeenCalledWith("t1", rolls, "u1");
     expect(config.setDefaultFormat).toHaveBeenCalledWith(
       "t1",
       "u1",
       "thermal:b",
+      [{ id: "b" }],
     );
+
+    await expect(
+      controller.updateConfig(cocina, { expiryWarningDays: 5 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(config.setExpiryWarningDays).not.toHaveBeenCalled();
   });
 });

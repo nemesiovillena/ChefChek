@@ -54,11 +54,9 @@ export function EtiquetadoConfigSection() {
   const formatUnsaved = defaultFormat !== savedFormat;
   const expiryWarningDays =
     expiryWarningDaysDraft ?? String(config?.expiryWarningDays ?? '');
-  // Backend: PUT /etiquetado/config exige @Roles("ADMIN") en todo el
-  // endpoint (también thermalProfiles/defaultFormat, ya así antes de este
-  // cambio) — este flag solo oculta el input nuevo en el cliente; no
-  // introduce ni corrige el gate del resto de la sección.
-  const isAdmin = user?.role === 'ADMIN';
+  // Rollos y formato los guarda cualquiera (cocina cambia de rollo con su
+  // cuenta); el aviso de caducidad solo administración, igual que el backend.
+  const isAdmin = ['ADMIN', 'OWNER', 'SUPERADMIN'].includes(user?.role ?? '');
 
   if (!isEnabled('etiquetado')) return null;
 
