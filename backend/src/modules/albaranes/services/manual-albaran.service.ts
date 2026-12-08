@@ -7,6 +7,10 @@ import { LotService } from "./lot.service";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
+import {
+  STOCK_UNIT_PRODUCT_FIELDS,
+  toStockEntry,
+} from "../../../common/utils/stock-units.util";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -299,14 +303,25 @@ export class ManualAlbaranService {
           })
         : null;
 
+      // Stock en la unidad de referencia del artículo («2 cajas» de 24 → 48 ud).
+      const product = await this.prisma.product.findFirst({
+        where: { id: productId, tenantId },
+        select: STOCK_UNIT_PRODUCT_FIELDS,
+      });
+      const entry = product
+        ? toStockEntry(product, line.quantity, line.unit, line.price)
+        : {
+            quantity: line.quantity,
+            movement: { quantity: line.quantity, unit: line.unit },
+          };
+
       await this.prisma.stockMovement.create({
         data: {
           productId,
           warehouseId,
           lotId: lot?.id,
           type: "ENTRANCE",
-          quantity: line.quantity,
-          unit: line.unit,
+          ...entry.movement,
           reason: `Entrada albarán manual ${internalNumber} [${albaran.id}]`,
         },
       });
@@ -318,7 +333,7 @@ export class ManualAlbaranService {
       if (stock) {
         await this.prisma.stock.update({
           where: { id: stock.id },
-          data: { quantity: stock.quantity + line.quantity },
+          data: { quantity: { increment: entry.quantity } },
         });
       } else {
         await this.prisma.stock.create({
@@ -326,7 +341,7 @@ export class ManualAlbaranService {
             tenantId,
             productId,
             warehouseId,
-            quantity: line.quantity,
+            quantity: entry.quantity,
             minimumStock: 0,
             reorderLevel: 0,
           },

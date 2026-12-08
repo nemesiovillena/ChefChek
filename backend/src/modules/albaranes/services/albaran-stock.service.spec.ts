@@ -1502,6 +1502,78 @@ describe("AlbaranStockService", () => {
         }),
       });
     });
+
+    it("el stock entra en la unidad de referencia: 4 «unidad» de bolsa de 0,5 kg son 2 kg", async () => {
+      const product = {
+        id: mockProductId,
+        name: "Almendra laminada bolsa 500 g",
+        purchasePrice: 5.3,
+        netPrice: 5.3,
+        supplierId: "supplier-123",
+        tracksInventory: true,
+        referenceUnit: "kilo",
+        purchaseFormat: "Bolsa",
+        unitsPerFormat: 1,
+        referenceUnitSize: 0.5,
+        unitSize: 0.5,
+      };
+      const tx = buildTx(product);
+      (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
+        { isPreferred: true },
+      );
+
+      await service.processAddedLine(
+        tx,
+        confirmedAlbaran,
+        addedLine({ quantity: 4, unit: "unidad", unitPrice: 5.3 }),
+        mockTenantId,
+      );
+
+      expect(tx.stockMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: "ENTRANCE",
+          quantity: 2,
+          unit: "kilo",
+          originalQuantity: 4,
+          originalUnit: "unidad",
+          unitUncertain: false,
+        }),
+      });
+      expect(tx.stock.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ quantity: 2 }),
+      });
+    });
+
+    it("caja de 24 sin precio que aclare si eran cajas o latas: entra como cajas y queda en duda", async () => {
+      const product = {
+        id: mockProductId,
+        name: "Coca-Cola lata",
+        purchasePrice: 14.4,
+        netPrice: 14.4,
+        supplierId: "supplier-123",
+        tracksInventory: true,
+        referenceUnit: "unidad",
+        purchaseFormat: "Caja",
+        unitsPerFormat: 24,
+        referenceUnitSize: 1,
+        unitSize: 24,
+      };
+      const tx = buildTx(product);
+      (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
+        { isPreferred: true },
+      );
+
+      await service.processAddedLine(
+        tx,
+        confirmedAlbaran,
+        addedLine({ quantity: 2, unit: "unidad", unitPrice: 5 }),
+        mockTenantId,
+      );
+
+      expect(tx.stockMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ quantity: 48, unitUncertain: true }),
+      });
+    });
   });
 
   describe("devoluciones al proveedor", () => {
