@@ -27,16 +27,23 @@ const noShiftStrategy = () => null;
  *
  * `onChange` (vista previa del administrador): las cards se arrastran para
  * ordenarlas y se les cambia el tamaño encima de la propia pantalla.
+ *
+ * `wide` (cuentas personales, no los dispositivos compartidos ni la vista
+ * previa): en monitores anchos (≥1680px) la rejilla pasa a 4 columnas. Esas
+ * pantallas son anchas y bajas; con una columna más las cards se reparten en
+ * menos filas y cada fila gana alto, en vez de quedar aplastadas en 1280px.
  */
 export function ConfiguredDashboardGrid({
   slots,
   renderCard,
   onChange,
+  wide = false,
 }: {
   slots: DashboardWidgetSlot[];
   /** fill = la card llena su celda (escritorio); false = alto natural (móvil). Falsy = no se pinta. */
   renderCard: (id: string, fill: boolean) => ReactNode;
   onChange?: (slots: DashboardWidgetSlot[]) => void;
+  wide?: boolean;
 }) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -59,7 +66,7 @@ export function ConfiguredDashboardGrid({
   const grid = (
     // Solo en escritorio (≥1280px); por debajo el inicio es la lista de lo que
     // pide atención. Editando la vista previa, también desde 768px.
-    <div className={`hidden ${onChange ? 'md:grid md:flex-1 md:min-h-0' : 'xl:grid xl:flex-1 xl:min-h-0'} mt-stack-md grid-cols-3 auto-rows-[minmax(0,1fr)] grid-flow-row-dense gap-gutter`}>
+    <div className={`hidden ${onChange ? 'md:grid md:flex-1 md:min-h-0' : 'xl:grid xl:flex-1 xl:min-h-0'} mt-stack-md grid-cols-3${wide ? ' min-[1680px]:grid-cols-4' : ''} auto-rows-[minmax(0,1fr)] grid-flow-row-dense gap-gutter`}>
       {cells.map(({ slot, card }) =>
         onChange ? (
           <EditableCell key={slot.id} slot={slot} onResize={resize}>

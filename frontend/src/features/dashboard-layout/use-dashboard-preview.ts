@@ -14,6 +14,7 @@ import {
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 const WIDGET_IDS = new Set<string>(DASHBOARD_WIDGETS.map((w) => w.id));
+const LIST_VIEWS = ['kitchen-list', 'manager-list'] as const;
 
 export interface DashboardPreview {
   deviceId: string;
@@ -79,7 +80,7 @@ export function useDashboardPreview(): DashboardPreview | null {
     layout: {
       title: params.get('title')?.trim() || 'Vista previa',
       widgets: parseWidgets(params.get('widgets')),
-      view: params.get('view') === 'kitchen-list' ? 'kitchen-list' : 'cards',
+      view: LIST_VIEWS.find((v) => v === params.get('view')) ?? 'cards',
     },
     isLoading,
     canSee,

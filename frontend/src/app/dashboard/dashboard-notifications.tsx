@@ -58,7 +58,10 @@ export function AllNotificationsDialog({
   onOpenChange,
   notifications,
   onOpenNotification,
+  title = 'Notificaciones y alertas',
 }: {
+  /** Lista de un solo tipo (lista de gerencia): su nombre como título. */
+  title?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   notifications: NotificationEvent[];
@@ -68,7 +71,7 @@ export function AllNotificationsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Notificaciones y alertas ({notifications.length})</DialogTitle>
+          <DialogTitle>{title} ({notifications.length})</DialogTitle>
         </DialogHeader>
         <div className="max-h-[70vh] space-y-stack-md overflow-y-auto pr-1">
           {groupNotifications(notifications).map((group) => (

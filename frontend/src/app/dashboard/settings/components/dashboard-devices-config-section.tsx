@@ -33,7 +33,17 @@ const VIEW_OPTIONS: { view: DashboardView; label: string; hint: string }[] = [
     label: 'Lista de cocina',
     hint: 'Para la tablet: tareas en grande con «Hecho», Sala de hoy y mañana, contador de platos y caducidades.',
   },
+  {
+    view: 'manager-list',
+    label: 'Lista de gerencia',
+    hint: 'Para el ordenador: avisos agrupados por tipo, Sala de la semana y, al lado, producción, platos y notas.',
+  },
 ];
+
+const LIST_VIEW_LABELS: Partial<Record<DashboardView, string>> = {
+  'kitchen-list': 'lista de cocina',
+  'manager-list': 'lista de gerencia',
+};
 
 /**
  * Pantalla de inicio de cada dispositivo compartido (Cocina, Sala…): título y
@@ -60,8 +70,8 @@ function AccountRow({ device, onEdit }: { device: SharedDeviceLayout; onEdit: ()
         <span className="block truncate text-xs text-[var(--on-surface-variant)]">
           {!device.layout
             ? 'Inicio completo (sin configurar)'
-            : device.layout.view === 'kitchen-list'
-              ? `«${device.layout.title}» · lista de cocina`
+            : device.layout.view && LIST_VIEW_LABELS[device.layout.view]
+              ? `«${device.layout.title}» · ${LIST_VIEW_LABELS[device.layout.view]}`
               : `«${device.layout.title}» · ${device.layout.widgets.length} cards`}
         </span>
       </span>
@@ -208,7 +218,7 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
         </div>
       </fieldset>
 
-      {draft.view !== 'kitchen-list' && (
+      {(draft.view ?? 'cards') === 'cards' && (
       <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-[var(--on-surface-variant)]">Plantilla:</span>

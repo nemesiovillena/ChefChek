@@ -172,8 +172,14 @@ export class NotificationsService {
     limit: number = 50,
     excludeCostAlerts = false,
     includeManagerAlerts = false,
+    unreadOnly = false,
   ) {
     const where: any = { tenantId };
+
+    // Lista de gerencia: cuenta y agrupa todos los avisos sin leer.
+    if (unreadOnly) {
+      where.isRead = false;
+    }
 
     if (!includeManagerAlerts) {
       where.type = { notIn: [...MANAGER_ONLY_ALERT_TYPES] };
