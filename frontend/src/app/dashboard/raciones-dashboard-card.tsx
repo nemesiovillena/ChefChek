@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { usePortionOverview, type PortionState } from '@/hooks/use-raciones';
+import { useRowsThatFit } from '@/hooks/use-rows-that-fit';
 import { UtensilsCrossed } from 'lucide-react';
 
-// Platos que se nombran en la card; el resto se resume en "+N más".
+// Platos que se nombran antes de medir el alto de la card; luego, los que
+// caben enteros. El resto se resume en "+N más".
 const COUNTER_LIST_LIMIT = 6;
 
 /** Agotados primero, luego los que quedan pocos (mismo orden que la página). */
@@ -20,14 +22,19 @@ const STATE_CLASS: Record<PortionState, string> = {
  * que sala sepa qué puede ofrecer. Se refresca sola cada minuto (ventas de
  * Cuiner). La card abre la página de Raciones.
  */
-export function RacionesDashboardCard() {
+/** fitToHeight: la card llena una celda de la rejilla y nombra los platos que caben enteros. */
+export function RacionesDashboardCard({ fitToHeight = false }: { fitToHeight?: boolean }) {
   const router = useRouter();
   const { data, isLoading } = usePortionOverview();
   const active = (data?.counters ?? [])
     .filter((c) => c.active)
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.name.localeCompare(b.name, 'es'));
   const outCount = active.filter((c) => c.state === 'out').length;
-  const hidden = active.length - COUNTER_LIST_LIMIT;
+  // Filas que caben enteras en la lista (la última, "+N más", si no caben todos).
+  const { ref: listRef, rows } = useRowsThatFit(COUNTER_LIST_LIMIT, 1);
+  const limit = fitToHeight ? rows : COUNTER_LIST_LIMIT;
+  const shown = active.length <= limit ? active.length : Math.max(limit - 1, 0);
+  const hidden = active.length - shown;
 
   return (
     <div
@@ -56,8 +63,8 @@ export function RacionesDashboardCard() {
       ) : active.length === 0 ? (
         <p className="font-label-md text-label-md text-on-surface-variant">Sin platos con contador</p>
       ) : (
-        <ul className="space-y-1">
-          {active.slice(0, COUNTER_LIST_LIMIT).map((c) => (
+        <ul ref={fitToHeight ? listRef : undefined} className={`space-y-1${fitToHeight ? ' min-h-0 flex-1 overflow-hidden' : ''}`}>
+          {active.slice(0, shown).map((c) => (
             <li key={c.id} className="flex items-start justify-between gap-stack-md text-sm leading-snug">
               {/* Nombre del TPV entero (hasta dos líneas) y en letra normal: recortado no se reconocía el plato. */}
               <span className="min-w-0 line-clamp-2 break-words text-primary">{c.name}</span>

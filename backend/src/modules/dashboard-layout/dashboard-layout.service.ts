@@ -8,6 +8,7 @@ import { PrismaService } from "../../common/services/prisma.service";
 import { RoleAccessService } from "../role-access/role-access.service";
 import {
   ADMIN_ONLY_WIDGET_IDS,
+  DASHBOARD_VIEWS,
   type DashboardView,
   type DashboardWidgetSlot,
   toWidgetSlot,
@@ -258,8 +259,10 @@ function parseLayout(value: string): DashboardLayout | null {
       widgets: (raw.widgets as unknown[])
         .map(toWidgetSlot)
         .filter((w): w is DashboardWidgetSlot => w !== null),
-      // Guardadas antes de existir la lista de cocina: rejilla.
-      view: raw.view === "kitchen-list" ? "kitchen-list" : "cards",
+      // Guardadas antes de existir las listas: rejilla.
+      view: (DASHBOARD_VIEWS as readonly unknown[]).includes(raw.view)
+        ? (raw.view as DashboardView)
+        : "cards",
     };
   } catch {
     return null;

@@ -47,11 +47,12 @@ export interface DashboardWidgetSlot {
 }
 
 /**
- * Cómo se pinta el inicio: rejilla de cards o lista de cocina a pantalla
- * completa (tareas, Sala y accesos), pensada para la tablet de cocina.
- * Mismos valores que el backend.
+ * Cómo se pinta el inicio: rejilla de cards, lista de cocina a pantalla
+ * completa (tareas, Sala y accesos), pensada para la tablet de cocina, o
+ * lista de gerencia (avisos agrupados y Sala de la semana), para el
+ * ordenador. Mismos valores que el backend.
  */
-export type DashboardView = 'cards' | 'kitchen-list';
+export type DashboardView = 'cards' | 'kitchen-list' | 'manager-list';
 
 export interface DashboardLayout {
   title: string;

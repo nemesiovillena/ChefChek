@@ -119,6 +119,30 @@ describe("DashboardLayoutService", () => {
       });
     });
 
+    it("guardado con lista de gerencia: la conserva", async () => {
+      prisma.configuration.findUnique.mockResolvedValue({
+        value: JSON.stringify({
+          title: "Gerencia",
+          widgets: [],
+          view: "manager-list",
+        }),
+      });
+      await expect(service.getForUser(tenantId, "admin")).resolves.toEqual({
+        title: "Gerencia",
+        widgets: [],
+        view: "manager-list",
+      });
+    });
+
+    it("vista desconocida: rejilla de cards", async () => {
+      prisma.configuration.findUnique.mockResolvedValue({
+        value: JSON.stringify({ title: "Inicio", widgets: [], view: "otra" }),
+      });
+      await expect(
+        service.getForUser(tenantId, "admin"),
+      ).resolves.toMatchObject({ view: "cards" });
+    });
+
     it("formato antiguo (solo ids): cards de 1×1", async () => {
       prisma.configuration.findUnique.mockResolvedValue({
         value: JSON.stringify({ title: "Sala", widgets: ["sicted"] }),
