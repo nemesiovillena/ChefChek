@@ -226,8 +226,18 @@ describe("CuinerStockService.apply", () => {
         warehouseId: "w1",
         type: "EXIT",
         quantity: 0.2,
-        unit: "Kilo",
+        unit: "kilo",
         reason: "Ventas Cuiner del 2026-10-04",
+      }),
+    });
+    // El plan va en formatos (1/8 de caja de 24); el stock, en unidades.
+    expect(prisma.stockMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        productId: "agua",
+        quantity: 3,
+        unit: "unidad",
+        originalQuantity: 0.125,
+        originalUnit: "Caja 24 ud",
       }),
     });
     expect(prisma.stock.update).toHaveBeenCalledWith({
