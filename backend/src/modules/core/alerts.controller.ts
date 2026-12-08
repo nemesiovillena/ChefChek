@@ -69,7 +69,11 @@ export class AlertsController {
     summary:
       "Listar alertas del tenant (para hidratar la campana de Notificaciones)",
   })
-  async findAll(@Query("limit") limit: string | undefined, @Req() req: any) {
+  async findAll(
+    @Query("limit") limit: string | undefined,
+    @Query("unread") unread: string | undefined,
+    @Req() req: any,
+  ) {
     const canViewCosts = await this.roleAccess.isSectionAllowed(
       req.tenantId,
       req.user?.role,
@@ -79,9 +83,11 @@ export class AlertsController {
     const result = await this.notificationsService.getUserNotifications(
       req.tenantId,
       undefined,
-      limit ? parseInt(limit, 10) : 50,
+      // Tope: la lista de gerencia pide todos los no leídos para agruparlos.
+      Math.min(parseInt(limit ?? "50", 10) || 50, 1000),
       !canViewCosts,
       canSeeManagerAlerts(req.user?.role),
+      unread === "true",
     );
 
     const hidden = await this.hiddenOrderIds(req, result.data);

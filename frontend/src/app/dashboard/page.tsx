@@ -40,6 +40,10 @@ import { PersonalDashboardCard } from './personal-dashboard-card';
 import { canManageCheckIn } from './check-in/components/check-in-form-styles';
 import { NotasDashboardCard } from './notas-dashboard-card';
 import { KitchenListScreen } from './kitchen-list-screen';
+import { ManagerListScreen } from './manager-list-screen';
+import { groupManagerAlerts, type AlertGroup } from './manager-alert-groups';
+import { useAlerts } from '@/hooks/use-alerts';
+import type { NotificationEvent } from '@/lib/websocket-client';
 import { AttentionListScreen } from './attention-list-screen';
 import { useDelayedTaskComplete } from '@/hooks/use-delayed-task-complete';
 import { AllNotificationsDialog, DashboardNotificationRow } from './dashboard-notifications';
@@ -104,8 +108,15 @@ export default function DashboardPage() {
   const layoutLoading = preview ? preview.isLoading : ownLayout.isLoading;
   // Lista de cocina: no elige cards; enseña lo suyo según permisos y módulos.
   const isKitchenList = layout?.view === 'kitchen-list';
+  const isManagerList = layout?.view === 'manager-list';
+  // Pantalla configurada de una cuenta personal: aprovecha los monitores
+  // anchos. Los dispositivos compartidos (cocina, sala) y la vista previa de
+  // uno conservan su rejilla de 3 columnas tal cual se diseñó.
+  const wideScreen = !!layout && !isKitchenList && !preview && !user?.isSharedAccount;
+  // Las listas no eligen cards: enseñan lo suyo según permisos y módulos.
+  const isListView = isKitchenList || isManagerList;
   const showWidget = (id: string) =>
-    !layoutLoading && (!layout || isKitchenList || layout.widgets.some((w) => w.id === id));
+    !layoutLoading && (!layout || isListView || layout.widgets.some((w) => w.id === id));
   const salaNotificacionesEnabled =
     moduleOn('sala-notificaciones') && canSee('sala-notificaciones') && showWidget('sala-notificaciones');
   // Producción oculta pero "ver tareas" activo → board de solo lectura.
@@ -146,6 +157,10 @@ export default function DashboardPage() {
   const { ref: prepListRef, rows: prepRowsThatFit } = useRowsThatFit(PRODUCTION_TASKS_LIMIT, 1);
   const { ref: notifListRef, rows: notifRowsThatFit } = useRowsThatFit(NOTIFICATIONS_LIMIT, 0);
   const [allNotificationsOpen, setAllNotificationsOpen] = useState(false);
+  // Lista de gerencia: todos los avisos sin leer, para contarlos y agruparlos;
+  // al pulsar un grupo se abre la lista de ese tipo.
+  const unreadAlerts = useAlerts(1000, { unreadOnly: true, enabled: isManagerList && canSeeAlerts });
+  const [openAlertGroup, setOpenAlertGroup] = useState<AlertGroup | null>(null);
 
   // WebSocket hooks
   const { notifications, markAsRead, markAllAsRead } = useWebSocketNotifications();
@@ -400,6 +415,30 @@ export default function DashboardPage() {
 
   const allPrepTasks = kpis?.upcomingProductionTasks ?? [];
 
+  // Avisos sin leer de la lista de gerencia, con la forma de la campana.
+  const unreadNotifications: NotificationEvent[] = unreadAlerts.alerts.map((a) => ({
+    id: a.id,
+    type: a.type,
+    title: a.title,
+    message: a.message,
+    tenantId: a.tenantId,
+    read: false,
+    createdAt: new Date(a.createdAt),
+    timestamp: new Date(a.createdAt),
+    entityType: a.entityType,
+    entityId: a.entityId,
+  }));
+  const confirmMarkAllUnread = async () => {
+    const count = unreadNotifications.length;
+    if (count === 0) return;
+    const accepted = await confirm({
+      title: `¿Marcar ${count === 1 ? 'el aviso' : `los ${count} avisos`} como ${count === 1 ? 'leído' : 'leídos'}?`,
+      description: 'Dejarán de salir en el inicio. Se pueden volver a ver con «Incluir leídas» en la campana.',
+      confirmText: 'Marcar como leídos',
+    });
+    if (accepted) unreadNotifications.forEach((n) => markAsRead(n.id));
+  };
+
   // fillContainer: escritorio, la card estira su alto → mostrar tantas tareas
   // como quepan (prepRowsThatFit). Móvil: card a contenido → tope fijo.
   const renderPrepTasksBoard = (fillContainer: boolean) => {
@@ -503,6 +542,7 @@ export default function DashboardPage() {
   const activeSalaTasks = (salaTasks ?? [])
     .filter((t) => t.status !== 'COMPLETADO')
     .sort(compareSalaTasksByEventDate);
+  const salaSections = groupSalaTasksByWeek(activeSalaTasks);
 
   // fillContainer: escritorio, panel flex-1 dentro de la columna izquierda
   // (mismo hueco disponible que Alertas). Todas las notificaciones, con scroll
@@ -535,7 +575,16 @@ export default function DashboardPage() {
             Cargando notificaciones...
           </div>
         ) : activeSalaTasks.length > 0 ? (
-          groupSalaTasksByWeek(activeSalaTasks).map((section) => (
+          <>
+          {/* Solo quedan pasadas (plegadas): se dice que no hay nada por
+              delante en vez de dejar la card vacía bajo «Pasadas». */}
+          {salaSections.every((section) => section.key === 'past') && (
+            <div className="flex items-center gap-stack-sm px-stack-md @md:px-stack-lg py-stack-md text-on-surface-variant">
+              <CircleCheck aria-hidden className="h-[16px] w-[16px] shrink-0 text-secondary" />
+              <p className="text-sm">Nada pendiente de hoy en adelante</p>
+            </div>
+          )}
+          {salaSections.map((section) => (
             <SalaTaskSection
               key={section.key}
               label={section.label}
@@ -548,7 +597,8 @@ export default function DashboardPage() {
                 <SalaTaskRow key={task.id} task={task} onClick={() => setEditingSalaTask(task)} />
               ))}
             </SalaTaskSection>
-          ))
+          ))}
+          </>
         ) : (
           <div className="p-stack-lg text-center text-on-surface-variant font-label-md text-label-md">
             Sin reservas, menús o encargos de sala
@@ -700,12 +750,12 @@ export default function DashboardPage() {
     'pedidos-pendientes': showPedidos && pedidosPendientesCard,
     alertas: showAlerts && renderNotificacionesCard(fill),
     caducidades: showCaducidades && caducidadesAlertCard,
-    sicted: showSicted && <SictedDashboardCard />,
+    sicted: showSicted && <SictedDashboardCard fitToHeight={fill} />,
     recetas: showRecetas && recetasCard,
     etiquetado: showEtiquetado && etiquetadoCard,
     compras: showCompras && comprasCard,
     personal: canManageCheckIn(user) && <PersonalDashboardCard />,
-    raciones: showRaciones && <RacionesDashboardCard />,
+    raciones: showRaciones && <RacionesDashboardCard fitToHeight={fill} />,
     fichar: showFichar && ficharCard,
     // Vista previa de un dispositivo: lo que vería él, sin notas privadas.
     notas: showNotas && <NotasDashboardCard sharedDevice={Boolean(preview)} />,
@@ -776,6 +826,9 @@ export default function DashboardPage() {
         las cards. Sin pb propio en xl: el margen inferior es el del
         layout. */}
     <div className={`px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 md:pb-0 pt-8 md:pt-stack-md${
+      // Monitor ancho con cuenta personal: la rejilla de 4 columnas usa el ancho.
+      wideScreen ? ' min-[1680px]:max-w-[1920px]' : ''
+    }${
       // Pantalla configurada: cabe entera en el alto de la pantalla desde md.
       layout ? ' md:flex md:flex-col md:h-[calc(100dvh-6rem)]' : ' xl:flex xl:flex-col xl:h-[calc(100dvh-6rem)]'
     }`}>
@@ -783,8 +836,8 @@ export default function DashboardPage() {
         <div className="mb-stack-md flex flex-wrap items-center justify-between gap-stack-md rounded-xl border border-secondary bg-secondary-container/20 px-stack-lg py-stack-sm md:shrink-0">
           <p className="font-label-md text-label-md text-primary">
             <Eye aria-hidden className="h-[18px] w-[18px] mr-1 align-middle" />
-            {isKitchenList
-              ? 'Vista previa de la lista de cocina, con los permisos del dispositivo.'
+            {isListView
+              ? `Vista previa de la ${isKitchenList ? 'lista de cocina' : 'lista de gerencia'}, con los permisos del dispositivo.`
               : 'Vista previa: arrastra las cards para ordenarlas y cambia su tamaño (ancho × alto).'}
             {previewEdits && <span className="ml-1 text-error">Cambios sin guardar.</span>}
           </p>
@@ -828,7 +881,7 @@ export default function DashboardPage() {
         </div>
       )}
       {/* Header Section (la lista de cocina trae el suyo) */}
-      {!isKitchenList && (
+      {!isListView && (
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-stack-md md:shrink-0">
         <div>
           <h2 className="font-headline-lg text-headline-lg text-primary">
@@ -842,7 +895,43 @@ export default function DashboardPage() {
       </section>
       )}
 
-      {layoutLoading ? null : layout && isKitchenList ? (
+      {layoutLoading ? null : layout && isManagerList ? (
+        <ManagerListScreen
+          title={layout.title}
+          tasks={
+            canSeePrepTasks
+              ? { list: allPrepTasks, isLoading: kpisLoading, onComplete: saveTaskDone, canOpenProduction: canSeeProduction }
+              : null
+          }
+          sala={
+            salaNotificacionesEnabled
+              ? { tasks: salaTasks, isLoading: salaTasksLoading, onOpen: setEditingSalaTask }
+              : null
+          }
+          attention={
+            canSeeAlerts
+              ? {
+                  groups: groupManagerAlerts(unreadNotifications),
+                  unread: unreadNotifications.length,
+                  isLoading: unreadAlerts.isLoading,
+                  onOpenGroup: setOpenAlertGroup,
+                  onSeeAll: () =>
+                    setOpenAlertGroup({ key: 'todos', label: 'Avisos sin leer', urgent: false, items: unreadNotifications, names: [] }),
+                  onMarkAll: confirmMarkAllUnread,
+                }
+              : null
+          }
+          pendingOrders={canEnterCompras ? (kpis?.pendingOrders ?? null) : null}
+          expiringLabels={
+            canSeeEtiquetado ? { count: kpis?.expiringLabels?.count ?? 0, isLoading: kpisLoading } : null
+          }
+          showSicted={canSeeSicted}
+          showRaciones={moduleOn('raciones') && canSee('raciones')}
+          showNotas={moduleOn('notas') && canSee('notas') && !preview}
+          showCompras={canEnterCompras}
+          showCrearOrden={canSeeProduction}
+        />
+      ) : layout && isKitchenList ? (
         <KitchenListScreen
           title={layout.title}
           tasks={allPrepTasks}
@@ -874,6 +963,7 @@ export default function DashboardPage() {
           slots={layout.widgets}
           renderCard={renderConfiguredCard}
           onChange={preview ? (widgets) => setPreviewEdits({ ...layout, widgets }) : undefined}
+          wide={wideScreen}
         />
         </>
       ) : (
@@ -976,6 +1066,15 @@ export default function DashboardPage() {
         }}
       />
     )}
+    <AllNotificationsDialog
+      open={Boolean(openAlertGroup)}
+      onOpenChange={(open) => {
+        if (!open) setOpenAlertGroup(null);
+      }}
+      title={openAlertGroup?.label}
+      notifications={openAlertGroup?.items ?? []}
+      onOpenNotification={openNotification}
+    />
     <AllNotificationsDialog
       open={allNotificationsOpen}
       onOpenChange={setAllNotificationsOpen}

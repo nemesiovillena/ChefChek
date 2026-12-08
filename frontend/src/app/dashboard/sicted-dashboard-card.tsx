@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useSictedStatus } from '@/hooks/use-sicted';
+import { useRowsThatFit } from '@/hooks/use-rows-that-fit';
 import { BadgeCheck, Circle, CircleCheckBig } from 'lucide-react';
 
-// Hojas pendientes que se nombran en la card; el resto se resume en "+N más".
+// Hojas pendientes que se nombran antes de medir el alto de la card; luego,
+// las que caben enteras. El resto se resume en "+N más".
 const PENDING_LIST_LIMIT = 4;
 
 /**
@@ -12,10 +14,15 @@ const PENDING_LIST_LIMIT = 4;
  * de hojas por validar (último mes, no solo hoy) y vencidas sin completar.
  * La card abre Hojas de hoy; los avisos abren la portada SICTED, que los lista.
  */
-export function SictedDashboardCard() {
+/** fitToHeight: la card llena una celda de la rejilla y nombra las hojas que caben enteras. */
+export function SictedDashboardCard({ fitToHeight = false }: { fitToHeight?: boolean }) {
   const router = useRouter();
   const { runsToday, pendingToday, pendingValidation, overdue, isLoading } = useSictedStatus();
-  const hidden = pendingToday.length - PENDING_LIST_LIMIT;
+  // Filas que caben enteras en la lista (la última, "+N más", si no caben todas).
+  const { ref: listRef, rows } = useRowsThatFit(PENDING_LIST_LIMIT, 1);
+  const limit = fitToHeight ? rows : PENDING_LIST_LIMIT;
+  const shown = pendingToday.length <= limit ? pendingToday.length : Math.max(limit - 1, 0);
+  const hidden = pendingToday.length - shown;
 
   const openHub = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -69,15 +76,15 @@ export function SictedDashboardCard() {
           Todo hecho por hoy
         </p>
       ) : (
-        <div className="flex flex-col gap-stack-md md:flex-row md:items-start">
-          <div className="md:w-32 md:shrink-0">
+        <div className={`flex flex-col gap-stack-md md:flex-row${fitToHeight ? ' min-h-0 flex-1' : ' md:items-start'}`}>
+          <div className="md:w-32 md:shrink-0 md:self-start">
             <span className="font-headline-lg text-headline-lg text-primary">{pendingToday.length}</span>
             <p className="font-label-sm text-label-sm text-on-surface-variant">
               de {runsToday.length} por hacer
             </p>
           </div>
-          <ul className="min-w-0 flex-1 space-y-1">
-            {pendingToday.slice(0, PENDING_LIST_LIMIT).map((run) => (
+          <ul ref={fitToHeight ? listRef : undefined} className={`min-w-0 flex-1 space-y-1${fitToHeight ? ' min-h-0 overflow-hidden' : ''}`}>
+            {pendingToday.slice(0, shown).map((run) => (
               <li key={run.id} className="flex min-w-0 items-center gap-stack-sm font-label-md text-label-md text-primary">
                 <Circle aria-hidden className="h-[16px] w-[16px] shrink-0 text-on-surface-variant" />
                 <span className="truncate">

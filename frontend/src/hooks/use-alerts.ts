@@ -19,10 +19,15 @@ export interface AlertItem {
 }
 
 /** Histórico de alertas de negocio (cambios de precio, etc.) para hidratar la campana de Notificaciones al cargar. */
-export function useAlerts(limit = 50) {
+export function useAlerts(limit = 50, { unreadOnly = false, enabled = true }: { unreadOnly?: boolean; enabled?: boolean } = {}) {
   const queryClient = useQueryClient();
 
-  const query = useApiQuery<AlertItem[]>(['alerts', String(limit)], `${BASE_URL}?limit=${limit}`);
+  // unreadOnly: solo los no leídos (la lista de gerencia los cuenta y agrupa todos).
+  const query = useApiQuery<AlertItem[]>(
+    ['alerts', String(limit), unreadOnly ? 'unread' : 'all'],
+    `${BASE_URL}?limit=${limit}${unreadOnly ? '&unread=true' : ''}`,
+    { enabled },
+  );
 
   const markAsReadMutation = useMutation<AlertItem, Error, string>({
     mutationFn: async (id) => (await apiClient.patch<AlertItem>(`${BASE_URL}/${id}/read`, {})).data,
