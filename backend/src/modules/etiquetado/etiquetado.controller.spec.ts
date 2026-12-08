@@ -11,6 +11,7 @@ import { AuthGuard } from "../../guards/auth.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
 import { RolesGuard } from "../../guards/roles.guard";
 import { ModuleGuard } from "../../guards/module.guard";
+import { ROLES_KEY } from "../../guards/roles.guard";
 import {
   SectionAccessGuard,
   SECTION_METADATA_KEY,
@@ -47,6 +48,7 @@ describe("EtiquetadoController", () => {
           useValue: {
             getConfig: jest.fn(),
             setThermalProfiles: jest.fn(),
+            setDefaultFormat: jest.fn(),
             resolveSpec: jest.fn(),
             resolveThermalProfile: jest.fn(),
           },
@@ -111,5 +113,31 @@ describe("EtiquetadoController", () => {
     await expect(
       controller.prepContext(req, undefined, undefined),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+  // Cocina cambia de rollo con la cuenta compartida (rol Usuario): tiene que
+  // poder elegir el formato sin poder tocar las medidas de los rollos.
+  it("lets label printers (ADMIN/USER) change only the default format", async () => {
+    const handler = EtiquetadoController.prototype.setDefaultFormat;
+    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual(["ADMIN", "USER"]);
+    expect(Reflect.getMetadata(SECTION_METADATA_KEY, handler)).toEqual([
+      "etiquetado.emit",
+    ]);
+    expect(
+      Reflect.getMetadata(
+        ROLES_KEY,
+        EtiquetadoController.prototype.updateConfig,
+      ),
+    ).toEqual(["ADMIN"]);
+
+    const config = (controller as any).config;
+    config.getConfig.mockResolvedValue({ defaultFormat: "thermal:b" });
+    await expect(
+      controller.setDefaultFormat(req, { defaultFormat: "thermal:b" }),
+    ).resolves.toEqual({ defaultFormat: "thermal:b" });
+    expect(config.setDefaultFormat).toHaveBeenCalledWith(
+      "t1",
+      "u1",
+      "thermal:b",
+    );
   });
 });
