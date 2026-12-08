@@ -2,24 +2,23 @@
 
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, Award, BookOpen, ChevronRight, ClipboardCheck, ClipboardList, Loader2, MessageSquareWarning, NotebookPen, ShieldAlert, Truck, Users, Verified, Wrench } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, ClipboardCheck, ClipboardList, Loader2, MessageSquareWarning, NotebookPen, ShieldAlert, Truck, Users, Verified, Wrench } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
-import { formatPeriodKey } from '@/lib/sicted-types';
+import { canManageSicted } from '@/lib/sicted-types';
+import { SictedAlertsList } from './components/sicted-alerts-list';
 import { SictedCommitmentsPanel } from './components/sicted-commitments-panel';
 import { SictedPendingValidation } from './components/sicted-pending-validation';
 
 export const dynamic = 'force-dynamic';
 
-const MANAGE_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
-
-/** Hub SICTED: progreso de hoy por área, hojas pendientes de validar y hojas vencidas de los últimos 7 días. */
+/** Hub SICTED: progreso de hoy por área, hojas pendientes de validar (encargado), hojas de hoy con tareas mal y vencidas de los últimos 7 días. */
 export default function SictedHubPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
-  const canManage = MANAGE_ROLES.includes(user?.role ?? '');
+  const canManage = canManageSicted(user?.role);
 
-  const { runsToday, pendingValidation, overdue, isLoading: loadingStatus } = useSictedStatus();
+  const { runsToday, pendingValidation, overdue, withIssues, isLoading: loadingStatus } = useSictedStatus();
 
   if (authLoading || loadingStatus) {
     return (
@@ -166,31 +165,10 @@ export default function SictedHubPage() {
         )}
       </section>
 
-      {pendingValidation.length > 0 && <SictedPendingValidation runs={pendingValidation} />}
+      {/* Validar es cosa del encargado: el servidor lo rechaza al resto. */}
+      {canManage && pendingValidation.length > 0 && <SictedPendingValidation runs={pendingValidation} />}
 
-      {overdue.length > 0 && (
-        <section>
-          <h3 className="mb-2 flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-[var(--error)]">
-            <AlertTriangle className="h-4 w-4" /> Hojas vencidas sin completar ({overdue.length})
-          </h3>
-          <ul className="space-y-1 text-sm">
-            {overdue.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  onClick={() => router.push(`/dashboard/sicted/registros/${r.id}`)}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg bg-[var(--error-container)] px-3 py-2 text-left text-[var(--on-error-container)]"
-                >
-                  <span>
-                    {r.template.name} · {formatPeriodKey(r.periodKey)}
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <SictedAlertsList overdue={overdue} withIssues={withIssues} />
     </div>
   );
 }

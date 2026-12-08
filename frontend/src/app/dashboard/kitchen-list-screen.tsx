@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { BookOpen, Clock, Tag, TriangleAlert } from 'lucide-react';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
 import type { SalaTask } from '@/hooks/use-sala-tasks';
+import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
+import { sictedAlertsHref } from '@/lib/sicted-types';
 import { KitchenTasksSection } from './kitchen-tasks-section';
 import { KitchenSalaPanel } from './kitchen-sala-panel';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
@@ -38,7 +40,8 @@ const HEADER_LINK =
  * cocina tiene que atender: SICTED atrasado, caducidades, etiquetar y recetas.
  */
 export function KitchenListScreen(props: KitchenListScreenProps) {
-  const { overdue } = useSictedStatus(props.showSicted);
+  const { user } = useAuth();
+  const { overdue, withIssues } = useSictedStatus(props.showSicted);
 
   const expiring = props.expiringLabels;
   const today = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -50,10 +53,16 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
           <h1 className="text-[28px] font-bold leading-tight text-primary">{props.title}</h1>
           <p className="text-[17px] text-on-surface-variant first-letter:uppercase">{today}</p>
         </div>
-        {props.showSicted && overdue.length > 0 && (
-          <Link href="/dashboard/sicted" className={`${HEADER_LINK} border-error text-error hover:bg-error-container/30`}>
+        {props.showSicted && (overdue.length > 0 || withIssues.length > 0) && (
+          <Link href={sictedAlertsHref(user?.role)} className={`${HEADER_LINK} border-error text-error hover:bg-error-container/30`}>
             <TriangleAlert aria-hidden className="h-5 w-5" />
-            SICTED: {overdue.length} {overdue.length === 1 ? 'hoja atrasada' : 'hojas atrasadas'}
+            SICTED:{' '}
+            {[
+              overdue.length > 0 && `${overdue.length} ${overdue.length === 1 ? 'hoja atrasada' : 'hojas atrasadas'}`,
+              withIssues.length > 0 && `${withIssues.length} con fallos`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Link>
         )}
         {expiring && (
