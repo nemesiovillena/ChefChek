@@ -6,7 +6,7 @@ const STATE_CHIP: Record<PortionState, { label: string; className: string } | nu
   ok: null,
   low: {
     label: 'Quedan pocas',
-    className: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+    className: 'bg-warning/10 text-warning',
   },
   out: { label: 'Agotado', className: 'bg-error text-on-error' },
 };
@@ -35,7 +35,7 @@ export function PortionCounterCard({ counter, canManage, onOpen, onRecount, onAd
     counter.state === 'out'
       ? 'border-error'
       : counter.state === 'low'
-        ? 'border-amber-500'
+        ? 'border-warning'
         : 'border-[var(--outline-variant)]';
 
   return (
@@ -68,7 +68,7 @@ export function PortionCounterCard({ counter, canManage, onOpen, onRecount, onAd
         </div>
         <div className="shrink-0 text-right">
           <div
-            className={`text-2xl font-bold leading-none tabular-nums sm:text-3xl ${counter.state === 'out' ? 'text-error' : 'text-[var(--on-surface)]'}`}
+            className={`text-2xl font-bold leading-none tabular-nums sm:text-3xl ${counter.state === 'out' ? 'text-error' : counter.state === 'low' ? 'text-warning' : 'text-[var(--on-surface)]'}`}
           >
             {fmtPortions(counter.available)}
           </div>
