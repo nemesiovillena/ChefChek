@@ -112,7 +112,7 @@ export function BackupList({ baseUrl, backups, loading, error, onRestoreStarted 
                     {formatWhen(b.createdAt)}
                     {b.type === 'AUTO_PRE_RESTORE' && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--primary)]">
-                        <ShieldCheck className="h-3 w-3" /> Auto pre-restore
+                        <ShieldCheck className="h-3 w-3" /> Antes de restaurar
                       </span>
                     )}
                     {b.scope === 'GLOBAL' && (
