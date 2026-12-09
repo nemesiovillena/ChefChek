@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Patch,
@@ -19,6 +20,7 @@ import { Roles } from "../../decorators/roles.decorator";
 import { AuthGuard } from "../../guards/auth.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
 import { RolesGuard } from "../../guards/roles.guard";
+import { MarkAlertsReadDto } from "./dto/mark-alerts-read.dto";
 
 /** Alertas de negocio (cambios de precio, desviaciones, etc.) mostradas en la campana de Notificaciones del dashboard. */
 @ApiTags("alerts")
@@ -115,6 +117,13 @@ export class AlertsController {
           entityId: alert.entityId ?? undefined,
         })),
     };
+  }
+
+  @Patch("read")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @ApiOperation({ summary: "Marcar varias alertas como leídas de una vez" })
+  async markManyAsRead(@Body() dto: MarkAlertsReadDto, @Req() req: any) {
+    return this.notificationsService.markManyAsRead(dto.ids, req.tenantId);
   }
 
   @Patch(":id/read")
