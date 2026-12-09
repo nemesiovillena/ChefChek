@@ -3360,6 +3360,7 @@ model BackupDestinationUpload {
 enum BackupDestinationProvider {
   BUNNY
   GOOGLE_DRIVE
+  DROPBOX
 }
 
 enum BackupType {

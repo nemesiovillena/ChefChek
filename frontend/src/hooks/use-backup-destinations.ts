@@ -6,11 +6,11 @@ import { apiClient } from '@/lib/api-client';
 const BASE = '/v1/backup-destinations';
 const KEY = ['backup-destinations'];
 
-export type BackupDestinationProvider = 'BUNNY' | 'GOOGLE_DRIVE';
+export type BackupDestinationProvider = 'BUNNY' | 'GOOGLE_DRIVE' | 'DROPBOX';
 
 export interface BackupDestinationStatus {
   region: string;
-  /** Bunny: nombre de la zona. Google Drive: correo de la cuenta. */
+  /** Bunny: nombre de la zona. Google Drive y Dropbox: correo de la cuenta. */
   zoneName: string;
   alertEmail: string | null;
   running: boolean;
@@ -40,6 +40,9 @@ export interface BackupDestinationsOverview {
   googleDrive: BackupDestinationStatus | null;
   /** El servidor tiene configurada la app de Google. */
   googleDriveAvailable: boolean;
+  dropbox: BackupDestinationStatus | null;
+  /** El servidor tiene configurada la app de Dropbox. */
+  dropboxAvailable: boolean;
   running: boolean;
   uploads: BackupDestinationUpload[];
 }
@@ -89,6 +92,11 @@ export const useCompleteGoogleDrive = () =>
   );
 export const useTestGoogleDrive = () => useDestinationMutation<void, void>('/google-drive/test', 'POST');
 export const useDisconnectGoogleDrive = () => useDestinationMutation<void, void>('/google-drive', 'DELETE');
+export const useStartDropbox = () => useDestinationMutation<{ url: string }, void>('/dropbox/start', 'POST');
+export const useCompleteDropbox = () =>
+  useDestinationMutation<BackupDestinationsOverview, { code: string; state: string }>('/dropbox/callback', 'POST');
+export const useTestDropbox = () => useDestinationMutation<void, void>('/dropbox/test', 'POST');
+export const useDisconnectDropbox = () => useDestinationMutation<void, void>('/dropbox', 'DELETE');
 export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
 
 /** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */

@@ -52,7 +52,7 @@ export function BackupRecoveryKeyCard({ overview }: { overview: BackupDestinatio
     try {
       await confirmKey.mutateAsync({ recipient: created.recipient });
       setCreated(null);
-      notify({ type: 'success', title: 'Clave guardada', message: 'Ya puedes conectar Bunny o Google Drive.' });
+      notify({ type: 'success', title: 'Clave guardada', message: 'Ya puedes conectar Bunny, Google Drive o Dropbox.' });
     } catch (e) {
       notify({ type: 'error', title: 'No se pudo confirmar', message: (e as Error).message });
     }

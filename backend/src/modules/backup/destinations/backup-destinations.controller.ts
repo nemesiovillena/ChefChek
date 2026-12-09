@@ -35,6 +35,7 @@ import {
 import { BackupDestinationRunnerService } from "./backup-destination-runner.service";
 import { BackupDestinationsService } from "./backup-destinations.service";
 import { BackupGoogleDriveService } from "./backup-google-drive.service";
+import { BackupDropboxService } from "./backup-dropbox.service";
 import { BackupTenantFilesService } from "./backup-tenant-files.service";
 import { isFilesArchive } from "./backup-tenant-files.util";
 
@@ -54,11 +55,16 @@ export class BackupDestinationsController {
     private readonly runner: BackupDestinationRunnerService,
     private readonly backups: BackupService,
     private readonly drive: BackupGoogleDriveService,
+    private readonly dropbox: BackupDropboxService,
     private readonly tenantFiles: BackupTenantFilesService,
   ) {}
 
   private overviewFor(tenantId: string) {
-    return this.destinations.getOverview(tenantId, this.drive.isAvailable());
+    return this.destinations.getOverview(
+      tenantId,
+      this.drive.isAvailable(),
+      this.dropbox.isAvailable(),
+    );
   }
 
   @Get()
@@ -140,6 +146,35 @@ export class BackupDestinationsController {
   @Delete("google-drive")
   async disconnectGoogleDrive(@Req() req: any) {
     await this.drive.disconnect(req.tenantId, req.user?.id ?? null);
+    return { success: true };
+  }
+
+  /** Dirección de Dropbox para dar permiso; el navegador va allí. */
+  @Post("dropbox/start")
+  @HttpCode(HttpStatus.OK)
+  async startDropbox(@Req() req: any) {
+    const data = await this.dropbox.start(req.tenantId, req.user.id);
+    return { success: true, data };
+  }
+
+  /** Vuelta de Dropbox: la pantalla de retorno envía el código y el `state`. */
+  @Post("dropbox/callback")
+  @HttpCode(HttpStatus.OK)
+  async completeDropbox(@Req() req: any, @Body() dto: CompleteGoogleDriveDto) {
+    await this.dropbox.complete(req.tenantId, req.user.id, dto.code, dto.state);
+    return { success: true, data: await this.overviewFor(req.tenantId) };
+  }
+
+  @Post("dropbox/test")
+  @HttpCode(HttpStatus.OK)
+  async testDropbox(@Req() req: any) {
+    await this.dropbox.test(req.tenantId);
+    return { success: true };
+  }
+
+  @Delete("dropbox")
+  async disconnectDropbox(@Req() req: any) {
+    await this.dropbox.disconnect(req.tenantId, req.user?.id ?? null);
     return { success: true };
   }
 

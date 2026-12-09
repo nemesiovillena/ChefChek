@@ -47,7 +47,11 @@ export class BackupDestinationsService {
   ) {}
 
   /** Estado para la pantalla. Nunca incluye contraseñas ni permisos. */
-  async getOverview(tenantId: string, googleDriveAvailable = false) {
+  async getOverview(
+    tenantId: string,
+    googleDriveAvailable = false,
+    dropboxAvailable = false,
+  ) {
     const [key, destinations, uploads, totals] = await Promise.all([
       this.prisma.backupEncryptionKey.findUnique({ where: { tenantId } }),
       this.prisma.backupDestination.findMany({ where: { tenantId } }),
@@ -97,6 +101,8 @@ export class BackupDestinationsService {
       bunny: describe("BUNNY"),
       googleDrive: describe("GOOGLE_DRIVE"),
       googleDriveAvailable,
+      dropbox: describe("DROPBOX"),
+      dropboxAvailable,
       running: destinations.some((d) => Boolean(d.runningSince)),
       uploads: uploads.map((u) => ({
         id: u.id,
