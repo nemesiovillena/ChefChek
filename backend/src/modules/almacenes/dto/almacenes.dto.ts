@@ -14,6 +14,10 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
+import {
+  STOCK_STATES,
+  type StockState,
+} from "../../../common/utils/stock-state.util";
 
 // DTO para crear almacén
 export class CreateWarehouseDto {
@@ -99,6 +103,12 @@ export class CreateStockMovementDto {
   @IsString()
   @MaxLength(200)
   reference?: string; // Número de albarán, orden de compra, etc.
+
+  // Sucio (RAW, por defecto) o limpio (CLEAN, solo si el artículo puede
+  // guardarse limpio).
+  @IsOptional()
+  @IsIn(STOCK_STATES)
+  state?: StockState;
 }
 
 // DTO para stock
@@ -129,6 +139,12 @@ export class StockDto {
   @IsOptional()
   @IsNumber()
   reorderLevel?: number;
+
+  // Sucio (RAW, por defecto) o limpio (CLEAN, solo si el artículo puede
+  // guardarse limpio).
+  @IsOptional()
+  @IsIn(STOCK_STATES)
+  state?: StockState;
 }
 
 // Inventario físico: ADJUST fija el stock del almacén a lo contado;
@@ -213,6 +229,12 @@ export class TransferStockDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  // Sucio (RAW, por defecto) o limpio (CLEAN, solo si el artículo puede
+  // guardarse limpio).
+  @IsOptional()
+  @IsIn(STOCK_STATES)
+  state?: StockState;
 }
 
 export class ConfirmStockUnitRowDto {

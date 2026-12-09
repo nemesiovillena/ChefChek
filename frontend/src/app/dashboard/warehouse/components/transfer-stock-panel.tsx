@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
 import type { TransferStockData, WarehouseResponse } from '@/hooks/use-warehouse';
+import type { StockState } from '@/lib/stock-state';
+import StockStateChoice from './stock-state-choice';
 
 interface TransferStockPanelProps {
   warehouses: WarehouseResponse[];
@@ -24,6 +26,7 @@ interface StockRow {
   warehouseId: string | null;
   quantity: number;
   reservedStock: number;
+  state?: StockState;
 }
 
 const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
@@ -31,7 +34,8 @@ const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
 /**
  * Traspaso de un artículo entre dos almacenes (p. ej. General → Barra). Muestra
  * lo disponible del artículo en cada almacén para elegir el origen; el backend
- * rechaza el traspaso si el origen no tiene suficiente.
+ * rechaza el traspaso si el origen no tiene suficiente. Si el artículo puede
+ * guardarse limpio, se elige si se traspasa lo sucio o lo limpio.
  */
 export default function TransferStockPanel({
   warehouses,
@@ -45,6 +49,7 @@ export default function TransferStockPanel({
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('');
   const [reason, setReason] = useState('');
+  const [state, setState] = useState<StockState>('RAW');
   const [error, setError] = useState<string | null>(null);
 
   const { data: stockRows = [] } = useQuery({
@@ -59,7 +64,7 @@ export default function TransferStockPanel({
   });
 
   const available = (warehouseId: string) => {
-    const row = stockRows.find((s) => s.warehouseId === warehouseId);
+    const row = stockRows.find((s) => s.warehouseId === warehouseId && (s.state ?? 'RAW') === state);
     return row ? row.quantity - row.reservedStock : 0;
   };
   const nameOf = (id: string) => warehouses.find((w) => w.id === id)?.name ?? '';
@@ -78,6 +83,7 @@ export default function TransferStockPanel({
         quantity: qty,
         unit: unit.trim(),
         reason: reason.trim() || undefined,
+        ...(product.storedClean ? { state } : {}),
       });
       onClose();
     } catch (err) {
@@ -116,10 +122,12 @@ export default function TransferStockPanel({
             label={product?.name}
             onSelect={(p) => {
               setProduct(p);
+              setState('RAW');
               if (!unit && p.referenceUnit) setUnit(p.referenceUnit);
             }}
           />
         </div>
+        {product?.storedClean && <StockStateChoice value={state} onChange={setState} />}
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2">
           <div>
             <Label>Desde</Label>
@@ -133,7 +141,7 @@ export default function TransferStockPanel({
         </div>
         {product && fromId && (
           <p className="text-sm text-text-muted">
-            Disponible en {nameOf(fromId)}:{' '}
+            Disponible{product.storedClean ? (state === 'CLEAN' ? ' limpio' : ' sucio') : ''} en {nameOf(fromId)}:{' '}
             <span className="font-medium text-foreground">{formatQty(available(fromId))}</span>
           </p>
         )}

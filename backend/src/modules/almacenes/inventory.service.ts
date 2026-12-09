@@ -10,6 +10,7 @@ import {
   InventoryCountDto,
   InventoryMode,
 } from "./dto/almacenes.dto";
+import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /**
  * Inventario físico de un almacén. Se cuenta artículo a artículo (borrador
@@ -107,6 +108,7 @@ export class InventoryService {
       where: {
         tenantId,
         warehouseId: { in: [inventory.warehouseId, sourceWarehouseId] },
+        state: STOCK_RAW,
       },
       select: { productId: true, warehouseId: true, quantity: true },
     });
@@ -268,6 +270,7 @@ export class InventoryService {
             tenantId,
             productId: item.productId,
             warehouseId: target.id,
+            state: STOCK_RAW,
           },
           select: { id: true, quantity: true },
         });
@@ -361,7 +364,7 @@ export class InventoryService {
     change: { set: number } | { increment: number },
   ): Promise<number> {
     const row = await tx.stock.findFirst({
-      where: { tenantId, productId, warehouseId },
+      where: { tenantId, productId, warehouseId, state: STOCK_RAW },
       select: { id: true },
     });
     const data =

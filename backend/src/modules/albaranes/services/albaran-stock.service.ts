@@ -13,6 +13,7 @@ import {
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
+import { STOCK_RAW } from "../../../common/utils/stock-state.util";
 
 /**
  * Normaliza cualquier variante de unidad leída del OCR (kg, Kg, kilo, L,
@@ -239,6 +240,7 @@ export class AlbaranStockService {
         productId: product.id,
         warehouseId: albaran.warehouseId || null,
         tenantId,
+        state: STOCK_RAW,
       },
     });
     if (existingStock) {
@@ -330,6 +332,7 @@ export class AlbaranStockService {
           productId: product.id,
           warehouseId: albaran.warehouseId || null,
           tenantId,
+          state: STOCK_RAW,
         },
       });
       if (existingStock) {
@@ -613,6 +616,7 @@ export class AlbaranStockService {
             productId: product.id,
             warehouseId: albaran.warehouseId || null,
             tenantId,
+            state: STOCK_RAW,
           },
         });
 
