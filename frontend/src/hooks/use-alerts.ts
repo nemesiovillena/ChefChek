@@ -34,9 +34,16 @@ export function useAlerts(limit = 50, { unreadOnly = false, enabled = true }: { 
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
   });
 
+  // Varios de una vez: una petición y una recarga, aunque sean cientos.
+  const markManyAsReadMutation = useMutation<unknown, Error, string[]>({
+    mutationFn: async (ids) => (await apiClient.patch(`${BASE_URL}/read`, { ids })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+
   return {
     alerts: query.data ?? [],
     isLoading: query.isLoading,
     markAsRead: markAsReadMutation.mutateAsync,
+    markManyAsRead: markManyAsReadMutation.mutateAsync,
   };
 }

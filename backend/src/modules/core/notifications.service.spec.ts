@@ -18,6 +18,7 @@ describe("NotificationsService", () => {
       update: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      updateMany: jest.fn(),
     },
     user: {
       findMany: jest.fn(),
@@ -443,6 +444,31 @@ describe("NotificationsService", () => {
       await expect(
         service.markAsRead("nonexistent-id", "tenant-1"),
       ).rejects.toThrow();
+    });
+  });
+
+  describe("markManyAsRead", () => {
+    it("marca en una sola escritura los no leídos del tenant", async () => {
+      mockPrismaService.alert.updateMany.mockResolvedValue({ count: 2 });
+
+      const result = await service.markManyAsRead(["a-1", "a-2"], "tenant-1");
+
+      expect(result).toEqual({ success: true, data: { count: 2 } });
+      expect(mockPrismaService.alert.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ["a-1", "a-2"] },
+          tenantId: "tenant-1",
+          isRead: false,
+        },
+        data: { isRead: true, readAt: expect.any(Date) },
+      });
+    });
+
+    it("con la lista vacía no escribe nada", async () => {
+      const result = await service.markManyAsRead([], "tenant-1");
+
+      expect(result).toEqual({ success: true, data: { count: 0 } });
+      expect(mockPrismaService.alert.updateMany).not.toHaveBeenCalled();
     });
   });
 

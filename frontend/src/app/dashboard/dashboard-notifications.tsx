@@ -1,6 +1,7 @@
 'use client';
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { humanizePeriodKeys } from '@/lib/sicted-types';
 import type { NotificationEvent } from '@/lib/websocket-client';
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react';
@@ -58,6 +59,7 @@ export function AllNotificationsDialog({
   onOpenChange,
   notifications,
   onOpenNotification,
+  onMarkAllRead,
   title = 'Notificaciones y alertas',
 }: {
   /** Lista de un solo tipo (lista de gerencia): su nombre como título. */
@@ -66,7 +68,10 @@ export function AllNotificationsDialog({
   onOpenChange: (open: boolean) => void;
   notifications: NotificationEvent[];
   onOpenNotification: (notification: NotificationEvent) => void;
+  /** Marca como leídos los avisos sin leer de esta lista; sin él no hay botón. */
+  onMarkAllRead?: (unreadIds: string[]) => void;
 }) {
+  const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -92,6 +97,19 @@ export function AllNotificationsDialog({
             </section>
           ))}
         </div>
+        {onMarkAllRead && unreadIds.length > 0 && (
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                onMarkAllRead(unreadIds);
+                onOpenChange(false);
+              }}
+              className="min-h-[44px]"
+            >
+              Marcar todos como leídos
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

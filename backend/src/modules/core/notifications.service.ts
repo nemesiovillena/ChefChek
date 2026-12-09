@@ -235,6 +235,22 @@ export class NotificationsService {
     };
   }
 
+  /**
+   * Marca varios avisos como leídos en una sola escritura. Solo toca los del
+   * tenant y los que siguen sin leer (no reescribe el readAt de los ya leídos);
+   * los ids ajenos o inexistentes se ignoran sin error.
+   */
+  async markManyAsRead(ids: string[], tenantId: string) {
+    if (ids.length === 0) {
+      return { success: true, data: { count: 0 } };
+    }
+    const { count } = await this.prisma.alert.updateMany({
+      where: { id: { in: ids }, tenantId, isRead: false },
+      data: { isRead: true, readAt: new Date() },
+    });
+    return { success: true, data: { count } };
+  }
+
   async sendBulkNotifications(
     tenantId: string,
     data: {
