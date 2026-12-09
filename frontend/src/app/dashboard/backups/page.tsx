@@ -139,6 +139,10 @@ export default function BackupsPage() {
         </div>
       )}
 
+      <h2 className="mb-1 text-lg font-semibold text-[var(--on-surface)]">Copias manuales</h2>
+      <p className="mb-3 text-sm text-[var(--on-surface-variant)]">
+        Las que creas con «Crear copia» y las que se guardan solas antes de restaurar.
+      </p>
       <BackupList
         baseUrl={baseUrl}
         backups={list}

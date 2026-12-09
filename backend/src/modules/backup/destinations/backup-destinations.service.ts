@@ -47,7 +47,11 @@ export class BackupDestinationsService {
   ) {}
 
   /** Estado para la pantalla. Nunca incluye contraseñas ni permisos. */
-  async getOverview(tenantId: string, googleDriveAvailable = false) {
+  async getOverview(
+    tenantId: string,
+    googleDriveAvailable = false,
+    dropboxAvailable = false,
+  ) {
     const [key, destinations, uploads, totals] = await Promise.all([
       this.prisma.backupEncryptionKey.findUnique({ where: { tenantId } }),
       this.prisma.backupDestination.findMany({ where: { tenantId } }),
@@ -97,6 +101,8 @@ export class BackupDestinationsService {
       bunny: describe("BUNNY"),
       googleDrive: describe("GOOGLE_DRIVE"),
       googleDriveAvailable,
+      dropbox: describe("DROPBOX"),
+      dropboxAvailable,
       running: destinations.some((d) => Boolean(d.runningSince)),
       uploads: uploads.map((u) => ({
         id: u.id,
@@ -213,7 +219,6 @@ export class BackupDestinationsService {
       );
     }
     const recipient = await this.requireRecipient(tenantId);
-    await this.requireNoOtherDestination(tenantId, "BUNNY");
     const existing = await this.prisma.backupDestination.findUnique({
       where: { tenantId_provider: { tenantId, provider: "BUNNY" } },
     });
@@ -305,26 +310,6 @@ export class BackupDestinationsService {
       );
     }
     return key.recipient;
-  }
-
-  /**
-   * Cada restaurante guarda sus copias en un único sitio: para cambiar, antes
-   * se desconecta el otro (sus copias ya subidas se quedan donde están).
-   */
-  async requireNoOtherDestination(
-    tenantId: string,
-    provider: BackupDestinationProvider,
-  ): Promise<void> {
-    const other = await this.prisma.backupDestination.findFirst({
-      where: { tenantId, provider: { not: provider } },
-      select: { provider: true },
-    });
-    if (other) {
-      const name = other.provider === "BUNNY" ? "Bunny" : "Google Drive";
-      throw new BadRequestException(
-        `Ya guardas las copias en ${name}. Desconéctalo antes de cambiar de sitio.`,
-      );
-    }
   }
 
   private async requireDestination(tenantId: string) {

@@ -12,6 +12,8 @@ import {
   DRIVE_FOLDER_NAME,
 } from "./backup-google-drive.service";
 import { GoogleDriveError } from "./tenant-google-drive.client";
+import { BackupDropboxService, DROPBOX_FOLDER } from "./backup-dropbox.service";
+import { DropboxError } from "./tenant-dropbox.client";
 import {
   BackupTenantFilesService,
   TenantFiles,
@@ -56,6 +58,7 @@ export class BackupDestinationRunnerService {
     private readonly destinations: BackupDestinationsService,
     private readonly alerts: BackupDestinationAlertsService,
     private readonly drive: BackupGoogleDriveService,
+    private readonly dropbox: BackupDropboxService,
     private readonly tenantFiles: BackupTenantFilesService,
   ) {}
 
@@ -348,6 +351,12 @@ export class BackupDestinationRunnerService {
         sha256: result.sha256,
       };
     }
+    if (destination.provider === "DROPBOX") {
+      const client = this.dropbox.clientFor(destination);
+      const path = `${DROPBOX_FOLDER}/${filename}`;
+      const result = await withRetries(() => client.upload(path, content));
+      return { storageKey: `Dropbox${result.path}`, sha256: result.sha256 };
+    }
     const client = this.destinations.clientFor(destination);
     // Nombre con fecha y hora: nunca se sobrescribe una copia anterior.
     const month = new Date().toISOString().slice(0, 7);
@@ -398,11 +407,14 @@ async function withRetries<T>(task: () => Promise<T>): Promise<T> {
       return await task();
     } catch (error) {
       const status =
-        error instanceof TenantBunnyError || error instanceof GoogleDriveError
+        error instanceof TenantBunnyError ||
+        error instanceof GoogleDriveError ||
+        error instanceof DropboxError
           ? error.status
           : undefined;
       const accessLost =
-        error instanceof GoogleDriveError && error.needsReconnect;
+        (error instanceof GoogleDriveError || error instanceof DropboxError) &&
+        error.needsReconnect;
       const retryable =
         !accessLost &&
         (status === undefined || status === 429 || status >= 500);
@@ -421,6 +433,7 @@ function publicReason(error: unknown): string {
   if (
     error instanceof TenantBunnyError ||
     error instanceof GoogleDriveError ||
+    error instanceof DropboxError ||
     error instanceof BadRequestException
   ) {
     return error.message;

@@ -16,6 +16,8 @@ describe("Copia en la cuenta del restaurante", () => {
   let destinations: { requireRecipient: jest.Mock; clientFor: jest.Mock };
   let driveClient: { upload: jest.Mock };
   let drive: { clientFor: jest.Mock; folderOf: jest.Mock };
+  let dropboxClient: { upload: jest.Mock };
+  let dropbox: { clientFor: jest.Mock };
   let alerts: { uploadFailed: jest.Mock; uploadRecovered: jest.Mock };
   let tenantFiles: { collect: jest.Mock };
   let runner: BackupDestinationRunnerService;
@@ -64,6 +66,17 @@ describe("Copia en la cuenta del restaurante", () => {
     lastError,
   });
 
+  const dropboxDestination = () => ({
+    id: "d3",
+    tenantId: "t1",
+    provider: "DROPBOX",
+    region: "dropbox",
+    zoneName: "cocina@example.com",
+    folderId: "/copias",
+    secretEncrypted: "z",
+    lastError: null,
+  });
+
   beforeAll(async () => {
     pair = await generateBackupKeyPair();
   });
@@ -104,6 +117,13 @@ describe("Copia en la cuenta del restaurante", () => {
       clientFor: jest.fn().mockReturnValue(driveClient),
       folderOf: jest.fn().mockReturnValue("folder-1"),
     };
+    dropboxClient = {
+      upload: jest.fn().mockImplementation(async (path: string) => ({
+        path,
+        sha256: "ghi",
+      })),
+    };
+    dropbox = { clientFor: jest.fn().mockReturnValue(dropboxClient) };
     tenantFiles = { collect: jest.fn().mockResolvedValue(null) };
     runner = new BackupDestinationRunnerService(
       prisma,
@@ -111,6 +131,7 @@ describe("Copia en la cuenta del restaurante", () => {
       destinations as never,
       alerts as never,
       drive as never,
+      dropbox as never,
       tenantFiles as never,
     );
   });
@@ -253,6 +274,27 @@ describe("Copia en la cuenta del restaurante", () => {
       expect.objectContaining({
         status: "COMPLETED",
         storageKey: "ChefChek copias/casa_2026-12-02T04-15-00-000Z.json.gz.age",
+      }),
+    );
+  });
+
+  it("con Bunny, Drive y Dropbox sube el mismo archivo cifrado a los tres", async () => {
+    prisma.backupDestination.findMany.mockResolvedValue([
+      destination(),
+      driveDestination(),
+      dropboxDestination(),
+    ]);
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(backups.exportTenantNow).toHaveBeenCalledTimes(1);
+    const [path, body] = dropboxClient.upload.mock.calls[0];
+    expect(path).toBe("/copias/casa_2026-12-02T04-15-00-000Z.json.gz.age");
+    expect(body).toBe(client.upload.mock.calls[0][1]);
+    expect(uploadUpdateFor("d3")).toEqual(
+      expect.objectContaining({
+        status: "COMPLETED",
+        storageKey: "Dropbox/copias/casa_2026-12-02T04-15-00-000Z.json.gz.age",
       }),
     );
   });
