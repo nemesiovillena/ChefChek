@@ -170,7 +170,7 @@ export default function DashboardPage() {
   const [openAlertGroup, setOpenAlertGroup] = useState<AlertGroup | null>(null);
 
   // WebSocket hooks
-  const { notifications, markAsRead, markAllAsRead } = useWebSocketNotifications();
+  const { notifications, markAsRead, markManyAsRead, markAllAsRead } = useWebSocketNotifications();
   const { joinDashboard } = useWebSocketRooms();
   const [showAllNotifications, setShowAllNotifications] = useState(false);
 
@@ -443,7 +443,7 @@ export default function DashboardPage() {
       description: 'Dejarán de salir en el inicio. Se pueden volver a ver con «Incluir leídas» en la campana.',
       confirmText: 'Marcar como leídos',
     });
-    if (accepted) unreadNotifications.forEach((n) => markAsRead(n.id));
+    if (accepted) markManyAsRead(unreadNotifications.map((n) => n.id));
   };
 
   // fillContainer: escritorio, la card estira su alto → mostrar tantas tareas
@@ -1095,12 +1095,14 @@ export default function DashboardPage() {
       title={openAlertGroup?.label}
       notifications={openAlertGroup?.items ?? []}
       onOpenNotification={openNotification}
+      onMarkAllRead={markManyAsRead}
     />
     <AllNotificationsDialog
       open={allNotificationsOpen}
       onOpenChange={setAllNotificationsOpen}
       notifications={filteredNotifications}
       onOpenNotification={openNotification}
+      onMarkAllRead={markManyAsRead}
     />
     <SalaTaskModal
       open={Boolean(editingSalaTask)}

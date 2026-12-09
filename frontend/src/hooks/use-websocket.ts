@@ -57,7 +57,7 @@ const ALERTS_REFRESH_DELAY_MS = 500;
 export function useWebSocketNotifications() {
   const auth = useAuth();
   const { isAuthenticated, sessionId } = auth;
-  const { alerts, markAsRead: persistMarkAsRead } = useAlerts(50);
+  const { alerts, markAsRead: persistMarkAsRead, markManyAsRead: persistMarkManyAsRead } = useAlerts(50);
   const { canSee } = useSectionAccess();
   const canViewCostAlerts = canSee('recipes.cost');
   const queryClient = useQueryClient();
@@ -129,18 +129,22 @@ export function useWebSocketNotifications() {
     });
   }, [persistMarkAsRead]);
 
+  /** Varios avisos de una vez (pueden no estar entre los 50 de la campana). */
+  const markManyAsRead = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setLocallyReadIds((prev) => new Set([...prev, ...ids]));
+    persistMarkManyAsRead(ids).catch(() => {});
+  }, [persistMarkManyAsRead]);
+
   const markAllAsRead = useCallback(() => {
-    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
-    setLocallyReadIds((prev) => new Set([...prev, ...unreadIds]));
-    unreadIds.forEach((id) => {
-      persistMarkAsRead(id).catch(() => {});
-    });
-  }, [notifications, persistMarkAsRead]);
+    markManyAsRead(notifications.filter((n) => !n.read).map((n) => n.id));
+  }, [notifications, markManyAsRead]);
 
   return {
     notifications,
     unreadCount,
     markAsRead,
+    markManyAsRead,
     markAllAsRead,
   };
 }
