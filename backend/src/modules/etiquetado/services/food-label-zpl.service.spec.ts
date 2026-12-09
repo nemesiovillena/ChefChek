@@ -67,7 +67,7 @@ describe("FoodLabelZplService", () => {
     expect(zpl).toContain("^XA");
     expect(zpl).toContain("^CI28");
     expect(zpl).toContain("^PW480");
-    expect(zpl).toContain("^LL320");
+    expect(zpl).toContain("^LL328");
     expect(zpl.trim().endsWith("^XZ")).toBe(true);
   });
 
@@ -151,10 +151,16 @@ describe("FoodLabelZplService", () => {
     expect(zpl).toContain("Prov.: Makro");
   });
 
-  it("sizes the compact 57x32mm label @203dpi to 456x256 dots", () => {
+  it("sizes the compact 57x32mm label @203dpi to 456 dots wide and a 264-dot step", () => {
     const zpl = service.generate(makeLabel(), spec57x32, 1);
     expect(zpl).toContain("^PW456");
-    expect(zpl).toContain("^LL256");
+    expect(zpl).toContain("^LL264");
+  });
+
+  it("prints in continuous mode so the printer never hunts for the gap", () => {
+    const zpl = service.generate(makeLabel(), spec57x32, 1);
+    expect(zpl).toContain("^MNN");
+    expect(zpl).not.toMatch(/\^MN[^N]/);
   });
 
   it("compact 57x32 label drops the QR and prints the ingredients instead", () => {
