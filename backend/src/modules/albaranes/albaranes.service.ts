@@ -17,6 +17,7 @@ import { resolveAlbaranLineCost } from "../../common/utils/albaran-line-cost.uti
 import {
   TOTAL_TOLERANCE,
   headerFromLines,
+  multiPhotoTotalsFromLines,
   paperTotalFollowsLines,
 } from "./albaran-paper-total-follows-lines";
 import { CreateAlbaranDto } from "./dto/create-albaran.dto";
@@ -1183,7 +1184,7 @@ export class AlbaranesService {
     status: "CONFIRMADO" | "RECHAZADO",
     tenantId: string,
   ) {
-    await this.findOne(albaranId, tenantId);
+    const albaran = await this.findOne(albaranId, tenantId);
 
     const line = await this.prisma.albaranLine.findFirst({
       where: { id: lineId, albaranId },
@@ -1198,10 +1199,26 @@ export class AlbaranesService {
       );
     }
 
-    return this.prisma.albaranLine.update({
+    const updated = await this.prisma.albaranLine.update({
       where: { id: lineId },
       data: { lineStatus: status },
     });
+
+    // Si el total salió de las líneas (papel sin total, varias fotos, manual),
+    // rechazar una línea la quita del total y recuperarla la vuelve a sumar.
+    // Un total de pie de verdad no se toca: el aviso «No cuadra» lo explica.
+    const follows = paperTotalFollowsLines(albaran);
+    if (follows && line.lineStatus !== status) {
+      const lines = albaran.lines.map((l) =>
+        l.id === lineId ? { ...l, lineStatus: status } : l,
+      );
+      await this.prisma.albaran.update({
+        where: { id: albaranId },
+        data: headerFromLines(lines, follows),
+      });
+    }
+
+    return updated;
   }
 
   /** Transition albaran status */
@@ -1576,6 +1593,17 @@ export class AlbaranesService {
         .reverse()
         .find((d) => d.document[field]);
       merged[field] = withValue ? withValue.document[field] : merged[field];
+    }
+
+    // Si ninguna foto trae un pie propio no son hojas de un mismo documento
+    // sino papeles distintos (impreso y nota a mano): el total es la suma de
+    // todas las líneas, no el de la última foto.
+    const totalsFromAllLines = multiPhotoTotalsFromLines(
+      successfulDocuments.map((d) => d.document),
+    );
+    if (totalsFromAllLines) {
+      Object.assign(merged, totalsFromAllLines);
+      merged.vat_breakdown = null;
     }
 
     const confidences = successfulDocuments.map(
