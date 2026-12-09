@@ -17,6 +17,27 @@ import {
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
 } from "../../common/utils/stock-units.util";
+import {
+  STOCK_CLEAN,
+  STOCK_RAW,
+  type StockState,
+} from "../../common/utils/stock-state.util";
+
+/**
+ * El stock limpio solo existe en artículos marcados «Puede guardarse limpio».
+ * Devuelve el estado pedido (sucio si no se indica).
+ */
+function stockStateFor(
+  product: { name: string; storedClean: boolean },
+  state: StockState | undefined,
+): StockState {
+  if (state === STOCK_CLEAN && !product.storedClean) {
+    throw new BadRequestException(
+      `${product.name} no está marcado «Puede guardarse limpio»: su stock es solo sucio`,
+    );
+  }
+  return state ?? STOCK_RAW;
+}
 
 @Injectable()
 export class WarehousesService {
@@ -256,6 +277,7 @@ export class WarehousesService {
       where: {
         productId: dto.productId,
         warehouseId: dto.warehouseId,
+        state: dto.state ?? STOCK_RAW,
       },
       include: { product: true },
     });
@@ -317,6 +339,7 @@ export class WarehousesService {
     const where: any = {
       productId,
       tenantId,
+      state: STOCK_RAW,
     };
 
     if (warehouseId) {
@@ -396,11 +419,12 @@ export class WarehousesService {
     }
     const product = await this.prisma.product.findFirst({
       where: { id: dto.productId, tenantId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, storedClean: true },
     });
     if (!product) {
       throw new NotFoundException("Artículo no encontrado");
     }
+    const state = stockStateFor(product, dto.state);
     const [from, to] = await Promise.all([
       this.prisma.warehouse.findFirst({
         where: { id: dto.fromWarehouseId, tenantId },
@@ -418,17 +442,22 @@ export class WarehousesService {
     }
 
     const reason =
-      `Traspaso ${from.name} → ${to.name}` +
+      `Traspaso${state === STOCK_CLEAN ? " (limpio)" : ""} ${from.name} → ${to.name}` +
       (dto.reason ? `: ${dto.reason}` : "");
 
     const result = await this.prisma.$transaction(async (tx) => {
       const origin = await tx.stock.findFirst({
-        where: { tenantId, productId: product.id, warehouseId: from.id },
+        where: {
+          tenantId,
+          productId: product.id,
+          warehouseId: from.id,
+          state,
+        },
         select: { id: true },
       });
       if (!origin) {
         throw new BadRequestException(
-          `No hay existencias de ${product.name} en ${from.name}`,
+          `No hay existencias${state === STOCK_CLEAN ? " limpias" : ""} de ${product.name} en ${from.name}`,
         );
       }
       const originAfter = await tx.stock.update({
@@ -447,7 +476,12 @@ export class WarehousesService {
       }
 
       const destination = await tx.stock.findFirst({
-        where: { tenantId, productId: product.id, warehouseId: to.id },
+        where: {
+          tenantId,
+          productId: product.id,
+          warehouseId: to.id,
+          state,
+        },
         select: { id: true },
       });
       const destinationAfter = destination
@@ -463,6 +497,7 @@ export class WarehousesService {
               tenantId,
               productId: product.id,
               warehouseId: to.id,
+              state,
               quantity: dto.quantity,
             },
           });
@@ -474,6 +509,7 @@ export class WarehousesService {
           type: "EXIT",
           quantity: dto.quantity,
           unit: dto.unit,
+          state,
           reason,
         },
       });
@@ -484,6 +520,7 @@ export class WarehousesService {
           type: "ENTRANCE",
           quantity: dto.quantity,
           unit: dto.unit,
+          state,
           reason,
         },
       });
@@ -515,11 +552,12 @@ export class WarehousesService {
     // stock: «2 cajas» de 24 latas son 48 ud.
     const product = await this.prisma.product.findFirst({
       where: { id: dto.productId, tenantId },
-      select: STOCK_UNIT_PRODUCT_FIELDS,
+      select: { name: true, storedClean: true, ...STOCK_UNIT_PRODUCT_FIELDS },
     });
     if (!product) {
       throw new NotFoundException("Artículo no encontrado");
     }
+    const state = stockStateFor(product, dto.state);
     const entry = toStockEntry(product, dto.quantity, dto.unit);
 
     // Verificar stock disponible para salidas
@@ -527,6 +565,7 @@ export class WarehousesService {
       await this.verifyStockAvailability(
         dto.productId,
         entry.quantity,
+        state,
         dto.warehouseId,
       );
     }
@@ -537,6 +576,7 @@ export class WarehousesService {
         warehouseId: dto.warehouseId,
         type: dto.type,
         ...entry.movement,
+        state,
         reason: dto.reason,
       },
     });
@@ -634,10 +674,12 @@ export class WarehousesService {
   private async verifyStockAvailability(
     productId: string,
     quantity: number,
+    state: StockState,
     warehouseId?: string,
   ): Promise<void> {
     const where: any = {
       productId,
+      state,
     };
 
     if (warehouseId) {
@@ -668,6 +710,7 @@ export class WarehousesService {
       where: {
         productId: movement.productId,
         warehouseId: movement.warehouseId,
+        state: movement.state,
       },
     });
 
@@ -678,6 +721,7 @@ export class WarehousesService {
           tenantId,
           productId: movement.productId,
           warehouseId: movement.warehouseId,
+          state: movement.state,
           quantity: movement.type === "ENTRANCE" ? movement.quantity : 0,
           minimumStock: 0,
           maximumStock: null,

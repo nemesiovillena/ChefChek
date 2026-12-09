@@ -22,6 +22,7 @@ import {
   listActiveWarehouseOptions,
   resolveDefaultWarehouseId,
 } from "../almacenes/default-warehouse";
+import { STOCK_CLEAN, STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /**
  * Stock del artículo por almacén, el predeterminado primero. Se omiten los
@@ -38,6 +39,8 @@ const STOCKS_BY_WAREHOUSE = {
   orderBy: [
     { warehouse: { isDefault: "desc" as const } },
     { warehouse: { name: "asc" as const } },
+    // Sucio (RAW) antes que limpio (CLEAN) en el mismo almacén.
+    { state: "desc" as const },
   ],
 };
 
@@ -638,6 +641,7 @@ export class ProductsService {
             minimumStock: true,
             maximumStock: true,
             warehouseId: true,
+            state: true,
             warehouse: STOCKS_BY_WAREHOUSE.include.warehouse,
           },
           orderBy: STOCKS_BY_WAREHOUSE.orderBy,
@@ -774,6 +778,7 @@ export class ProductsService {
     } = updateProductDto as any;
 
     const data: any = { ...updateData };
+    this.assertStoredClean(existingProduct, data);
 
     // imageUrl: el frontend envía "" para borrar la imagen (no `null`, que el
     // DTO @IsString rechazaría; ni `undefined`, que Prisma ignora y dejaría la
@@ -1256,15 +1261,19 @@ export class ProductsService {
           );
         }
 
-        // Stock (único por productId+warehouseId): suma cantidad/reserva en el
-        // almacén ya existente en destino; si el destino no tiene stock en ese
-        // almacén, reasigna la fila directamente.
+        // Stock (único por artículo, almacén y estado sucio/limpio): suma
+        // cantidad/reserva en la fila ya existente en destino; si el destino no
+        // la tiene, reasigna la fila directamente.
         const sourceStocks = await tx.stock.findMany({
           where: { productId: sourceId },
         });
         for (const stock of sourceStocks) {
           const targetStock = await tx.stock.findFirst({
-            where: { productId: targetId, warehouseId: stock.warehouseId },
+            where: {
+              productId: targetId,
+              warehouseId: stock.warehouseId,
+              state: stock.state,
+            },
           });
           if (targetStock) {
             await tx.stock.update({
@@ -1825,8 +1834,9 @@ export class ProductsService {
     limits: { minimumStock?: number; maximumStock?: number | null },
   ) {
     const { minimumStock, maximumStock } = limits;
+    // Mínimo y máximo van en el stock sucio, el que se compra.
     const stock = await this.prisma.stock.findFirst({
-      where: { productId, tenantId, warehouseId },
+      where: { productId, tenantId, warehouseId, state: STOCK_RAW },
       select: { id: true },
     });
     if (stock) {
@@ -1849,6 +1859,28 @@ export class ProductsService {
         quantity: 0,
       },
     });
+  }
+
+  /**
+   * «Puede guardarse limpio» no se puede quitar mientras quede stock limpio:
+   * se quedaría sin mostrar ni valorar.
+   */
+  private assertStoredClean(
+    existing: {
+      storedClean: boolean;
+      stocks: { state: string; quantity: number }[];
+    },
+    data: { storedClean?: boolean },
+  ) {
+    const storedClean = data.storedClean ?? existing.storedClean;
+    if (
+      !storedClean &&
+      existing.stocks.some((s) => s.state === STOCK_CLEAN && s.quantity !== 0)
+    ) {
+      throw new BadRequestException(
+        "Aún hay stock limpio de este artículo: pásalo a 0 antes de quitar «Puede guardarse limpio»",
+      );
+    }
   }
 
   /** Almacenes activos para el desglose de stock del artículo. */

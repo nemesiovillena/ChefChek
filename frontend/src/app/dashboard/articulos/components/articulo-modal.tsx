@@ -23,6 +23,7 @@ import {
 import TabProveedorStock from './tab-proveedor-stock';
 import TabNutricion from './tab-nutricion';
 import TabMermas from './tab-mermas';
+import { isCleanStock } from '@/lib/stock-state';
 import TabCodigos from './tab-codigos';
 import { ProductPriceHistoryChart } from '@/components/products/product-price-history-chart';
 import { ProductPriceHistoryTable } from '@/components/products/product-price-history-table';
@@ -77,6 +78,7 @@ const emptyFormData = {
   maximumStock: '',
   stockLevels: {} as Record<string, StockLevelDraft>,
   tracksInventory: true,
+  storedClean: false,
   secondaryShelfLifeDays: '',
   shelfLifeFrozenDays: '',
   storageCondition: '',
@@ -116,6 +118,7 @@ function deriveFormData(article: Product | null | undefined) {
     maximumStock: defaultWarehouseStock(article.stocks)?.maximumStock?.toString() || '',
     stockLevels: otherWarehouseLevels(article.stocks),
     tracksInventory: article.tracksInventory ?? true,
+    storedClean: article.storedClean ?? false,
     secondaryShelfLifeDays: article.secondaryShelfLifeDays?.toString() ?? '',
     shelfLifeFrozenDays: article.shelfLifeFrozenDays?.toString() ?? '',
     storageCondition: article.storageCondition ?? '',
@@ -302,6 +305,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
       imageUrl,
       nutritionalInfo,
       tracksInventory: formData.tracksInventory,
+      storedClean: formData.storedClean,
       minimumStock: parseFloat(formData.minimumStock) || undefined,
       maximumStock: parseFloat(formData.maximumStock) || undefined,
       stockLevels: (() => {
@@ -505,6 +509,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
             <TabMermas
               formData={formData}
               setFormData={(data) => setFormData({ ...formData, ...data })}
+              hasCleanStock={article?.stocks?.some((s) => isCleanStock(s) && s.quantity !== 0)}
             />
           )}
           {activeTab === 'conservacion' && (

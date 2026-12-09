@@ -651,6 +651,24 @@ describe("ProductsService", () => {
   });
 
   describe("update", () => {
+    it("no quita «Puede guardarse limpio» mientras quede stock limpio", async () => {
+      prismaService.product.findFirst.mockResolvedValue({
+        id: "prod-1",
+        tenantId,
+        name: "Chipirón",
+        storedClean: true,
+        stocks: [
+          { state: "RAW", quantity: 3 },
+          { state: "CLEAN", quantity: 8 },
+        ],
+      });
+
+      await expect(
+        service.update("prod-1", { storedClean: false } as any, tenantId),
+      ).rejects.toThrow("Aún hay stock limpio");
+      expect(prismaService.product.update).not.toHaveBeenCalled();
+    });
+
     it("should update product successfully", async () => {
       const existingProduct = {
         id: "prod-1",
@@ -711,7 +729,12 @@ describe("ProductsService", () => {
         await service.update("prod-1", { minimumStock: 24 } as any, tenantId);
 
         expect(prismaService.stock.findFirst).toHaveBeenCalledWith({
-          where: { productId: "prod-1", tenantId, warehouseId: "w-general" },
+          where: {
+            productId: "prod-1",
+            tenantId,
+            warehouseId: "w-general",
+            state: "RAW",
+          },
           select: { id: true },
         });
         expect(prismaService.stock.update).toHaveBeenCalledWith({

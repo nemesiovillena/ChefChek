@@ -128,6 +128,7 @@ describe("OrdersService", () => {
           stocks: {
             where: {
               quantity: { gt: 0 },
+              state: "RAW",
             },
             take: 1,
           },

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../../common/services/prisma.service";
+import { STOCK_RAW } from "../../../common/utils/stock-state.util";
 
 /** Umbral de aviso de caducidad por defecto (días); igual que `etiquetado`. */
 const DEFAULT_EXPIRY_WARNING_DAYS = 5;
@@ -142,7 +143,7 @@ export class SictedProcurementEvidenceService {
   /** PROV.7: stock mínimo/máximo — estado actual (no depende del periodo consultado). */
   private async stockAlertsEvidence(tenantId: string) {
     const stocks = await this.prisma.stock.findMany({
-      where: { tenantId, product: { deletedAt: null } },
+      where: { tenantId, state: STOCK_RAW, product: { deletedAt: null } },
       include: { product: { select: { id: true, name: true } } },
     });
     const belowMinimum = stocks

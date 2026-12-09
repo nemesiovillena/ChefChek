@@ -10,6 +10,7 @@ import {
   toReferenceQuantity,
 } from "../../common/utils/stock-units.util";
 import { ConfirmStockUnitsDto } from "./dto/almacenes.dto";
+import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /** «Caja 24», «pack 6», «C/12», «3x5 l»: formatos que llevan varias unidades. */
 const MULTI_UNIT_FORMAT =
@@ -85,8 +86,10 @@ export class StockUnitReviewService {
         name: true,
         ...STOCK_UNIT_PRODUCT_FIELDS,
         stocks: {
+          // El limpio nace ya en la unidad de referencia: solo se revisa el sucio.
           where: {
             quantity: { not: 0 },
+            state: STOCK_RAW,
             OR: [{ warehouseId: null }, { warehouse: { deletedAt: null } }],
           },
           select: {
@@ -108,7 +111,7 @@ export class StockUnitReviewService {
 
     const [movements, inventories] = await Promise.all([
       this.prisma.stockMovement.findMany({
-        where: { productId: { in: ids } },
+        where: { productId: { in: ids }, state: STOCK_RAW },
         select: {
           productId: true,
           reason: true,
@@ -388,7 +391,7 @@ export class StockUnitReviewService {
       let changed = 0;
       for (const row of dto.rows) {
         const stock = await tx.stock.findFirst({
-          where: { id: row.stockId, productId, tenantId },
+          where: { id: row.stockId, productId, tenantId, state: STOCK_RAW },
           select: { id: true, quantity: true, warehouseId: true },
         });
         if (!stock) {

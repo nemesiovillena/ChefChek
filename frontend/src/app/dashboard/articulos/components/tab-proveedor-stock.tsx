@@ -134,6 +134,8 @@ export interface ProveedorStockFormData {
   /** Mínimo/máximo del resto de almacenes, por id de almacén. */
   stockLevels: Record<string, StockLevelDraft>;
   tracksInventory: boolean;
+  /** «Puede guardarse limpio» (se marca en Mermas): enseña el stock limpio. */
+  storedClean?: boolean;
 }
 
 interface TabProveedorStockProps {
@@ -240,6 +242,7 @@ export default function TabProveedorStock({
           formData={formData}
           setFormData={setFormData}
           disabled={!formData.tracksInventory}
+          storedClean={formData.storedClean}
         />
       ) : (
       <div className={`grid grid-cols-2 gap-4 ${!formData.tracksInventory ? 'opacity-50 pointer-events-none' : ''}`}>

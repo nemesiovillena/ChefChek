@@ -26,6 +26,7 @@ import {
   CalculationOptionsDto,
 } from "./dto/orders.dto";
 import { WebSocketService } from "../../websocket/websocket.service";
+import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 @Injectable()
 export class OrdersService {
@@ -131,6 +132,7 @@ export class OrdersService {
         stocks: {
           where: {
             quantity: { gt: 0 },
+            state: STOCK_RAW,
           },
           take: 1,
         },

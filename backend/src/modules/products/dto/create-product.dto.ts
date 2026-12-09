@@ -201,6 +201,12 @@ export class CreateProductDto {
   @IsBoolean()
   tracksInventory?: boolean;
 
+  // «Puede guardarse limpio»: además del stock sucio lleva stock limpio (sin
+  // la merma).
+  @IsOptional()
+  @IsBoolean()
+  storedClean?: boolean;
+
   // Información nutricional
   @IsOptional()
   @ValidateNested()
@@ -398,6 +404,12 @@ export class UpdateProductDto {
   @IsOptional()
   @IsBoolean()
   tracksInventory?: boolean;
+
+  // «Puede guardarse limpio»: además del stock sucio lleva stock limpio (sin
+  // la merma).
+  @IsOptional()
+  @IsBoolean()
+  storedClean?: boolean;
 
   // Información nutricional
   @IsOptional()
