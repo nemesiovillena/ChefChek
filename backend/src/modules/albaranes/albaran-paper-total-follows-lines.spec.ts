@@ -1,5 +1,6 @@
 import {
   headerFromLines,
+  multiPhotoTotalsFromLines,
   paperTotalFollowsLines,
 } from "./albaran-paper-total-follows-lines";
 
@@ -89,5 +90,53 @@ describe("headerFromLines", () => {
       vatTotal: 0,
       total: 223.3,
     });
+  });
+});
+
+describe("multiPhotoTotalsFromLines", () => {
+  // Frutas Candela 13007: albarán impreso y una nota a mano del mismo pedido.
+  // La nota no trae total y la IA puso la suma de sus dos líneas (17,95).
+  const impreso = {
+    total_amount: 20.8,
+    products: [{ quantity: 10, unit_price: 2, vat_percent: 4 }],
+  };
+  const notaAMano = {
+    total_amount: 17.95,
+    products: [
+      { quantity: 1, unit_price: 3.9, vat_percent: 4 },
+      { quantity: 5, unit_price: 2.81, vat_percent: 4 },
+    ],
+  };
+
+  it("suma las líneas de todas las fotos si ninguna trae un pie propio", () => {
+    expect(multiPhotoTotalsFromLines([impreso, notaAMano])).toEqual({
+      gross_amount: 37.95,
+      tax_base: 37.95,
+      vat_total: 1.52,
+      total_amount: 39.47,
+    });
+  });
+
+  it("cuenta igual una foto sin total", () => {
+    expect(
+      multiPhotoTotalsFromLines([impreso, { ...notaAMano, total_amount: null }])
+        ?.total_amount,
+    ).toBe(39.47);
+  });
+
+  it("deja mandar el pie de un albarán de varias hojas (Makro)", () => {
+    expect(
+      multiPhotoTotalsFromLines([
+        { total_amount: 61.88, products: [{ quantity: 12, unit_price: 3.18 }] },
+        {
+          total_amount: 426.1,
+          products: [{ quantity: 10.5, unit_price: 23.49 }],
+        },
+      ]),
+    ).toBeNull();
+  });
+
+  it("no aplica con una sola foto", () => {
+    expect(multiPhotoTotalsFromLines([impreso])).toBeNull();
   });
 });
