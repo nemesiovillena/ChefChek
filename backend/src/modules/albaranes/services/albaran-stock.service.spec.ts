@@ -1375,6 +1375,7 @@ describe("AlbaranStockService", () => {
           productId: mockProductId,
           warehouseId: "w-general",
           tenantId: mockTenantId,
+          state: "RAW",
         },
       });
       expect(mockTx.stock.create).toHaveBeenCalledWith({

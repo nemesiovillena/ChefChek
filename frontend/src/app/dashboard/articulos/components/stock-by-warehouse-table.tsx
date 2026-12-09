@@ -2,6 +2,7 @@
 
 import type { ProductStock, WarehouseOption } from '@/hooks/use-products';
 import type { StockLevelDraft } from '@/lib/product-stock';
+import { isCleanStock } from '@/lib/stock-state';
 import type { ProveedorStockFormData } from './tab-proveedor-stock';
 
 interface StockByWarehouseTableProps {
@@ -10,6 +11,8 @@ interface StockByWarehouseTableProps {
   formData: ProveedorStockFormData;
   setFormData: (data: ProveedorStockFormData) => void;
   disabled?: boolean;
+  /** «Puede guardarse limpio»: cada almacén muestra también su stock limpio. */
+  storedClean?: boolean;
 }
 
 const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
@@ -19,6 +22,8 @@ const EMPTY_LEVEL: StockLevelDraft = { minimumStock: '', maximumStock: '' };
  * Existencias del artículo en cada almacén con su mínimo y máximo editables.
  * El predeterminado usa los campos de siempre (minimumStock/maximumStock); el
  * resto, `stockLevels`. Un almacén en su mínimo o por debajo se marca en rojo.
+ * Mínimo y máximo van sobre el stock sucio; el limpio sale en su propia línea
+ * debajo y nunca se suma al sucio.
  */
 export default function StockByWarehouseTable({
   warehouses,
@@ -26,10 +31,15 @@ export default function StockByWarehouseTable({
   formData,
   setFormData,
   disabled,
+  storedClean,
 }: StockByWarehouseTableProps) {
-  const quantityIn = (warehouseId: string) =>
-    stocks?.find((s) => s.warehouseId === warehouseId)?.quantity ?? 0;
-  const total = (stocks ?? []).reduce((sum, s) => sum + s.quantity, 0);
+  const rows = stocks ?? [];
+  const quantityIn = (warehouseId: string, clean = false) =>
+    rows.find((s) => s.warehouseId === warehouseId && isCleanStock(s) === clean)?.quantity ?? 0;
+  const total = rows.filter((s) => !isCleanStock(s)).reduce((sum, s) => sum + s.quantity, 0);
+  const cleanTotal = rows.filter(isCleanStock).reduce((sum, s) => sum + s.quantity, 0);
+  // Con stock limpio que quedó de antes se sigue enseñando aunque se desmarque.
+  const showClean = storedClean || rows.some((s) => isCleanStock(s) && s.quantity !== 0);
 
   const levelOf = (w: WarehouseOption): StockLevelDraft =>
     w.isDefault
@@ -58,6 +68,12 @@ export default function StockByWarehouseTable({
         <p className="text-sm font-medium text-text-default">Stock por almacén</p>
         <p className="text-sm text-text-muted">
           Total <span className="font-semibold text-text-default">{formatQty(total)}</span>
+          {showClean && (
+            <>
+              {' '}
+              sucio · <span className="font-semibold text-text-default">{formatQty(cleanTotal)}</span> limpio
+            </>
+          )}
         </p>
       </div>
       <div className="rounded-lg border border-line divide-y divide-line">
@@ -77,6 +93,7 @@ export default function StockByWarehouseTable({
               <span className="col-span-3 sm:col-span-1 text-sm text-text-default truncate" title={w.name}>
                 {w.name}
                 {w.isDefault && <span className="ml-1 text-xs text-text-muted">(predet.)</span>}
+                {showClean && <span className="ml-1 text-xs text-text-muted">· sucio</span>}
               </span>
               <span className={`text-right text-sm font-mono ${atMin ? 'text-red-600 font-semibold' : ''}`}>
                 {formatQty(qty)}
@@ -99,6 +116,15 @@ export default function StockByWarehouseTable({
                 onChange={(e) => setLevel(w, 'maximumStock', e.target.value)}
                 className={inputClass}
               />
+              {showClean && (
+                <>
+                  <span className="hidden sm:block text-xs text-text-muted pl-3">Limpio</span>
+                  <span className="text-right text-sm font-mono">{formatQty(quantityIn(w.id, true))}</span>
+                  <span className="col-span-2 text-xs text-text-muted">
+                    <span className="sm:hidden">limpio · </span>sin mínimo
+                  </span>
+                </>
+              )}
             </div>
           );
         })}

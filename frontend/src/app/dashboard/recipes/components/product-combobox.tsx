@@ -25,6 +25,8 @@ export interface ComboboxProduct {
   referenceUnit?: string;
   allergens?: number[];
   wastePercentage?: number;
+  /** «Puede guardarse limpio»: su stock puede ser sucio o limpio. */
+  storedClean?: boolean;
 }
 
 interface ProductComboboxProps {
@@ -99,6 +101,7 @@ export default function ProductCombobox({
                         referenceUnit: product.referenceUnit,
                         allergens: product.allergens,
                         wastePercentage: product.wastePercentage,
+                        storedClean: product.storedClean,
                       });
                       setOpen(false);
                     }}

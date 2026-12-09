@@ -11,6 +11,7 @@ import {
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
+import { STOCK_RAW } from "../../../common/utils/stock-state.util";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -328,7 +329,7 @@ export class ManualAlbaranService {
 
       // Update stock quantity
       const stock = await this.prisma.stock.findFirst({
-        where: { productId, tenantId, warehouseId },
+        where: { productId, tenantId, warehouseId, state: STOCK_RAW },
       });
       if (stock) {
         await this.prisma.stock.update({

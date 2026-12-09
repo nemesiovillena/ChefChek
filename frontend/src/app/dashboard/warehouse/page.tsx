@@ -35,6 +35,8 @@ import InventoryTab from './components/inventory-tab';
 import StockUnitReviewTab from './components/stock-unit-review-tab';
 import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import TransferStockPanel from './components/transfer-stock-panel';
+import StockStateChoice from './components/stock-state-choice';
+import type { StockState } from '@/lib/stock-state';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
@@ -77,6 +79,7 @@ export default function WarehousePage() {
   const [movementQuantity, setMovementQuantity] = useState('');
   const [movementUnit, setMovementUnit] = useState('');
   const [movementReason, setMovementReason] = useState('');
+  const [movementState, setMovementState] = useState<StockState>('RAW');
 
   // Auth redirect
   useEffect(() => {
@@ -125,6 +128,7 @@ export default function WarehousePage() {
         quantity: parseFloat(movementQuantity),
         unit: movementUnit,
         reason: movementReason || undefined,
+        ...(selectedProduct.storedClean ? { state: movementState } : {}),
       });
       setIsMovementModalOpen(false);
       setSelectedWarehouseId('');
@@ -133,6 +137,7 @@ export default function WarehousePage() {
       setMovementQuantity('');
       setMovementUnit('');
       setMovementReason('');
+      setMovementState('RAW');
       refetch();
     } catch (error) {
       console.error('Error creating stock movement:', error);
@@ -337,12 +342,16 @@ export default function WarehousePage() {
                       label={selectedProduct?.name}
                       onSelect={(product) => {
                         setSelectedProduct(product);
+                        setMovementState('RAW');
                         if (!movementUnit && product.referenceUnit) {
                           setMovementUnit(product.referenceUnit);
                         }
                       }}
                     />
                   </div>
+                  {selectedProduct?.storedClean && (
+                    <StockStateChoice value={movementState} onChange={setMovementState} />
+                  )}
                   <div>
                     <Label>Almacén</Label>
                     <Select
@@ -506,7 +515,10 @@ export default function WarehousePage() {
                               )}
                             </Badge>
                           </TableCell>
-                          <TableCell>{movement.quantity} {movement.unit}</TableCell>
+                          <TableCell>
+                            {movement.quantity} {movement.unit}
+                            {movement.state === 'CLEAN' && <span className="text-text-muted"> · limpio</span>}
+                          </TableCell>
                           <TableCell>{movement.reason || '-'}</TableCell>
                         </TableRow>
                       ))

@@ -10,6 +10,7 @@ import {
   GenerateOrderDto,
   UpdatePurchaseListDto,
 } from "../dto/purchase-list.dto";
+import { STOCK_RAW } from "../../../common/utils/stock-state.util";
 
 const LIST_INCLUDE = {
   supplier: { select: { id: true, name: true } },
@@ -329,7 +330,7 @@ export class PurchaseListService {
     productIds: string[],
   ): Promise<Map<string, AggregatedStock>> {
     const rows = await this.prisma.stock.findMany({
-      where: { tenantId, productId: { in: productIds } },
+      where: { tenantId, productId: { in: productIds }, state: STOCK_RAW },
       select: {
         productId: true,
         quantity: true,
