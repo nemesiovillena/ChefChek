@@ -648,7 +648,6 @@ export async function printLabelZpl(
     const expectedLengthDots = zplLabelLengthDots(res.data);
     trace.add('zpl', { expectedLengthDots, reprint: !!opts.reprint });
     const device = await waitForReadyZebra(resolveZebraDevice, {
-      expectedLengthDots,
       onWaiting: () => {
         trace.add('waiting');
         opts.onWaiting?.();
