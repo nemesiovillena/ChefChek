@@ -48,8 +48,11 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
   const update = (field: string, value: string) => {
     const updates: Record<string, string> = { [field]: value };
 
-    // When referenceUnit changes to "und", hide referenceUnitSize and force to 1
-    if (field === 'referenceUnit' && value === 'und') {
+    // Al pasar a unidades el campo «Cantidad por unidad» se oculta: se pone a 1
+    // para que no quede escondido el tamaño anterior (0,75 de litros → precio
+    // por botella dividido entre 0,75). El selector envía el símbolo guardado
+    // en la BD («unidad»), no «und»: por eso se normaliza.
+    if (field === 'referenceUnit' && normalizeUnitSymbol(value) === 'und') {
       updates.referenceUnitSize = '1';
     }
     setFormData({ ...formData, ...updates });
@@ -82,6 +85,9 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
     total: formData.referenceUnit || 'unidad',
   };
   const isUnd = unitLabelKey === 'und';
+  // En unidades el tamaño debe ser 1. Si un artículo guardado trae otro valor,
+  // se enseña el campo para que se vea y se pueda corregir en vez de esconderlo.
+  const showSizeField = !isUnd || Math.abs(referenceUnitSize - 1) > 0.0005;
 
   // Etiquetas del selector de base: "por unidad/kilo/litro" vs "por Caja".
   const unitNoun =
@@ -135,8 +141,8 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* referenceUnitSize field — hidden when referenceUnit is "und" */}
-        {!isUnd && (
+        {/* Cantidad por unidad: oculta en unidades salvo que no valga 1 */}
+        {showSizeField && (
           <div>
             <label className="block text-sm font-medium text-text-default mb-1">{unitLabels.size}</label>
             <input
