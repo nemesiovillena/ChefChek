@@ -125,8 +125,9 @@ export class ChecklistRunService {
           computePeriodKey(checklistWorkdayInstant(run.closedAt), "DAILY") ===
             todayKey),
     );
+    // Validada por el encargado = fallos revisados: la hoja deja de avisarse.
     const issuesByRun = await this.countItemsWithIssuesByRun(
-      current.map((r) => r.id),
+      current.filter((r) => !r.supervisedAt).map((r) => r.id),
     );
     return current.map((run) => ({
       ...run,
@@ -137,7 +138,7 @@ export class ChecklistRunService {
   /**
    * Tareas cuya marca vigente es «mal» o una medida fuera de rango, por hoja.
    * Cuenta la última marca de cada tarea: si se corrige a «bien», deja de
-   * avisarse. Solo para las hojas de hoy (pocas), no para el histórico.
+   * avisarse; tampoco se avisa la hoja que el encargado ya validó. Solo para las hojas de hoy (pocas), no para el histórico.
    */
   private async countItemsWithIssuesByRun(
     runIds: string[],
