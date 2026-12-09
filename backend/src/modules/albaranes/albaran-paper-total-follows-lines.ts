@@ -82,6 +82,71 @@ function ocrLines(ocrRawData: unknown): TotalsLine[] {
   }));
 }
 
+/** Líneas de una foto con el IVA con que se crean (10 % si no se leyó). */
+function photoLines(document: unknown): TotalsLine[] {
+  return ocrLines(document).map((l) => ({
+    ...l,
+    vatPercent: l.vatPercent ?? 10,
+  }));
+}
+
+/**
+ * El total de una foto no es más que la suma de sus propias líneas (con IVA o
+ * sin él): la IA lo calcula cuando el papel no trae total, o el papel solo
+ * suma importes. Una foto sin total cuenta igual. Un total distinto es un pie
+ * de verdad: el de un albarán de varias hojas (Makro) o uno con descuento o
+ * portes al pie.
+ */
+function totalIsOwnLinesSum(document: {
+  total_amount?: unknown;
+  products?: unknown;
+}): boolean {
+  const paper = Number(document.total_amount);
+  if (!(paper > 0)) {
+    return true;
+  }
+  const lines = photoLines(document);
+  if (lines.length === 0) {
+    return false;
+  }
+  const t = totalsFromLines(lines);
+  return (
+    Math.abs(t.total - paper) <= TOTAL_TOLERANCE ||
+    Math.abs(t.base - paper) <= TOTAL_TOLERANCE
+  );
+}
+
+/**
+ * Totales de un albarán subido en varias fotos cuando ninguna trae un pie
+ * propio: son papeles distintos del mismo pedido (impreso y una nota a mano,
+ * Frutas Candela 13007), y el total de la última foto solo cubre sus líneas.
+ * El total es entonces la suma de todas las líneas con su IVA, y al rechazar
+ * una línea repetida (la misma hoja fotografiada dos veces) el total la sigue.
+ * null si alguna foto trae un pie de verdad: ese pie manda.
+ */
+export function multiPhotoTotalsFromLines(
+  documents: { total_amount?: unknown; products?: unknown }[],
+): {
+  gross_amount: number;
+  tax_base: number;
+  vat_total: number;
+  total_amount: number;
+} | null {
+  if (documents.length < 2 || !documents.every(totalIsOwnLinesSum)) {
+    return null;
+  }
+  const t = totalsFromLines(documents.flatMap(photoLines));
+  if (!(t.total > 0)) {
+    return null;
+  }
+  return {
+    gross_amount: t.gross,
+    tax_base: t.base,
+    vat_total: t.vatTotal,
+    total_amount: t.total,
+  };
+}
+
 /**
  * Cómo sigue el total de cabecera a las líneas: «total» (con IVA), «base» (el
  * papel solo suma importes, sin IVA, como Frutas Candela) o null si el total
