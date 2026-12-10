@@ -134,12 +134,23 @@ describe("Cliente S3 del restaurante", () => {
 
   it("traduce los errores de S3 sin enseñar claves", async () => {
     const cases: Array<[number, string, RegExp]> = [
-      [403, "InvalidAccessKeyId", /rechazó las claves/],
-      [403, "SignatureDoesNotMatch", /rechazó las claves/],
+      [403, "InvalidAccessKeyId", /no reconoce el ID de la clave/],
+      [403, "SignatureDoesNotMatch", /rechazó la clave secreta/],
       [404, "NoSuchBucket", /No existe ese bucket/],
       [301, "PermanentRedirect", /otra región/],
       [403, "AccessDenied", /no tienen permiso para subir/],
     ];
+    // Backblaze: clave secreta mala llega como AccessDenied.
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        "<Error><Code>AccessDenied</Code><Message>Signature validation failed</Message></Error>",
+        { status: 403 },
+      ),
+    );
+    const b2 = await new TenantS3StorageClient(target)
+      .upload("a.age", Buffer.from("x"))
+      .catch((e) => e);
+    expect(b2.message).toMatch(/rechazó la clave secreta/);
     for (const [status, code, message] of cases) {
       fetchMock.mockResolvedValueOnce(
         new Response(`<Error><Code>${code}</Code></Error>`, { status }),

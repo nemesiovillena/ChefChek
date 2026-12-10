@@ -289,14 +289,23 @@ async function describeFailure(
 ): Promise<S3StorageError> {
   const text = await res.text().catch(() => "");
   const code = /<Code>([^<]+)<\/Code>/.exec(text)?.[1] ?? "";
+  const detail = /<Message>([^<]+)<\/Message>/.exec(text)?.[1] ?? "";
   const status = res.status;
+  // Backblaze responde AccessDenied cuando la clave secreta no cuadra.
   if (
-    code === "InvalidAccessKeyId" ||
     code === "SignatureDoesNotMatch" ||
-    status === 401
+    status === 401 ||
+    (code === "AccessDenied" && /signature/i.test(detail))
   ) {
     return new S3StorageError(
-      "El almacenamiento rechazó las claves de acceso. Revisa el ID y la clave secreta.",
+      "El almacenamiento rechazó la clave secreta. Revísala.",
+      status,
+    );
+  }
+  // Una clave de otra región tampoco existe en esta.
+  if (code === "InvalidAccessKeyId") {
+    return new S3StorageError(
+      "El almacenamiento no reconoce el ID de la clave en esa región. Revisa el ID y la región.",
       status,
     );
   }
