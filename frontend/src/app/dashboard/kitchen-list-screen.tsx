@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
 import { sictedAlertsHref } from '@/lib/sicted-types';
 import { KitchenTasksSection } from './kitchen-tasks-section';
-import { KitchenSalaPanel } from './kitchen-sala-panel';
+import { ManagerSalaWeek } from './manager-sala-week';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
 
 interface KitchenListScreenProps {
@@ -104,7 +104,7 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
 
         {(props.sala || props.showRaciones) && (
           <aside className="flex flex-col gap-stack-lg md:min-h-0 lg:flex-[1_1_0%] lg:overflow-y-auto lg:border-l lg:border-border lg:pl-stack-lg">
-            {props.sala && <KitchenSalaPanel {...props.sala} />}
+            {props.sala && <ManagerSalaWeek {...props.sala} />}
             {/* Envuelta: la card trae h-full para el bento y aquí estiraría hasta el fondo. */}
             {props.showRaciones && (
               <div>
