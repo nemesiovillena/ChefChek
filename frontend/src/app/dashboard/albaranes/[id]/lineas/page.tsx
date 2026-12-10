@@ -14,6 +14,8 @@ import { AlbaranReturnsPanel, returnLineIds } from '@/components/albaranes/retur
 import { useAlbaranReturns } from '@/hooks/use-albaran-returns';
 import { LineMatchBadge } from '@/components/albaranes/line-match-badge';
 import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
+import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
+import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
 import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
@@ -501,6 +503,23 @@ export default function AlbaranLineasPage() {
   const lines = albaran.lines || [];
   const totals = getDisplayTotals(albaran);
   const confirmedCount = lines.filter((l) => l.lineStatus === 'CONFIRMADO').length;
+  const confirmSummary = buildAlbaranConfirmSummary(albaran, lines);
+
+  // Confirmar es un clic, salvo que algo merezca una segunda mirada: una subida
+  // grande de precio o artículos que se van a crear.
+  const handleConfirmAlbaran = async () => {
+    if (confirmSummary.needsReview) {
+      const ok = await confirm({
+        title: 'Revisa antes de confirmar',
+        description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
+        confirmText: 'Confirmar igualmente',
+        cancelText: 'Revisar líneas',
+        children: <AlbaranConfirmReviewDetails summary={confirmSummary} />,
+      });
+      if (!ok) return;
+    }
+    await handleAlbaranStatusChange('CONFIRMADO');
+  };
   const pendingCount = lines.filter((l) => l.lineStatus === 'PENDIENTE').length;
   const rejectedCount = lines.filter((l) => l.lineStatus === 'RECHAZADO').length;
   // Confirmables en lote: solo las pendientes con producto ya asignado (el
@@ -1036,7 +1055,9 @@ export default function AlbaranLineasPage() {
                 </Button>
               </div>
             ) : (
-              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-success/30 bg-success/10 p-4">
+              // En móvil se queda fijo encima de la barra de navegación: el botón
+              // de confirmar no se pierde al final de una lista larga.
+              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-success/30 bg-success/10 p-4 max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:bg-surface-raised max-md:shadow-lg">
                 {hasLineDiscount && (
                   <label
                     className="flex items-start gap-2 text-xs text-success cursor-pointer"
@@ -1058,19 +1079,21 @@ export default function AlbaranLineasPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <div className="flex items-center gap-2 flex-1">
                     <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
-                    <p className="text-sm text-success">
-                      {albaran.status === 'PENDIENTE'
-                        ? 'Todas las líneas están revisadas. Puedes marcar la mercancía como recibida.'
-                        : pendingReturnsCount > 0
-                          ? 'Antes de confirmar, aplica o descarta la devolución anotada en recepción (arriba).'
-                          : `Albarán revisado. Al confirmarlo se actualizará el stock y los precios de ${albaran.supplier.name}.`}
-                    </p>
+                    {albaran.status === 'REVISADO' && pendingReturnsCount === 0 ? (
+                      <AlbaranConfirmSummaryLine summary={confirmSummary} warehouseName={albaran.warehouse?.name ?? null} />
+                    ) : (
+                      <p className="text-sm text-success">
+                        {albaran.status === 'PENDIENTE'
+                          ? 'Todas las líneas están revisadas. Puedes marcar la mercancía como recibida.'
+                          : 'Antes de confirmar, aplica o descarta la devolución anotada en recepción (arriba).'}
+                      </p>
+                    )}
                   </div>
                   <Button
                     onClick={() =>
-                      handleAlbaranStatusChange(
-                        albaran.status === 'PENDIENTE' ? 'REVISADO' : 'CONFIRMADO',
-                      )
+                      albaran.status === 'PENDIENTE'
+                        ? handleAlbaranStatusChange('REVISADO')
+                        : handleConfirmAlbaran()
                     }
                     disabled={statusUpdating || (albaran.status === 'REVISADO' && pendingReturnsCount > 0)}
                     title={

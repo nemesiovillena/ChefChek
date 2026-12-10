@@ -7,6 +7,9 @@ import { useInvalidateOrders } from '@/hooks/use-purchase-orders';
 import { useAuth } from '@/contexts/auth.context';
 import { AlbaranWarehouseSelect } from '@/components/albaranes/albaran-warehouse-select';
 import { useAlbaranDetail } from '@/hooks/use-albaran-detail';
+import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
+import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAlbaranDuplicateCheck } from '@/hooks/use-albaran-duplicate-check';
 import { updateStatus, deleteAlbaran, updateAlbaran, updateAlbaranDate } from '@/lib/api-albaran';
 import { useNotification } from '@/components/notification-system';
@@ -22,7 +25,7 @@ import { AlbaranReturnsPanel } from '@/components/albaranes/returns/albaran-retu
 import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight } from 'lucide-react';
+import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import type { AlbaranStatus } from '@/lib/api-albaran';
 import { albaranLabel } from '@/lib/albaran-display-number';
 
@@ -211,7 +214,7 @@ export default function AlbaranResumenPage() {
       case 'PENDIENTE':
         return { label: 'Marcar como recibido', nextStatus: 'REVISADO', icon: Eye };
       case 'REVISADO':
-        return { label: 'Confirmar', nextStatus: 'CONFIRMADO', icon: CheckCircle };
+        return { label: 'Confirmar albarán', nextStatus: 'CONFIRMADO', icon: CheckCircle };
       case 'CONFIRMADO':
         return { label: 'Archivar', nextStatus: 'ARCHIVADO', icon: Archive };
       default:
@@ -220,6 +223,22 @@ export default function AlbaranResumenPage() {
   };
 
   const canDelete = albaran?.status === 'PENDIENTE' || albaran?.status === 'REVISADO';
+  const confirmSummary = albaran ? buildAlbaranConfirmSummary(albaran, albaran.lines ?? []) : null;
+
+  // Misma regla que en Líneas: un clic, salvo subidas grandes o artículos nuevos.
+  const handleConfirmAlbaran = async () => {
+    if (confirmSummary?.needsReview) {
+      const ok = await confirm({
+        title: 'Revisa antes de confirmar',
+        description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
+        confirmText: 'Confirmar igualmente',
+        cancelText: 'Revisar',
+        children: <AlbaranConfirmReviewDetails summary={confirmSummary} />,
+      });
+      if (!ok) return;
+    }
+    await handleStatusChange('CONFIRMADO');
+  };
   const canChangeSupplier = albaran?.status === 'PENDIENTE' || albaran?.status === 'REVISADO';
 
   if (authLoading || !isAuthenticated || loading) {
@@ -475,34 +494,45 @@ export default function AlbaranResumenPage() {
               <CardTitle className="text-lg">Acciones</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {nextAction && (
-                <Button
-                  className="w-full"
-                  onClick={() => handleStatusChange(nextAction.nextStatus)}
-                  disabled={updating}
-                >
-                  <nextAction.icon className="mr-2 h-4 w-4" />
-                  {nextAction.label}
-                </Button>
+              {nextAction?.nextStatus === 'CONFIRMADO' && confirmSummary && (
+                <AlbaranConfirmSummaryLine
+                  summary={confirmSummary}
+                  warehouseName={albaran.warehouse?.name ?? null}
+                />
               )}
-
-              {/* El botón de borrado siempre está visible. Si está confirmado/archivado el stock
-                  ya está asentado y se deshabilita con tooltip (el span porta el title porque el
-                  Button deshabilitado usa pointer-events-none y no recibiría el hover). */}
-              <span
-                className="block w-full"
-                title={canDelete ? undefined : 'No se puede eliminar: el stock ya está asentado (albarán confirmado o archivado)'}
-              >
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={handleDelete}
-                  disabled={updating || !canDelete}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Eliminar albarán
-                </Button>
-              </span>
+              <div className="flex gap-2">
+                {nextAction && (
+                  <Button
+                    className="flex-1"
+                    onClick={() =>
+                      nextAction.nextStatus === 'CONFIRMADO'
+                        ? handleConfirmAlbaran()
+                        : handleStatusChange(nextAction.nextStatus)
+                    }
+                    disabled={updating}
+                  >
+                    <nextAction.icon className="mr-2 h-4 w-4" />
+                    {nextAction.label}
+                  </Button>
+                )}
+                {/* Eliminar va aparte, en «⋯»: junto al botón principal y con el
+                    mismo peso se pulsaba por error. */}
+                {canDelete && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button variant="outline" size="icon" aria-label="Más acciones" disabled={updating} />}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      <DropdownMenuItem variant="destructive" onClick={handleDelete}>
+                        <Trash2 className="h-4 w-4" />
+                        Eliminar albarán
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
             </CardContent>
           </Card>
 
