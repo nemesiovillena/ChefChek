@@ -83,6 +83,11 @@ export function salaTaskDisplayName(task: SalaTask): string {
   return task.customerName?.trim() || task.title;
 }
 
+/** Sin menú cerrado: vacío o con el «Falta menú» que escribe sala. */
+export function salaTaskMissingMenu(task: SalaTask): boolean {
+  return !task.menuNotes?.trim() || /falta men[uú]/i.test(task.menuNotes);
+}
+
 /** Título antiguo distinto del nombre (solo notificaciones anteriores al cambio); si no, null. */
 export function salaTaskLegacyTitle(task: SalaTask): string | null {
   const name = task.customerName?.trim();
