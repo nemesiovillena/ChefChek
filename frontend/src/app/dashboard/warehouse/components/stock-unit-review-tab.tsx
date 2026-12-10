@@ -169,7 +169,7 @@ function ReviewCard({
         })}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-error">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button onClick={handleConfirm} disabled={!ready || saving}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

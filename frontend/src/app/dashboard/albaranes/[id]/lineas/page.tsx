@@ -342,9 +342,9 @@ export default function AlbaranLineasPage() {
     // ("Pendiente"/"Confirmado"/"Rechazado") era una de las columnas que más
     // ensanchaba la fila y la sacaba del viewport en iPad.
     const config: Record<LineStatus, { icon: typeof Clock; className: string; label: string }> = {
-      PENDIENTE: { icon: Clock, className: 'bg-yellow-100 text-yellow-800', label: 'Pendiente' },
-      CONFIRMADO: { icon: Check, className: 'bg-green-100 text-green-800', label: 'Confirmado' },
-      RECHAZADO: { icon: X, className: 'bg-red-100 text-red-800', label: 'Rechazado' },
+      PENDIENTE: { icon: Clock, className: 'bg-warning/10 text-warning', label: 'Pendiente' },
+      CONFIRMADO: { icon: Check, className: 'bg-success/10 text-success', label: 'Confirmado' },
+      RECHAZADO: { icon: X, className: 'bg-error/10 text-error', label: 'Rechazado' },
     };
     const { icon: Icon, className, label } = config[status];
     return (
@@ -387,7 +387,7 @@ export default function AlbaranLineasPage() {
             onClick={() => handleRecoverLine(line)}
             disabled={updating === line.id || !line.matchedProduct}
             title={line.matchedProduct ? 'Recuperar línea' : 'Elige antes un artículo para recuperar la línea'}
-            className="text-green-600 hover:bg-green-50"
+            className="text-success hover:bg-success/10"
           >
             {updating === line.id ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -418,7 +418,7 @@ export default function AlbaranLineasPage() {
                 title="Elegir artículo existente"
                 className={
                   line.matchStatus === 'MATCH_DUDOSO'
-                    ? 'text-yellow-700 border-yellow-300 hover:bg-yellow-50'
+                    ? 'text-warning border-warning/30 hover:bg-warning/10'
                     : 'text-primary border-primary/30 hover:bg-secondary-container/60'
                 }
               >
@@ -430,7 +430,7 @@ export default function AlbaranLineasPage() {
                 variant="outline"
                 onClick={() => handleOpenCreate(line)}
                 title="Crear artículo nuevo"
-                className="text-red-700 border-red-300 hover:bg-red-50"
+                className="text-error border-error/30 hover:bg-error/10"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className={MOBILE_ACTION_LABEL}>Crear artículo</span>
@@ -447,7 +447,7 @@ export default function AlbaranLineasPage() {
               onClick={() => handleConfirmLine(line.id)}
               disabled={updating === line.id}
               title="Confirmar línea"
-              className="text-green-600 hover:bg-green-50"
+              className="text-success hover:bg-success/10"
             >
               {updating === line.id ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -462,7 +462,7 @@ export default function AlbaranLineasPage() {
               onClick={() => handleRejectLine(line.id)}
               disabled={updating === line.id}
               title="Rechazar línea"
-              className="text-red-600 hover:bg-red-50"
+              className="text-error hover:bg-error/10"
             >
               <XCircle className="h-3.5 w-3.5" />
               <span className={MOBILE_ACTION_LABEL}>Rechazar</span>
@@ -476,15 +476,15 @@ export default function AlbaranLineasPage() {
   if (authLoading || !isAuthenticated || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error || !albaran) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <p className="text-red-800">{error || 'Albarán no encontrado'}</p>
+      <div className="bg-error/10 border border-error/30 rounded-lg p-4">
+        <p className="text-error">{error || 'Albarán no encontrado'}</p>
         <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
           Reintentar
         </Button>
@@ -574,15 +574,15 @@ export default function AlbaranLineasPage() {
             <div className="flex flex-col gap-y-2">
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-yellow-400" />
+                  <div className="w-3 h-3 rounded-full bg-warning" />
                   <span>{pendingCount} pendientes</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-green-500" />
+                  <div className="w-3 h-3 rounded-full bg-success" />
                   <span>{confirmedCount} confirmadas</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-red-500" />
+                  <div className="w-3 h-3 rounded-full bg-error" />
                   <span>{rejectedCount} rechazadas</span>
                 </div>
               </div>
@@ -617,7 +617,7 @@ export default function AlbaranLineasPage() {
       {lines.length === 0 ? (
         <Card className="p-12 text-center">
           <div className="w-16 h-16 rounded-full bg-surface-subtle flex items-center justify-center mx-auto mb-4">
-            <Package className="h-8 w-8 text-gray-400" />
+            <Package className="h-8 w-8 text-text-muted" />
           </div>
           <h3 className="text-lg font-semibold text-text-strong mb-2">Sin líneas</h3>
           <p className="text-text-soft">Este albarán no tiene líneas registradas</p>
@@ -671,7 +671,7 @@ export default function AlbaranLineasPage() {
                   <TableBody className="max-md:block">
                     {lines.map((line) => (
                       <Fragment key={line.id}>
-                      <TableRow className={`${MOBILE_ROW} ${line.lineStatus === 'RECHAZADO' ? 'opacity-50' : ''} ${returnRowIds.has(line.id) ? 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300' : ''}`}>
+                      <TableRow className={`${MOBILE_ROW} ${line.lineStatus === 'RECHAZADO' ? 'opacity-50' : ''} ${returnRowIds.has(line.id) ? 'bg-error/10 text-error' : ''}`}>
                         <TableCell className={MOBILE_CELL_FULL}>
                           <div>
                             {isEditable(line) ? (
@@ -723,7 +723,7 @@ export default function AlbaranLineasPage() {
                                       type="button"
                                       onClick={() => handleUnmatchLine(line)}
                                       disabled={updating === line.id}
-                                      className="rounded p-0.5 text-gray-400 hover:bg-surface-hover hover:text-text-soft"
+                                      className="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-soft"
                                       title="Quitar artículo (no es este)"
                                       aria-label="Quitar artículo"
                                     >
@@ -741,13 +741,13 @@ export default function AlbaranLineasPage() {
                               line.suggestedProduct &&
                               !line.suggestionDismissed &&
                               isEditable(line) && (
-                                <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-700">
+                                <div className="mt-1 flex items-center gap-1.5 text-xs text-warning">
                                   <span>¿Es &quot;{line.suggestedProduct.name}&quot;?</span>
                                   <button
                                     type="button"
                                     onClick={() => handleAcceptSuggestion(line)}
                                     disabled={updating === line.id}
-                                    className="rounded p-0.5 text-green-600 hover:bg-green-50"
+                                    className="rounded p-0.5 text-success hover:bg-success/10"
                                     title="Usar este artículo"
                                   >
                                     <Check className="h-3 w-3" />
@@ -756,7 +756,7 @@ export default function AlbaranLineasPage() {
                                     type="button"
                                     onClick={() => handleDismissSuggestion(line)}
                                     disabled={updating === line.id}
-                                    className="rounded p-0.5 text-gray-400 hover:bg-surface-hover hover:text-text-soft"
+                                    className="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-soft"
                                     title="No es este artículo"
                                   >
                                     <X className="h-3 w-3" />
@@ -861,7 +861,7 @@ export default function AlbaranLineasPage() {
                               }}
                             >
                               {formatCurrency(line.unitPrice)}
-                              <Pencil className="h-3 w-3 text-amber-500 opacity-70 transition-opacity group-hover:opacity-100" />
+                              <Pencil className="h-3 w-3 text-warning opacity-70 transition-opacity group-hover:opacity-100" />
                             </span>
                           ) : (
                             formatCurrency(line.unitPrice)
@@ -939,16 +939,16 @@ export default function AlbaranLineasPage() {
                                   {formatCurrency(net!)}
                                 </span>
                                 {looksMisread && (
-                                  <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                                  <span className="text-[11px] font-medium text-warning">
                                     No cuadra con {formatCurrency(gross)} (cant. × precio). Revisa el papel
                                   </span>
                                 )}
                                 {isDiscount && !looksMisread && (
                                   <>
-                                    <span className="text-xs text-gray-400 line-through">
+                                    <span className="text-xs text-text-muted line-through">
                                       {formatCurrency(gross)}
                                     </span>
-                                    <span className="text-[11px] font-medium text-emerald-700">
+                                    <span className="text-[11px] font-medium text-success">
                                       Dto. −{formatCurrency(gross - net!)} (−{discountPct}%)
                                     </span>
                                   </>
@@ -1015,8 +1015,8 @@ export default function AlbaranLineasPage() {
           {pendingCount === 0 &&
             (albaran.status === 'PENDIENTE' || albaran.status === 'REVISADO') &&
             (!albaran.supplier ? (
-              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <p className="text-sm text-amber-800 flex-1">
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4">
+                <p className="text-sm text-warning flex-1">
                   Todas las líneas están revisadas, pero el albarán no tiene proveedor
                   asignado. Asígnalo antes de continuar para que los precios y los
                   productos nuevos queden vinculados a él.
@@ -1024,20 +1024,20 @@ export default function AlbaranLineasPage() {
                 <Button
                   variant="outline"
                   onClick={() => setSupplierPickerOpen(true)}
-                  className="border-amber-300 text-amber-800 hover:bg-amber-100"
+                  className="border-warning/30 text-warning hover:bg-warning/10"
                 >
                   Asignar proveedor
                 </Button>
               </div>
             ) : (
-              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
+              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-success/30 bg-success/10 p-4">
                 {hasLineDiscount && (
                   <label
-                    className="flex items-start gap-2 text-xs text-green-800 cursor-pointer"
+                    className="flex items-start gap-2 text-xs text-success cursor-pointer"
                   >
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-4 w-4 rounded border-green-300"
+                      className="mt-0.5 h-4 w-4 rounded border-success/30"
                       checked={!!albaran.applyDiscountToCost}
                       disabled={statusUpdating}
                       onChange={(e) => handleToggleDiscount(e.target.checked)}
@@ -1051,8 +1051,8 @@ export default function AlbaranLineasPage() {
                 )}
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <div className="flex items-center gap-2 flex-1">
-                    <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
-                    <p className="text-sm text-green-800">
+                    <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
+                    <p className="text-sm text-success">
                       {albaran.status === 'PENDIENTE'
                         ? 'Todas las líneas están revisadas. Puedes marcar la mercancía como recibida.'
                         : pendingReturnsCount > 0
@@ -1072,7 +1072,7 @@ export default function AlbaranLineasPage() {
                         ? 'Aplica o descarta la devolución anotada en recepción'
                         : undefined
                     }
-                    className="bg-green-600 hover:bg-green-700 text-white"
+                    className="bg-success text-on-success hover:bg-success/90"
                   >
                     {statusUpdating ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

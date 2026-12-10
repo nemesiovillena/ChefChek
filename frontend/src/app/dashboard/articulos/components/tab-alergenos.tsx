@@ -60,7 +60,7 @@ export default function TabAlergenos({ allergens, setAllergens, hideAllergens, s
         <label htmlFor="hideAllergens" className="text-sm text-text-default">
           Ocultar en etiquetado
         </label>
-        <span className="text-xs text-gray-400 ml-2">Los alérgenos no se mostrarán en el etiquetado</span>
+        <span className="text-xs text-text-muted ml-2">Los alérgenos no se mostrarán en el etiquetado</span>
       </div>
     </div>
   );

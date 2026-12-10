@@ -14,8 +14,8 @@ export function CategoriesSummaryCard({ categoryCount, onManageCategories }: Pro
     >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-green-100 rounded-lg">
-            <FolderTree className="h-6 w-6 text-green-600" />
+          <div className="p-2 bg-success/10 rounded-lg">
+            <FolderTree className="h-6 w-6 text-success" />
           </div>
           <div>
             <p className="text-sm text-text-muted">Categorías</p>

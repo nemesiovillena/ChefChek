@@ -39,7 +39,7 @@ export default function ArticuloCards({
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {[...Array(8)].map((_, i) => (
           <div key={i} className="border rounded-lg p-4 animate-pulse">
-            <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
+            <div className="h-4 bg-surface-hover rounded w-3/4 mb-2" />
             <div className="h-3 bg-surface-subtle rounded w-1/2 mb-3" />
             <div className="h-5 bg-surface-subtle rounded-full w-16" />
           </div>
@@ -85,7 +85,7 @@ export default function ArticuloCards({
               <button
                 onClick={() => onDelete(product.id, product.name)}
               aria-label={`Borrar ${product.name}`}
-                className="h-6 w-6 inline-flex items-center justify-center rounded-md hover:bg-red-50 text-gray-400 hover:text-red-500"
+                className="h-6 w-6 inline-flex items-center justify-center rounded-md hover:bg-error/10 text-text-muted hover:text-error"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -97,7 +97,7 @@ export default function ArticuloCards({
             {/* Name + brand */}
             <p className="text-sm font-medium text-text-strong truncate">{product.name}</p>
             {product.brand && (
-              <p className="text-[11px] text-gray-400 truncate">{product.brand}</p>
+              <p className="text-[11px] text-text-muted truncate">{product.brand}</p>
             )}
 
             {/* Category pill */}

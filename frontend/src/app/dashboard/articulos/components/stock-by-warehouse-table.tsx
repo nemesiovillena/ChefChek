@@ -96,7 +96,7 @@ export default function StockByWarehouseTable({
                 {w.isDefault && <span className="ml-1 text-xs text-text-muted">(predet.)</span>}
                 {showClean && <span className="ml-1 text-xs text-text-muted">· sucio</span>}
               </span>
-              <span className={`text-right text-sm font-mono ${atMin ? 'text-red-600 font-semibold' : ''}`}>
+              <span className={`text-right text-sm font-mono ${atMin ? 'text-error font-semibold' : ''}`}>
                 {formatQty(qty)}
               </span>
               <input
@@ -106,7 +106,7 @@ export default function StockByWarehouseTable({
                 aria-label={`Stock mínimo en ${w.name}`}
                 value={level.minimumStock}
                 onChange={(e) => setLevel(w, 'minimumStock', e.target.value)}
-                className={`${inputClass} ${atMin ? 'border-red-500' : ''}`}
+                className={`${inputClass} ${atMin ? 'border-error' : ''}`}
               />
               <input
                 type="number"

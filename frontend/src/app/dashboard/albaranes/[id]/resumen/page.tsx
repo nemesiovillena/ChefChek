@@ -224,15 +224,15 @@ export default function AlbaranResumenPage() {
   if (authLoading || !isAuthenticated || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error || !albaran) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <p className="text-red-800">{error || 'Albarán no encontrado'}</p>
+      <div className="bg-error/10 border border-error/30 rounded-lg p-4">
+        <p className="text-error">{error || 'Albarán no encontrado'}</p>
         <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
           Reintentar
         </Button>
@@ -277,7 +277,7 @@ export default function AlbaranResumenPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               {duplicateMatch && (
-                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
                   Ya existe un albarán <strong>{duplicateMatch.albaranNumber}</strong> de este
                   proveedor ({formatDate(duplicateMatch.date)}, {duplicateMatch.status.toLowerCase()},{' '}
                   {formatCurrency(duplicateMatch.total)}). Revisa que no sea el mismo antes de confirmar.
@@ -314,7 +314,7 @@ export default function AlbaranResumenPage() {
                       )}
                     </div>
                     {albaran.supplier?.cifNif && (
-                      <p className="text-xs text-gray-400">CIF: {albaran.supplier.cifNif}</p>
+                      <p className="text-xs text-text-muted">CIF: {albaran.supplier.cifNif}</p>
                     )}
                     <SupplierMatchBadge
                       hasSupplier={!!albaran.supplier}
@@ -386,8 +386,8 @@ export default function AlbaranResumenPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
-                    <ShoppingCart className="h-5 w-5 text-amber-600" />
+                  <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
+                    <ShoppingCart className="h-5 w-5 text-warning" />
                   </div>
                   <div className="flex-1">
                     <p className="text-sm text-text-muted">Pedido vinculado</p>

@@ -66,9 +66,9 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
               <FileText className="h-5 w-5 text-primary" />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate font-semibold text-text-strong">
+              <h2 className="truncate font-semibold text-text-strong">
                 {albaran.albaranNumber || 'Sin número'}
-              </h3>
+              </h2>
               {albaran.internalNumber && (
                 <p className="text-xs text-text-muted">Ref: {albaran.internalNumber}</p>
               )}
@@ -79,7 +79,7 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
             {canDelete ? (
               <button
                 onClick={handleDelete}
-                className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-red-50 text-gray-400 hover:text-red-500"
+                className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-error/10 text-text-muted hover:text-error"
                 title="Eliminar albarán"
               >
                 <Trash2 className="h-4 w-4" />
@@ -91,7 +91,7 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
                 type="button"
                 disabled
                 title="No se puede eliminar: el stock ya está asentado (albarán confirmado o archivado)"
-                className="p-1 rounded-md text-gray-300 cursor-not-allowed"
+                className="p-1 rounded-md text-text-muted cursor-not-allowed"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -101,22 +101,22 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
 
         <div className="space-y-2 text-sm text-text-soft">
           <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-gray-400" />
+            <Building2 className="h-4 w-4 text-text-muted" />
             <span>{albaran.supplier?.name || 'Proveedor desconocido'}</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-gray-400" />
+            <Calendar className="h-4 w-4 text-text-muted" />
             <span>{formatDate(albaran.date)}</span>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+          <div className="flex items-center justify-between pt-2 border-t border-line-soft">
             <div className="flex items-center gap-2">
-              <Euro className="h-4 w-4 text-gray-400" />
+              <Euro className="h-4 w-4 text-text-muted" />
               <span className="font-semibold text-text-strong">{formatCurrency(albaran.total)}</span>
             </div>
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-gray-400" />
+              <Layers className="h-4 w-4 text-text-muted" />
               <span>{albaran._count?.lines || 0} líneas</span>
             </div>
           </div>

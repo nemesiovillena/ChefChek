@@ -569,7 +569,7 @@ export default function ArticulosPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
           )}
         </div>
       </th>
@@ -588,18 +588,18 @@ export default function ArticulosPage() {
   if (productsError) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-red-600">Error al cargar artículos: {productsError.message}</div>
+        <div className="text-error">Error al cargar artículos: {productsError.message}</div>
       </div>
     );
   }
 
   const headerActions = (
     <>
-      <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors">
+      <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors">
         Importar
       </button>
       <div className="relative group">
-        <button disabled={isExporting} className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors flex items-center gap-1 disabled:opacity-50">
+        <button disabled={isExporting} className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors flex items-center gap-1 disabled:opacity-50">
           {isExporting ? 'Exportando…' : 'Exportar'}
           <ChevronDown className="h-4 w-4" />
         </button>
@@ -620,7 +620,7 @@ export default function ArticulosPage() {
           onClick={handleBackfillImages}
           disabled={!!backfillStatus}
           title="Busca en internet (Pexels) y asigna la primera imagen candidata a cada artículo sin imagen"
-          className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+          className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
         >
           <Sparkles className="h-4 w-4" />
           {backfillStatus?.running
@@ -671,10 +671,8 @@ export default function ArticulosPage() {
                   setPage(1);
                 }}
                 className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
-                  disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-gray-400 disabled:border-line-soft
-                  dark:disabled:bg-zinc-800/40 dark:disabled:text-zinc-600 dark:disabled:border-zinc-800/50
+                  disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
                   enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
-                  dark:enabled:bg-zinc-900 dark:enabled:hover:bg-zinc-800 dark:enabled:text-gray-300 dark:enabled:border-zinc-700
                   enabled:cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
@@ -690,7 +688,7 @@ export default function ArticulosPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
-              <select value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-gray-400 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600">
+              <select value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
                 <option value="">Todas</option>
                 {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
               </select>
@@ -718,7 +716,7 @@ export default function ArticulosPage() {
               <div className="flex gap-2">
                 <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
                 {(startDate || endDate) && (
-                  <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-gray-200 text-text-soft dark:hover:bg-zinc-700 rounded-md transition-colors" title="Limpiar fechas">
+                  <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-surface-hover text-text-soft rounded-md transition-colors" title="Limpiar fechas">
                     <X className="h-4 w-4" />
                   </button>
                 )}
@@ -829,7 +827,7 @@ export default function ArticulosPage() {
                               className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                             >
                               {product.lastPurchaseDate ? (
-                                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                                <span className="text-success font-medium">
                                   {formatLastPurchaseDate(product.lastPurchaseDate)}
                                 </span>
                               ) : (
@@ -848,8 +846,8 @@ export default function ArticulosPage() {
                             onClick={() => handleToggleStatus(product)}
                             className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-all duration-150 ${
                               product.isActive
-                                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+                                ? 'bg-success/10 text-success'
+                                : 'bg-error/10 text-error'
                             }`}
                           >
                             {product.isActive ? 'Activo' : 'Desactivado'}
@@ -880,7 +878,7 @@ export default function ArticulosPage() {
                                 disabled={qrLoading}
                                 title="Eliminar código QR"
                                 aria-label="Eliminar código QR"
-                                className={`${actionButtonClass} border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
+                                className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -900,7 +898,7 @@ export default function ArticulosPage() {
                             onClick={() => handleDelete(product)}
                             title="Eliminar artículo"
                             aria-label="Eliminar artículo"
-                            className={`${actionButtonClass} border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
+                            className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

@@ -35,7 +35,7 @@ export function OcrMethodBadge({ extractionMethod, extractionModel }: OcrMethodB
     const modelLabel = extractionModel ? MODEL_LABELS[extractionModel] || extractionModel : null;
     return (
       <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-success/10 text-success border border-success/30"
         title="Los datos se extrajeron con un modelo de IA multimodal"
       >
         <Sparkles className="h-3.5 w-3.5" />
@@ -46,7 +46,7 @@ export function OcrMethodBadge({ extractionMethod, extractionModel }: OcrMethodB
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/30"
       title="La extracción con IA falló o no estaba configurada; los datos provienen del método básico y pueden contener errores. Revisa las líneas con atención."
     >
       <AlertTriangle className="h-3.5 w-3.5" />

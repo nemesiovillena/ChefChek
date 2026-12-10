@@ -339,7 +339,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-line-soft">
           <h3 className="text-lg font-bold text-text-strong">Importar Artículos</h3>
-          <button type="button" onClick={resetModal} aria-label="Cerrar" className="text-text-muted hover:text-text-default dark:hover:text-zinc-300">
+          <button type="button" onClick={resetModal} aria-label="Cerrar" className="text-text-muted hover:text-text-default">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -368,7 +368,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
               accept=".csv,.xml"
               className="hidden"
             />
-            <Upload className="h-10 w-10 text-gray-400 mb-2" />
+            <Upload className="h-10 w-10 text-text-muted mb-2" />
             <span className="text-sm text-text-default font-medium">
               {file ? file.name : 'Haz clic para seleccionar o arrastra el archivo CSV o XML'}
             </span>
@@ -379,8 +379,8 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
 
           {/* Success message */}
           {successCount !== null && (
-            <div className="flex items-start gap-2 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 text-emerald-800 dark:text-emerald-400 p-4 rounded-md text-sm">
-              <CheckCircle className="h-5 w-5 text-emerald-500 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 bg-success/10 border border-success/30 text-success p-4 rounded-md text-sm">
+              <CheckCircle className="h-5 w-5 text-success flex-shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">¡Éxito!</span> Se han importado correctamente {successCount} artículos en la base de datos.
               </div>
@@ -389,8 +389,8 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
 
           {/* Errors list */}
           {errors.length > 0 && (
-            <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 p-4 rounded-md text-sm max-h-48 overflow-y-auto">
-              <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 bg-error/10 border border-error/30 text-error p-4 rounded-md text-sm max-h-48 overflow-y-auto">
+              <AlertCircle className="h-5 w-5 text-error flex-shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">Errores encontrados:</span>
                 <ul className="list-disc list-inside mt-1 space-y-1">
@@ -411,7 +411,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
               </div>
               <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800">
                 {productsToImport.map((p, idx) => (
-                  <div key={idx} className="px-4 py-2 text-xs flex justify-between dark:text-zinc-400">
+                  <div key={idx} className="px-4 py-2 text-xs flex justify-between">
                     <span className="font-medium truncate max-w-[200px]">{p.name}</span>
                     <span className="text-text-muted">
                       {formatEuro(p.purchasePrice)} - {p.categoryName || 'Sin categoría'} - {p.supplierName || 'Sin proveedor'}
@@ -427,7 +427,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-line-soft bg-surface-sunken">
           <button
             onClick={resetModal}
-            className="px-4 py-2 bg-gray-200 dark:bg-zinc-800 text-text-default rounded-md hover:bg-gray-300 dark:hover:bg-zinc-700 text-sm font-medium transition-colors"
+            className="px-4 py-2 bg-surface-hover text-text-default rounded-md hover:bg-surface-hover text-sm font-medium transition-colors"
           >
             Cerrar
           </button>

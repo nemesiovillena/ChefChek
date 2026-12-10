@@ -18,16 +18,16 @@ export default function StockBadge({ current, minimum, status, unit = '' }: Stoc
   const isLow = status ? status === 'low' : current > 0 && current <= min;
 
   const colorClass = isOk
-    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    ? 'bg-success/10 text-success border-success/30'
     : isLow
-    ? 'bg-amber-50 text-amber-700 border-amber-200'
-    : 'bg-red-50 text-red-700 border-red-200';
+    ? 'bg-warning/10 text-warning border-warning/30'
+    : 'bg-error/10 text-error border-error/30';
 
   const dotColor = isOk
-    ? 'bg-emerald-500'
+    ? 'bg-success'
     : isLow
-    ? 'bg-amber-500'
-    : 'bg-red-500';
+    ? 'bg-warning'
+    : 'bg-error';
 
   return (
     <span

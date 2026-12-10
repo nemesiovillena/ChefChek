@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
 import { useAllPriceHistory } from '@/hooks/use-price-history';
 import { PriceHistoryTable } from './components/price-history-table';
 
@@ -12,14 +14,12 @@ export default function HistoricoPreciosPage() {
   const { data: result, isLoading, error } = useAllPriceHistory(page, PAGE_SIZE);
 
   return (
-    <div className="px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 pt-8">
-      <div className="mb-stack-xl">
-        <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Almacén</span>
-        <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">Histórico de Precios</h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-1">
-          Cambios de precio de compra de todos los artículos, más recientes primero.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Histórico de precios"
+        className="mb-6"
+        subtitle="Cambios de precio de compra de todos los artículos, más recientes primero."
+      />
 
       <div className="tonal-layer-2 rounded-xl border border-border overflow-hidden">
         {isLoading ? (
@@ -27,7 +27,7 @@ export default function HistoricoPreciosPage() {
             <Loader2 className="h-6 w-6 animate-spin text-secondary" />
           </div>
         ) : error ? (
-          <p className="text-sm text-error p-6">Error al cargar el histórico de precios.</p>
+          <p className="text-sm text-error p-6">No se pudo cargar el histórico de precios. Recarga la página para intentarlo de nuevo.</p>
         ) : !result || result.data.length === 0 ? (
           <p className="text-sm text-on-surface-variant p-6">Todavía no hay cambios de precio registrados.</p>
         ) : (
@@ -57,6 +57,6 @@ export default function HistoricoPreciosPage() {
           </>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

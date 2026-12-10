@@ -375,7 +375,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
           <h3 className="text-xl font-semibold text-text-strong">
             {article ? 'Editar Artículo' : 'Crear Artículo'}
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-text-muted dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
+          <button onClick={onClose} className="text-text-muted hover:text-text-muted transition-colors">
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
@@ -402,7 +402,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
             className="w-full px-4 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring text-lg"
           />
           {duplicateNameMatches.length > 0 && (
-            <div role="status" className="mt-2 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+            <div role="status" className="mt-2 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
               <svg className="mt-0.5 h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
@@ -419,13 +419,13 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
                 Puedes continuar si es un artículo distinto.
                 <div className="mt-2 flex flex-wrap gap-2">
                   {duplicateNameMatches.slice(0, 3).map((m) => (
-                    <span key={m.id} className="inline-flex items-stretch overflow-hidden rounded border border-amber-400 dark:border-amber-700">
+                    <span key={m.id} className="inline-flex items-stretch overflow-hidden rounded border border-warning/30">
                       {article?.id && (
                         <button
                           type="button"
                           onClick={() => handleMerge(m.id, m.name)}
                           disabled={mergeMutation.isPending}
-                          className="px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/40 disabled:opacity-50 transition-colors"
+                          className="px-2 py-1 text-xs font-medium text-warning hover:bg-warning/10 disabled:opacity-50 transition-colors"
                         >
                           Fusionar con «{m.name}»
                         </button>
@@ -435,7 +435,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
                         onClick={() => handleDismissDuplicate(m.id)}
                         title="No es el mismo artículo: descartar este aviso"
                         aria-label={`No es el mismo artículo que «${m.name}»: descartar aviso`}
-                        className="px-1.5 py-1 text-amber-700 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-900/60 border-l border-amber-400 dark:border-amber-700 transition-colors"
+                        className="px-1.5 py-1 text-warning hover:bg-warning/20 border-l border-warning/30 transition-colors"
                       >
                         <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                       </button>
@@ -460,7 +460,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
                 className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
                   activeTab === tab.id
                     ? 'border-primary text-primary '
-                    : 'border-transparent text-text-muted hover:text-text-default dark:hover:text-gray-300 hover:border-line dark:hover:border-zinc-700'
+                    : 'border-transparent text-text-muted hover:text-text-default hover:border-line'
                 }`}
               >
                 {tab.label}
@@ -602,7 +602,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 bg-gray-200 dark:bg-zinc-800 text-text-default rounded-md hover:bg-gray-300 dark:hover:bg-zinc-700 transition-colors"
+            className="px-6 py-2 bg-surface-hover text-text-default rounded-md hover:bg-surface-hover transition-colors"
           >
             Cerrar
           </button>

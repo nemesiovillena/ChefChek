@@ -167,7 +167,7 @@ export default function TransferStockPanel({
           <Label>Motivo (opcional)</Label>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reponer barra para el servicio" className="text-base sm:text-sm" />
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-error">{error}</p>}
         <div className="flex gap-2">
           <Button onClick={onClose} variant="outline">
             Cancelar

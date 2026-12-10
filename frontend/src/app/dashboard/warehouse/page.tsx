@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
 import { useWarehouse } from '@/hooks/use-warehouse';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -151,7 +154,7 @@ export default function WarehousePage() {
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Gestión de Almacenes</h2>
+              <h2 className="text-lg font-semibold text-text-strong">Almacenes</h2>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
@@ -159,7 +162,7 @@ export default function WarehousePage() {
                 </Button>
                 <Button onClick={() => setIsCreateWarehouseModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Nuevo Almacén
+                  Nuevo almacén
                 </Button>
               </div>
             </div>
@@ -167,7 +170,7 @@ export default function WarehousePage() {
             {isCreateWarehouseModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Crear Nuevo Almacén</CardTitle>
+                  <CardTitle>Crear Nuevo almacén</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -234,8 +237,8 @@ export default function WarehousePage() {
                             <div
                               className={`w-12 h-12 rounded-lg flex items-center justify-center ${
                                 warehouse.isActive
-                                  ? 'bg-green-500/10 text-green-500'
-                                  : 'bg-gray-500/10 text-text-muted'
+                                  ? 'bg-success text-success'
+                                  : 'bg-surface-subtle text-text-muted'
                               }`}
                             >
                               <Warehouse className="h-6 w-6" />
@@ -302,7 +305,7 @@ export default function WarehousePage() {
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Movimientos de Stock</h2>
+              <h2 className="text-lg font-semibold text-text-strong">Movimientos de stock</h2>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
@@ -492,10 +495,10 @@ export default function WarehousePage() {
                               variant={movement.type === 'ENTRANCE' ? 'default' : 'destructive'}
                               className={
                                 movement.type === 'ENTRANCE'
-                                  ? 'bg-green-500'
+                                  ? 'bg-success'
                                   : movement.type === 'EXIT'
-                                    ? 'bg-red-500'
-                                    : 'bg-amber-500'
+                                    ? 'bg-error'
+                                    : 'bg-warning'
                               }
                             >
                               {movement.type === 'ENTRANCE' ? (
@@ -543,44 +546,22 @@ export default function WarehousePage() {
   };
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Almacenes e inventario</h1>
-        <p className="text-muted-foreground mt-1">
-          Almacenes, movimientos y traspasos de stock, e inventarios
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader title="Almacenes e inventario" subtitle="Almacenes, movimientos y traspasos de stock, e inventarios." className="mb-6" />
 
-      <div role="tablist" aria-label="Secciones" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line-soft">
-        {steps.map((step, index) => {
-          const active = currentStep === index;
-          return (
-            <button
-              key={step.title}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setCurrentStep(index)}
-              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors ${
-                active
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-text-muted hover:border-line hover:text-text-default'
-              }`}
-            >
-              {/* Sin icono en móvil: así caben las pestañas. */}
-              <step.icon className="hidden sm:block h-4 w-4" />
-              {step.title}
-              {index === 3 && pendingUnitReview > 0 && (
-                <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs text-warning">
-                  {pendingUnitReview}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <SectionTabs
+        label="Secciones de almacenes"
+        tabs={steps.map((step, index) => ({
+          id: TAB_IDS[index],
+          label: step.title,
+          icon: step.icon,
+          count: index === 3 ? pendingUnitReview : undefined,
+        }))}
+        active={TAB_IDS[currentStep]}
+        onChange={(id) => setCurrentStep(TAB_IDS.indexOf(id))}
+      />
 
       <div>{renderStepContent()}</div>
-    </div>
+    </PageContainer>
   );
 }

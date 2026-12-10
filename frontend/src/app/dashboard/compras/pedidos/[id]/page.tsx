@@ -404,7 +404,7 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
             order.receivedTotal < order.expectedTotal && (
               <span
                 title="Se cerró aceptando menos de lo pedido"
-                className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800"
+                className="rounded-full bg-warning/10 px-3 py-1 text-sm font-medium text-warning"
               >
                 Cerrado con falta
               </span>

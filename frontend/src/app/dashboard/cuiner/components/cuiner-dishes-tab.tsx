@@ -54,7 +54,7 @@ function ServingMeasureStep({
         ¿Cuánto sale del artículo en cada venta?
       </label>
       {measures.isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+        <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
       ) : (
         <select id={`measure-${dish.producto}`} className={inputCls} value={value} onChange={(e) => setPicked(e.target.value)}>
           <option value="">1 unidad entera ({product.referenceUnit || 'ud'})</option>
@@ -67,7 +67,7 @@ function ServingMeasureStep({
         </select>
       )}
       {!measures.isLoading && needsAvgUnitWeight(measures.data ?? [], product.referenceUnit, product.avgUnitWeight) && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
+        <p className="text-sm text-warning">
           Para venderlo por piezas (medida en unidades), indica su «Peso medio por pieza» en la ficha del artículo, pestaña Formato y
           precio.
         </p>
@@ -162,10 +162,10 @@ function DishTargetPicker({
           {mode === 'recipe'
             ? recipeHits.map((r) => (
                 <li key={r.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60 dark:hover:bg-zinc-800" onClick={() => onPick({ recipeId: r.id })}>
+                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60" onClick={() => onPick({ recipeId: r.id })}>
                     {r.name}
                     {r.isActive === false && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      <span className="ml-2 rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
                         Desactivada
                       </span>
                     )}
@@ -174,13 +174,13 @@ function DishTargetPicker({
               ))
             : products.products.slice(0, 20).map((p) => (
                 <li key={p.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60 dark:hover:bg-zinc-800" onClick={() => setProduct(p)}>
+                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60" onClick={() => setProduct(p)}>
                     {p.name}
                   </button>
                 </li>
               ))}
         </ul>
-        {(recipes.isLoading || products.loading) && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
+        {(recipes.isLoading || products.loading) && <Loader2 className="h-4 w-4 animate-spin text-text-muted" />}
         {!recipes.isLoading && mode === 'recipe' && recipeHits.length === 0 && (
           <p className="text-sm text-text-muted">Ninguna receta coincide. Cambia el texto de búsqueda.</p>
         )}
@@ -273,8 +273,8 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
         en platos a 0 € cuyo tamaño va en un extra (ración, doble): enlaza el extra y deja de salir aquí.
       </p>
 
-      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />}
+      {error && <p className="text-sm text-error">{error.message}</p>}
       {data && (
         <>
           <ul className="divide-y divide-line-soft">
@@ -304,7 +304,7 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
                           No descuenta stock
                         </span>
                       ) : dish.mapped ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm text-success">
                           <Link2 className="h-3.5 w-3.5" />
                           {dish.mapped.kind === 'recipe' ? 'Receta de ChefChek' : 'Artículo de ChefChek'}: {dish.mapped.name}
                           {dish.mapped.kind === 'product' && (

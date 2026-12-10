@@ -18,7 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ChefChek - Gestión Profesional de Cocinas",
+  // Cada sección puede fijar su título («Albaranes · ChefChek») con un layout propio.
+  title: { default: "ChefChek - Gestión Profesional de Cocinas", template: "%s · ChefChek" },
   description: "Sistema multi-tenant para gestión de escandallos, recetas, menús y control de producción",
   // App instalable (fichaje sin conexión): ver public/manifest.webmanifest y public/sw.js.
   manifest: "/manifest.webmanifest",

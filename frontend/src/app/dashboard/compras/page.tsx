@@ -28,6 +28,9 @@ import {
   useDeleteLocation,
   type TenantLocation,
 } from '@/hooks/use-locations';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { PedidosTab } from './components/pedidos-tab';
 import { ListasTab } from './components/listas-tab';
 import { PriceDeviationPanel } from './components/price-deviation-panel';
@@ -92,39 +95,10 @@ export default function ComprasPage() {
   const canManage = MANAGE_ROLES.includes(user?.role ?? '');
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="flex items-center gap-3 text-2xl font-semibold text-[var(--on-surface)]">
-          <ShoppingCart className="h-7 w-7 text-[var(--primary)]" />
-          Compras
-        </h1>
-        <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
-          Pedidos y compras a proveedores: listas, envío, precios y analítica.
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader title="Compras" subtitle="Pedidos y compras a proveedores: listas, envío, precios y analítica." />
 
-      <div
-        role="tablist"
-        aria-label="Secciones de compras"
-        className="mb-6 flex gap-1 overflow-x-auto rounded-2xl bg-[var(--surface-container)] p-1"
-      >
-        {visibleTabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={activeTab === id}
-            onClick={() => setActiveTab(id)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-              activeTab === id
-                ? 'bg-[var(--primary)] text-primary-foreground'
-                : 'text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)]'
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs label="Secciones de compras" tabs={visibleTabs} active={activeTab} onChange={setActiveTab} />
 
       {activeTab === 'pedidos' ? (
         <PedidosTab />
@@ -146,7 +120,7 @@ export default function ComprasPage() {
       ) : (
         <PendingFeatureCard message={PENDING_TABS[activeTab] ?? ''} />
       )}
-    </div>
+    </PageContainer>
   );
 }
 

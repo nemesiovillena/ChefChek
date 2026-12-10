@@ -193,7 +193,7 @@ export default function ManualAlbaranForm({ suppliers, products, onComplete }: M
             className="w-full px-3 py-2 border border-line rounded-md text-sm focus:outline-none focus:ring-ring focus:border-ring"
           />
           {duplicateMatch && (
-            <p className="mt-1 text-xs text-amber-700">
+            <p className="mt-1 text-xs text-warning">
               Ya existe un albarán <strong>{duplicateMatch.albaranNumber}</strong> de este
               proveedor ({new Date(duplicateMatch.date).toLocaleDateString('es-ES')},{' '}
               {duplicateMatch.status.toLowerCase()}). ¿Seguro que no está duplicado?
@@ -224,7 +224,7 @@ export default function ManualAlbaranForm({ suppliers, products, onComplete }: M
               <div className="col-span-4 relative">
                 <div className="flex items-center gap-1">
                   {line.productId && (
-                    <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">✓</span>
+                    <span className="text-xs bg-success/10 text-success px-1.5 py-0.5 rounded">✓</span>
                   )}
                   <input
                     type="text"
@@ -247,9 +247,9 @@ export default function ManualAlbaranForm({ suppliers, products, onComplete }: M
                         onClick={() => selectProduct(line.id, p)}
                         className="w-full text-left px-3 py-2 text-sm hover:bg-secondary-container/60 flex items-center gap-2"
                       >
-                        <Package className="h-3 w-3 text-gray-400" />
+                        <Package className="h-3 w-3 text-text-muted" />
                         <span className="flex-1">{p.name}</span>
-                        <span className="text-xs text-gray-400">{p.purchaseFormat}</span>
+                        <span className="text-xs text-text-muted">{p.purchaseFormat}</span>
                       </button>
                     ))}
                   </div>
@@ -303,7 +303,7 @@ export default function ManualAlbaranForm({ suppliers, products, onComplete }: M
                 <button
                   type="button"
                   onClick={() => removeLine(line.id)}
-                  className="text-gray-400 hover:text-red-500 transition-colors"
+                  className="text-text-muted hover:text-error transition-colors"
                   title="Eliminar línea"
                 >
                   <Trash2 className="h-4 w-4" />

@@ -104,18 +104,18 @@ export function EditableLineCell({
         title={variant === 'correction' ? 'Corregir' : 'Click para editar'}
       >
         {saving ? (
-          <Loader2 className="h-3 w-3 animate-spin text-gray-400" />
+          <Loader2 className="h-3 w-3 animate-spin text-text-muted" />
         ) : (
           <>
             <span>{format ? format(value) : (value ?? '—')}</span>
-            {suffix && <span className="text-gray-400">{suffix}</span>}
+            {suffix && <span className="text-text-muted">{suffix}</span>}
             <Pencil
               className={`h-3 w-3 transition-opacity group-hover:opacity-100 ${
                 variant === 'correction'
-                  ? 'text-amber-500 opacity-70'
+                  ? 'text-warning opacity-70'
                   : // En táctil (iPad) no hay hover: el lápiz debe verse
                     // siempre o parece que el valor no se puede editar.
-                    'text-gray-300 opacity-0 [@media(hover:none)]:text-gray-400 [@media(hover:none)]:opacity-100'
+                    'text-text-muted opacity-0 [@media(hover:none)]:text-gray-400 [@media(hover:none)]:opacity-100'
               }`}
             />
           </>

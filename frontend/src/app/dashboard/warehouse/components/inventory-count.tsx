@@ -218,7 +218,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
                   {savingId === line.productId ? (
                     <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                   ) : line.counted !== null ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
+                    <Check className="h-4 w-4 text-success" />
                   ) : null}
                 </span>
               </div>

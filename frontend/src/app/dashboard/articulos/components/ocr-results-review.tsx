@@ -90,7 +90,7 @@ export default function OcrResultsReview({ products, onProductsChange }: OcrResu
 
                 {/* Match info */}
                 {product.matchedProductName && (
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-600">
+                  <div className="flex items-center gap-1.5 text-xs text-success">
                     <Link2 className="h-3 w-3" />
                     Coincide con: <span className="font-medium">{product.matchedProductName}</span>
                   </div>
@@ -185,9 +185,9 @@ function ConfidenceBadge({ confidence }: { confidence: number }) {
     <span
       className={cn(
         'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium',
-        isHigh && 'bg-emerald-50 text-emerald-700',
-        isMedium && 'bg-amber-50 text-amber-700',
-        isLow && 'bg-red-50 text-red-700',
+        isHigh && 'bg-success/10 text-success',
+        isMedium && 'bg-warning/10 text-warning',
+        isLow && 'bg-error/10 text-error',
       )}
     >
       {isLow && <AlertTriangle className="h-2.5 w-2.5" />}

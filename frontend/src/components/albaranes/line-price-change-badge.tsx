@@ -35,7 +35,7 @@ export function LinePriceChangeBadge({
       title={`Precio vigente: ${previousPrice.toFixed(2)} €`}
       className={cn(
         'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap',
-        isUp ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700',
+        isUp ? 'bg-error/10 text-error' : 'bg-success/10 text-success',
       )}
     >
       {isUp ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
