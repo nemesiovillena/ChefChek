@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { SalaTaskServiceChip } from '@/components/sala-tasks/sala-task-week-markers';
 import { MessageSquareText, TriangleAlert } from 'lucide-react';
 import {
-  SALA_MEAL_SERVICE_LABELS,
   compareSalaTasksByEventDate,
   groupSalaTasksByWeek,
   salaTaskDisplayName,
+  salaTaskMissingMenu,
   type SalaTask,
 } from '@/hooks/use-sala-tasks';
 
@@ -19,9 +20,6 @@ interface ManagerSalaWeekProps {
 
 /** Comensales de una reserva: el campo es texto libre («38», «30-35»); se toma el primer número. */
 const guests = (task: SalaTask) => Number.parseInt(task.guestCount ?? '', 10) || 0;
-
-/** Sin menú cerrado: vacío o con el «Falta menú» que escribe sala. */
-const missingMenu = (task: SalaTask) => !task.menuNotes?.trim() || /falta men[uú]/i.test(task.menuNotes);
 
 const dayKey = (task: SalaTask) => new Date(task.eventDate).toDateString();
 
@@ -52,7 +50,7 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
     return acc;
   }, []);
   const weekGuests = week.reduce((sum, t) => sum + guests(t), 0);
-  const nextMissing = nextWeek.filter(missingMenu).length;
+  const nextMissing = nextWeek.filter(salaTaskMissingMenu).length;
 
   return (
     <section aria-labelledby="manager-sala-title" className={`flex flex-col gap-3 ${className}`}>
@@ -92,11 +90,7 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <span className="min-w-0 truncate text-[17px] font-medium text-primary">{salaTaskDisplayName(task)}</span>
-                        {task.mealService && (
-                          <span className="shrink-0 font-label-sm text-label-sm uppercase text-on-surface-variant">
-                            {SALA_MEAL_SERVICE_LABELS[task.mealService]}
-                          </span>
-                        )}
+                        <SalaTaskServiceChip task={task} className="shrink-0 self-center" />
                       </span>
                       {task.allergies?.trim() ? (
                         <span className="flex items-start gap-1.5 text-sm font-medium text-error">
@@ -104,7 +98,7 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
                           {/* Hasta dos líneas: es lo que no se puede pasar por alto. */}
                           <span className="line-clamp-2">Alergias: {task.allergies.trim()}</span>
                         </span>
-                      ) : missingMenu(task) ? (
+                      ) : salaTaskMissingMenu(task) ? (
                         <span className="block text-sm font-medium text-warning">Falta menú</span>
                       ) : (
                         <span className="block truncate text-sm text-on-surface-variant">{task.menuNotes?.trim().split('\n')[0]}</span>

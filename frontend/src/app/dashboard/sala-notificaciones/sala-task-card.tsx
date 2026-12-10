@@ -3,13 +3,13 @@
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  SALA_MEAL_SERVICE_LABELS,
   salaTaskDisplayName,
   salaTaskLegacyTitle,
+  salaTaskMissingMenu,
   type SalaTask,
 } from '@/hooks/use-sala-tasks';
 import { CalendarDays, Users } from 'lucide-react';
-import { SalaTaskDayChip } from '@/components/sala-tasks/sala-task-week-markers';
+import { SalaTaskDayChip, SalaTaskServiceChip } from '@/components/sala-tasks/sala-task-week-markers';
 import { SalaTaskNotes } from '@/components/sala-tasks/sala-task-notes';
 
 interface SalaTaskCardProps {
@@ -47,8 +47,8 @@ export function SalaTaskCard({ task, onClick }: SalaTaskCardProps) {
         <span className="font-label-sm text-label-sm font-bold text-on-surface flex items-center gap-1 whitespace-nowrap">
           <CalendarDays aria-hidden className="h-[14px] w-[14px]" />
           {eventDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
-          {task.mealService && ` · ${SALA_MEAL_SERVICE_LABELS[task.mealService]}`}
         </span>
+        <SalaTaskServiceChip task={task} />
         {task.guestCount != null && (
           <span className="font-label-sm text-label-sm flex items-center gap-1 min-w-0" title={task.guestCount}>
             <Users aria-hidden className="h-[14px] w-[14px] shrink-0" />
@@ -59,6 +59,14 @@ export function SalaTaskCard({ task, onClick }: SalaTaskCardProps) {
       {legacyTitle && (
         <p className="font-label-sm text-label-sm text-on-surface-variant mt-stack-xs truncate" title={legacyTitle}>
           {legacyTitle}
+        </p>
+      )}
+      {/* Como en el dashboard: la primera línea del menú, o el aviso si falta. */}
+      {salaTaskMissingMenu(task) ? (
+        <p className="font-label-sm text-label-sm font-medium text-warning mt-stack-xs">Falta menú</p>
+      ) : (
+        <p className="font-label-sm text-label-sm text-on-surface-variant mt-stack-xs truncate" title={task.menuNotes?.trim()}>
+          {task.menuNotes?.trim().split('\n')[0]}
         </p>
       )}
       <SalaTaskNotes task={task} />

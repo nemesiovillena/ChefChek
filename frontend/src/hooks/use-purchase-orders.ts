@@ -25,6 +25,11 @@ export interface PurchaseOrderLine {
   covered?: boolean;
   /** Solo en el detalle: viene en un albarán vinculado aún sin confirmar. */
   inUnconfirmedAlbaran?: boolean;
+  /**
+   * Solo en el detalle: false si el artículo se vende a peso y se pidió en
+   * piezas/bolsas/cajas; entonces no se habla de faltas ni sobras.
+   */
+  quantityComparable?: boolean;
   lineNotes?: string | null;
   product?: {
     id: string;

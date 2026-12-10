@@ -7,6 +7,7 @@ import { AlbaranStatus, LineStatus, PurchaseOrderStatus } from "@prisma/client";
 import {
   arrivedProductIds,
   isOrderLineCovered,
+  isQuantityComparable,
   LINE_HAS_PRODUCT,
 } from "../utils/order-shortfall.util";
 import { PrismaService } from "../../../common/services/prisma.service";
@@ -191,6 +192,10 @@ export class PurchaseOrderService {
       lines: order.lines.map((l) => ({
         ...l,
         covered: isOrderLineCovered(l),
+        quantityComparable: isQuantityComparable(
+          l.unit,
+          l.product?.referenceUnit,
+        ),
         inUnconfirmedAlbaran: arrived.has(l.productId),
       })),
     };
