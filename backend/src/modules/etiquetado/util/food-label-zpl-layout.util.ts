@@ -7,6 +7,8 @@ export interface ZplFieldLayout {
   widthDots: number;
   maxLines: number;
   bold: boolean;
+  /** Ancho medio de carácter / alto de fuente con el que se estima el ajuste de líneas. */
+  charWidthRatio: number;
 }
 
 /**
@@ -21,7 +23,10 @@ export interface ZplLayout {
   widthDots: number;
   heightDots: number;
   dpi: number;
+  /** Margen izquierdo/derecho en dots. */
   padDots: number;
+  /** Margen superior/inferior en dots. */
+  padYDots: number;
   product: ZplFieldLayout;
   lot: ZplFieldLayout;
   prep: ZplFieldLayout;
@@ -44,6 +49,11 @@ export interface ZplLayoutContent {
   hasHandledExtra: boolean;
   hasAllergens: boolean;
   /**
+   * Texto de alérgenos: si cabe en 1 línea no se reserva la 2ª (quedaba un
+   * hueco vacío). Sin él se reservan las `maxLines` de alérgenos.
+   */
+  allergens?: string | null;
+  /**
    * Nombre del producto: si cabe en 1 línea, el resto sube. Sin él se reservan
    * las `maxLines` del nombre.
    */
@@ -57,30 +67,36 @@ export interface ZplLayoutContent {
 }
 
 /**
- * Ancho medio de carácter de la fuente escalable 0 de Zebra respecto a su
- * alto, tirando por lo alto: estimar de más solo deja aire, estimar de menos
- * montaría líneas. El 0,85 descuenta el hueco que deja el ajuste por palabras.
+ * El 0,85 descuenta el hueco que deja el ajuste por palabras. El ancho medio
+ * de carácter (respecto al alto) va en cada `*_TUNING`: estimar de más solo
+ * deja aire, estimar de menos montaría líneas.
  */
-const CHAR_WIDTH_RATIO = 0.65;
 const WORD_WRAP_FILL = 0.85;
 
 /** Caracteres que caben (estimado a la baja) en una línea de `widthDots`. */
-function charsPerLine(fontDots: number, widthDots: number): number {
-  return Math.max(
-    1,
-    Math.floor((widthDots * WORD_WRAP_FILL) / (fontDots * CHAR_WIDTH_RATIO)),
-  );
-}
-
-/** Líneas que ocupará `text` en un bloque `^FB` de `widthDots` (mínimo 1). */
-function estimateLines(
-  text: string,
+function charsPerLine(
   fontDots: number,
   widthDots: number,
+  charWidthRatio: number,
 ): number {
   return Math.max(
     1,
-    Math.ceil(text.length / charsPerLine(fontDots, widthDots)),
+    Math.floor((widthDots * WORD_WRAP_FILL) / (fontDots * charWidthRatio)),
+  );
+}
+
+/** Líneas que ocupará `text` en el bloque `^FB` de `field` (mínimo 1). */
+function estimateLines(text: string, field: ZplFieldLayout): number {
+  return Math.max(
+    1,
+    Math.ceil(
+      text.length /
+        charsPerLine(
+          field.fontHeightDots,
+          field.widthDots,
+          field.charWidthRatio,
+        ),
+    ),
   );
 }
 
@@ -92,8 +108,12 @@ const ELLIPSIS = "...";
  * que no cabe: lo sobreimprime todo encima de la última línea.
  */
 export function fitTextToField(text: string, field: ZplFieldLayout): string {
-  const capacity =
-    charsPerLine(field.fontHeightDots, field.widthDots) * field.maxLines;
+  const lineChars = charsPerLine(
+    field.fontHeightDots,
+    field.widthDots,
+    field.charWidthRatio,
+  );
+  const capacity = lineChars * field.maxLines;
   if (text.length <= capacity) {
     return text;
   }
@@ -101,10 +121,7 @@ export function fitTextToField(text: string, field: ZplFieldLayout): string {
   const lastSpace = hard.lastIndexOf(" ");
   // Corta en la última palabra completa salvo que eso tire más de media línea.
   const cut =
-    lastSpace >
-    hard.length - charsPerLine(field.fontHeightDots, field.widthDots) / 2
-      ? hard.slice(0, lastSpace)
-      : hard;
+    lastSpace > hard.length - lineChars / 2 ? hard.slice(0, lastSpace) : hard;
   return cut.replace(/[\s,;:(]+$/, "") + ELLIPSIS;
 }
 
@@ -120,6 +137,8 @@ interface FieldMetrics {
  * sin QR, todo el ancho para texto e ingredientes). Ver `ZPL_COMPACT_MAX_HEIGHT_MM`.
  */
 interface ZplLayoutTuning {
+  /** Ancho medio de carácter de la fuente 0 de Zebra respecto a su alto. */
+  charWidthRatio: number;
   /** Tamaño físico objetivo del QR (mm). */
   qrTargetMm: number;
   qrGapMm: number;
@@ -138,6 +157,7 @@ interface ZplLayoutTuning {
 // texto quedaba pequeño y sobraban varias líneas vacías sobre el responsable,
 // así que se agranda ~20-25% (a costa de una línea de ingredientes con alérgenos).
 const STANDARD_TUNING: ZplLayoutTuning = {
+  charWidthRatio: 0.65,
   qrTargetMm: 15,
   qrGapMm: 1.0,
   product: { fontMm: 2.9, lineMm: 3.3, maxLines: 2 },
@@ -151,18 +171,24 @@ const STANDARD_TUNING: ZplLayoutTuning = {
   responsable: { fontMm: 2.3, heightMm: 2.7 },
 };
 
+// Medido en una etiqueta 57×32 impresa en la ZD220: 70 caracteres de
+// ingredientes ocupaban ~42 de los 51 mm (ancho medio ≈ 0,40 del alto), pero
+// con 0,65 se cortaban con «...» a ~45 por línea. Se usa 0,45 (con el 0,85 de
+// ajuste por palabras queda ~30% de margen) y la letra sube ~15% con más aire
+// arriba y abajo (ver ZPL_COMPACT_PADDING_*).
 const COMPACT_TUNING: ZplLayoutTuning = {
+  charWidthRatio: 0.45,
   qrTargetMm: 0,
   qrGapMm: 0,
-  product: { fontMm: 2.2, lineMm: 2.6, maxLines: 2 },
-  lot: { fontMm: 2.6, lineMm: 3.0 },
-  prep: { fontMm: 1.8, lineMm: 2.3 },
-  consume: { fontMm: 2.0, lineMm: 2.5 },
-  conservation: { fontMm: 1.8, lineMm: 2.3 },
-  handledExtra: { fontMm: 1.5, lineMm: 2.0 },
-  allergens: { fontMm: 1.6, lineMm: 2.0, maxLines: 2 },
-  ingredients: { fontMm: 1.5, lineMm: 1.85 },
-  responsable: { fontMm: 1.6, heightMm: 2.4 },
+  product: { fontMm: 2.6, lineMm: 2.9, maxLines: 2 },
+  lot: { fontMm: 2.9, lineMm: 3.2 },
+  prep: { fontMm: 2.1, lineMm: 2.4 },
+  consume: { fontMm: 2.4, lineMm: 2.7 },
+  conservation: { fontMm: 2.1, lineMm: 2.4 },
+  handledExtra: { fontMm: 1.8, lineMm: 2.0 },
+  allergens: { fontMm: 1.9, lineMm: 2.15, maxLines: 2 },
+  ingredients: { fontMm: 1.7, lineMm: 2.0 },
+  responsable: { fontMm: 1.9, heightMm: 2.2 },
 };
 
 /**
@@ -181,9 +207,10 @@ export function computeZplLayout(
   const widthDots = d(spec.widthMm);
   const heightDots = d(spec.heightMm);
   const pad = d(spec.paddingMm);
+  const padY = d(spec.paddingYMm);
   const x0 = pad;
   const contentW = widthDots - pad * 2;
-  const contentH = heightDots - pad * 2;
+  const contentH = heightDots - padY * 2;
 
   // QR (esquina superior derecha) solo en etiquetas estándar; en compactas
   // ese hueco se dedica al texto a todo el ancho.
@@ -197,16 +224,16 @@ export function computeZplLayout(
     qrSize = magnification * content.qrModules;
     qr = {
       x: x0 + contentW - qrSize,
-      y: pad,
+      y: padY,
       magnification,
       modules: content.qrModules,
     };
   }
-  const qrBottom = pad + qrSize;
+  const qrBottom = padY + qrSize;
   const narrowW = contentW - qrSize - (qr ? d(tuning.qrGapMm) : 0);
   const widthAt = (y: number): number => (y < qrBottom ? narrowW : contentW);
 
-  let y = pad;
+  let y = padY;
   const field = (
     metrics: FieldMetrics,
     opts: { maxLines: number; bold: boolean },
@@ -217,6 +244,7 @@ export function computeZplLayout(
     widthDots: widthAt(y),
     maxLines: opts.maxLines,
     bold: opts.bold,
+    charWidthRatio: tuning.charWidthRatio,
   });
 
   const product = field(tuning.product, {
@@ -228,11 +256,7 @@ export function computeZplLayout(
       ? tuning.product.maxLines
       : Math.min(
           tuning.product.maxLines,
-          estimateLines(
-            content.productName,
-            product.fontHeightDots,
-            product.widthDots,
-          ),
+          estimateLines(content.productName, product),
         );
   y += d(tuning.product.lineMm) * productLines;
 
@@ -267,11 +291,18 @@ export function computeZplLayout(
     bold: true,
   });
   if (content.hasAllergens) {
-    y += d(tuning.allergens.lineMm) * tuning.allergens.maxLines;
+    const allergenLines = content.allergens
+      ? Math.min(
+          tuning.allergens.maxLines,
+          estimateLines(content.allergens, allergens),
+        )
+      : tuning.allergens.maxLines;
+    allergens.maxLines = allergenLines;
+    y += d(tuning.allergens.lineMm) * allergenLines;
   }
 
   // Tope inferior: el responsable nunca baja de aquí (pie de la etiqueta).
-  const responsableMaxY = pad + contentH - d(tuning.responsable.heightMm);
+  const responsableMaxY = padY + contentH - d(tuning.responsable.heightMm);
 
   // Ingredientes: como mucho las líneas que caben hasta el pie (más en 60×40
   // que en 57×32); si se conoce el texto, solo las que necesita.
@@ -288,11 +319,7 @@ export function computeZplLayout(
     ingredientLines = content.ingredients
       ? Math.min(
           ingredientsFit,
-          estimateLines(
-            content.ingredients,
-            ingredients.fontHeightDots,
-            ingredients.widthDots,
-          ),
+          estimateLines(content.ingredients, ingredients),
         )
       : 0;
     ingredients.maxLines = ingredientLines;
@@ -314,6 +341,7 @@ export function computeZplLayout(
     widthDots: widthAt(responsableY),
     maxLines: 1,
     bold: false,
+    charWidthRatio: tuning.charWidthRatio,
   };
 
   return {
@@ -321,6 +349,7 @@ export function computeZplLayout(
     heightDots,
     dpi: spec.dpi,
     padDots: pad,
+    padYDots: padY,
     product,
     lot,
     prep,
