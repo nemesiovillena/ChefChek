@@ -34,6 +34,24 @@ export interface PurchaseOrderLine {
   };
 }
 
+export type IncidentKind = 'NO_LLEGADO' | 'CANTIDAD' | 'MAL_ESTADO' | 'EQUIVOCADO' | 'OTRO';
+export type IncidentResolution = 'LO_TRAEN' | 'ABONO' | 'DEVUELTO' | 'OTRA';
+
+/** Incidencia del pedido: abierta hasta que alguien la cierra. */
+export interface PurchaseOrderIncident {
+  id: string;
+  productId: string | null;
+  product?: { id: string; name: string } | null;
+  kind: IncidentKind;
+  resolution: IncidentResolution | null;
+  note: string | null;
+  photoUrl: string | null;
+  status: 'ABIERTA' | 'RESUELTA';
+  createdAt: string;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+}
+
 export interface PurchaseOrderEvent {
   id: string;
   type: string;
@@ -83,7 +101,10 @@ export interface PurchaseOrder {
   events?: PurchaseOrderEvent[];
   albaranes?: LinkedAlbaran[];
   invoices?: PurchaseInvoice[];
-  _count?: { lines: number };
+  /** Solo en el listado: líneas e incidencias aún abiertas. */
+  _count?: { lines: number; incidents?: number };
+  /** Solo en el detalle: incidencias del pedido, recientes primero. */
+  incidents?: PurchaseOrderIncident[];
 }
 
 export interface PurchaseOrderLineInput {
@@ -215,6 +236,25 @@ export function useReportOrderIncident() {
   return useMutation<PurchaseOrder, Error, { id: string; formData: FormData }>({
     mutationFn: async ({ id, formData }) =>
       (await apiClient.post(`${BASE_URL}/${id}/incidencias`, formData)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateOrderIncident() {
+  const invalidate = useInvalidateOrders();
+  return useMutation<
+    PurchaseOrder,
+    Error,
+    {
+      orderId: string;
+      incidentId: string;
+      resolution?: IncidentResolution;
+      close?: boolean;
+      resolutionNote?: string;
+    }
+  >({
+    mutationFn: async ({ orderId, incidentId, ...body }) =>
+      (await apiClient.patch(`${BASE_URL}/${orderId}/incidencias/${incidentId}`, body)).data,
     onSuccess: invalidate,
   });
 }

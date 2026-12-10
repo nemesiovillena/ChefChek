@@ -23,7 +23,6 @@ import {
   ORDER_STATUS_META,
   useDeletePurchaseOrder,
   usePurchaseOrder,
-  useReportOrderIncident,
   useRevertPurchaseOrderStatus,
   useTransitionPurchaseOrder,
   useUpdatePurchaseOrder,
@@ -34,6 +33,8 @@ import { ProductSearchInput } from '../../components/product-search-input';
 import { SendOrderDialog } from '../../components/send-order-dialog';
 import { ScheduleOrderDialog } from '../../components/schedule-order-dialog';
 import { ReceptionSection } from '../../components/reception-section';
+import { OrderIncidentDialog } from '../../components/order-incident-dialog';
+import { OrderIncidentsCard } from '../../components/order-incidents-card';
 import { openOrderPdf } from '@/hooks/use-order-sending';
 import { useUpdateProduct } from '@/hooks/use-products';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
@@ -76,6 +77,8 @@ const EVENT_LABELS: Record<string, string> = {
   STATUS_CHANGED: 'Cambio de estado',
   SENT: 'Enviado al proveedor',
   INCIDENT_REPORTED: 'Pedido erróneo',
+  INCIDENT_UPDATED: 'Incidencia: solución cambiada',
+  INCIDENT_RESOLVED: 'Incidencia cerrada',
 };
 
 /** Estados desde los que un ADMIN puede forzar la vuelta a Borrador (espejo de REVERTIBLE_STATUSES backend). */
@@ -147,9 +150,6 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
   const revertMut = useRevertPurchaseOrderStatus();
   const revertReasonRef = useRef<HTMLTextAreaElement>(null);
   const closeReasonRef = useRef<HTMLTextAreaElement>(null);
-  const incidentMut = useReportOrderIncident();
-  const incidentDescRef = useRef<HTMLTextAreaElement>(null);
-  const incidentFileRef = useRef<HTMLInputElement>(null);
 
   const canRevert =
     REVERTIBLE_STATUSES.includes(order.status) &&
@@ -195,6 +195,7 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
   const [dirty, setDirty] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [incidentOpen, setIncidentOpen] = useState(false);
   const [notes, setNotes] = useState(order.notes ?? '');
   const [additionalItems, setAdditionalItems] = useState(order.additionalItems ?? '');
 
@@ -365,54 +366,6 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
     });
   };
 
-  const handleReportIncident = async () => {
-    await confirm({
-      title: `Pedido erróneo: ${order.orderNumber}`,
-      description:
-        'Describe qué ha ido mal (producto equivocado, cantidad incorrecta, etc.) y adjunta una foto si tienes. El pedido no cambia de estado.',
-      variant: 'destructive',
-      confirmText: 'Guardar incidencia',
-      children: (
-        <div className="space-y-3">
-          <textarea
-            ref={incidentDescRef}
-            rows={3}
-            placeholder="¿Qué ha ido mal? (mínimo 10 caracteres)"
-            className="w-full rounded-xl border border-[var(--outline-variant)] bg-transparent px-3 py-2 text-sm text-[var(--on-surface)]"
-          />
-          <input
-            ref={incidentFileRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="w-full text-sm text-[var(--on-surface-variant)]"
-          />
-        </div>
-      ),
-      onConfirm: async () => {
-        const description = incidentDescRef.current?.value.trim() ?? '';
-        if (description.length < 10) {
-          addNotification({
-            type: 'error',
-            title: 'Descripción requerida',
-            message: 'Describe el error con al menos 10 caracteres.',
-          });
-          throw new Error('description too short');
-        }
-        const formData = new FormData();
-        formData.append('description', description);
-        const file = incidentFileRef.current?.files?.[0];
-        if (file) formData.append('file', file);
-        try {
-          await incidentMut.mutateAsync({ id: order.id, formData });
-        } catch (e) {
-          notifyError(e, 'No se pudo guardar la incidencia');
-          throw e;
-        }
-      },
-    });
-  };
-
   const handleDelete = async () => {
     const ok = await confirm({
       title: `Eliminar el pedido ${order.orderNumber}`,
@@ -457,6 +410,8 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
             )}
         </div>
       </div>
+
+      <OrderIncidentsCard order={order} canManage={canManageOrder} />
 
       <section className="overflow-x-auto rounded-2xl border border-[var(--outline-variant)]">
         <table className="w-full min-w-[560px] text-sm">
@@ -748,9 +703,8 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
         })}
         {hasReception && canManageOrder && (
           <button
-            onClick={handleReportIncident}
-            disabled={incidentMut.isPending}
-            title="Registrar un error del pedido (no cambia el estado)"
+            onClick={() => setIncidentOpen(true)}
+            title="Anotar qué ha fallado y su solución (no cambia el estado)"
             className="flex items-center gap-2 rounded-xl border border-[var(--outline-variant)] px-4 py-2 text-sm font-medium text-[var(--on-surface)] hover:bg-[var(--surface-container-low)] disabled:opacity-50"
           >
             <AlertTriangle className="h-4 w-4" /> Pedido erróneo
@@ -784,6 +738,8 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
         open={scheduleOpen}
         onOpenChange={setScheduleOpen}
       />
+
+      <OrderIncidentDialog order={order} open={incidentOpen} onOpenChange={setIncidentOpen} />
 
       {hasReception && <ReceptionSection order={order} />}
 

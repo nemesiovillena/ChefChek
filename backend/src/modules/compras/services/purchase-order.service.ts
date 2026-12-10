@@ -110,7 +110,13 @@ export class PurchaseOrderService {
         include: {
           supplier: { select: { id: true, name: true } },
           location: { select: { id: true, name: true } },
-          _count: { select: { lines: true } },
+          // Incidencias abiertas: la lista enseña «N pendiente(s)».
+          _count: {
+            select: {
+              lines: true,
+              incidents: { where: { status: "ABIERTA" } },
+            },
+          },
         },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
@@ -132,6 +138,10 @@ export class PurchaseOrderService {
       include: {
         ...ORDER_INCLUDE,
         events: { orderBy: { createdAt: "asc" } },
+        incidents: {
+          orderBy: { createdAt: "desc" },
+          include: { product: { select: { id: true, name: true } } },
+        },
         albaranes: {
           select: {
             id: true,
@@ -301,37 +311,6 @@ export class PurchaseOrderService {
       );
     }
     return this.prisma.purchaseOrder.delete({ where: { id } });
-  }
-
-  /**
-   * Registra una incidencia (texto + foto opcional) sin cambiar el estado del
-   * pedido. Sustituye al antiguo botón manual "Recibido parcial" (que solo
-   * cambiaba el estado sin dejar constancia de qué había ido mal).
-   */
-  async reportIncident(
-    tenantId: string,
-    id: string,
-    userId: string | undefined,
-    description: string,
-    photoUrl?: string,
-  ) {
-    const order = await this.prisma.purchaseOrder.findFirst({
-      where: { id, tenantId },
-    });
-    if (!order) {
-      throw new NotFoundException("Pedido no encontrado");
-    }
-
-    await this.prisma.purchaseOrderEvent.create({
-      data: {
-        orderId: id,
-        type: "INCIDENT_REPORTED",
-        userId,
-        payload: { description, photoUrl: photoUrl ?? null },
-      },
-    });
-
-    return this.findOne(tenantId, id);
   }
 
   /**

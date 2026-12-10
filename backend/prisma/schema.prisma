@@ -215,8 +215,8 @@ model Product {
   discountPercentage    Float @default(0) // Descuento fijo del proveedor: descuenta sobre purchasePrice en el cálculo de coste (bruto × (1 − dto/100))
 
   // Rendimiento
-  wastePercentage Float @default(0)
-  yieldFactor     Float @default(1.0)
+  wastePercentage Float   @default(0)
+  yieldFactor     Float   @default(1.0)
   // «Puede guardarse limpio»: además del stock sucio (como se compra) tiene
   // stock limpio, ya sin la merma. No obliga a limpiar antes de guardar.
   storedClean     Boolean @default(false)
@@ -272,6 +272,7 @@ model Product {
   priceHistory             ProductPriceHistory[]
   supplierOffers           ProductSupplierOffer[]
   purchaseOrderLines       PurchaseOrderLine[]
+  purchaseOrderIncidents   PurchaseOrderIncident[]
   purchaseListItems        PurchaseListItem[]
   catalogImportLines       CatalogImportLine[]
   lots                     Lot[]
@@ -3450,14 +3451,15 @@ model PurchaseOrder {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  supplier        Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  location        Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier        Supplier                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  location        Location?               @relation(fields: [locationId], references: [id], onDelete: SetNull)
   lines           PurchaseOrderLine[]
   events          PurchaseOrderEvent[]
   albaranes       Albaran[]
   invoices        Invoice[]
   priceDeviations PriceDeviation[]
+  incidents       PurchaseOrderIncident[]
 
   @@unique([tenantId, orderNumber])
   @@index([tenantId, status])
@@ -3576,6 +3578,37 @@ model PurchaseSchedule {
 }
 
 // Auditoría del pedido: creación, cambios de estado, envíos por canal
+/// Incidencia de un pedido (producto que no llegó, mal estado…) con su
+/// solución. Queda ABIERTA hasta que alguien la cierra (llegó, abono
+/// recibido…), para que lo pendiente no se olvide. Una fila por producto;
+/// productId null = incidencia general del pedido.
+model PurchaseOrderIncident {
+  id             String    @id @default(cuid())
+  tenantId       String
+  orderId        String
+  productId      String?
+  kind           String // NO_LLEGADO, CANTIDAD, MAL_ESTADO, EQUIVOCADO, OTRO
+  resolution     String? // LO_TRAEN, ABONO, DEVUELTO, OTRA (null = sin decidir)
+  note           String?
+  photoUrl       String?
+  status         String    @default("ABIERTA") // ABIERTA, RESUELTA
+  createdBy      String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolutionNote String?
+  // Dedup del aviso de incidencia abierta demasiado tiempo.
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  order   PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([tenantId, status])
+  @@map("purchase_order_incidents")
+}
+
 model PurchaseOrderEvent {
   id      String  @id @default(cuid())
   orderId String

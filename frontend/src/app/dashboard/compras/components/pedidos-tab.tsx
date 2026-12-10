@@ -211,6 +211,15 @@ export function PedidosTab() {
                       >
                         {meta.label}
                       </span>
+                      {(order._count?.incidents ?? 0) > 0 && (
+                        <span
+                          title="Incidencias del pedido sin cerrar"
+                          className="ml-2 whitespace-nowrap rounded-full bg-[var(--warning)] px-2 py-0.5 text-xs font-semibold text-[var(--on-primary)]"
+                        >
+                          {order._count?.incidents} pendiente
+                          {order._count?.incidents === 1 ? '' : 's'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right text-[var(--on-surface-variant)]">
                       {order._count?.lines ?? '—'}
