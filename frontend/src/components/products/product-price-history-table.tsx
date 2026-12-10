@@ -3,6 +3,7 @@
 import { useProductPriceHistory } from '@/hooks/use-product-price-history';
 import { normalizePrice, referencePriceChanged, formatRefPrice } from '@/hooks/use-products';
 import { Loader2, TrendingUp, TrendingDown, Minus, FileText } from 'lucide-react';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 interface ProductPriceHistoryTableProps {
   productId: string;
@@ -123,7 +124,7 @@ export function ProductPriceHistoryTable({
                       className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
                     >
                       <FileText className="h-3 w-3" />
-                      {entry.albaran.albaranNumber || entry.albaran.internalNumber}
+                      {albaranLabel(entry.albaran)}
                     </a>
                   ) : (
                     <span className="text-gray-400">—</span>

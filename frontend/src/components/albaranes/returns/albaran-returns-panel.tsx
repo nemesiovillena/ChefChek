@@ -21,6 +21,7 @@ import {
   usePendingCreditNoteReturns,
 } from '@/hooks/use-albaran-returns';
 import { ApplyReturnDialog } from './apply-return-dialog';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 const fmtDateTime = (iso: string) =>
   new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(
@@ -235,7 +236,7 @@ export function AlbaranReturnsPanel({ albaran, onChanged }: AlbaranReturnsPanelP
                 <span className="flex-1 text-sm">
                   {formatReturnQuantity(ret.quantity, ret.unit)} · {ret.description}
                   <span className="block text-xs text-muted-foreground">
-                    Albarán {ret.albaran.albaranNumber || ret.albaran.internalNumber} · {ret.reason}
+                    Albarán {albaranLabel(ret.albaran)} · {ret.reason}
                   </span>
                 </span>
                 <select

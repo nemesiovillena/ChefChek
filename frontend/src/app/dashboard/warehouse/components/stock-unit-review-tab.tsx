@@ -34,7 +34,7 @@ export default function StockUnitReviewTab() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-2xl font-bold">Revisar unidades</h2>
+        <h2 className="text-lg font-semibold text-text-strong">Revisar unidades</h2>
         <p className="mt-1 text-sm text-text-muted">
           El stock se guarda en la unidad de las recetas (kilos, litros o unidades). Estos artículos recibieron
           cantidades en otra unidad. Cada cambio queda apuntado en Movimientos con la cantidad de antes.

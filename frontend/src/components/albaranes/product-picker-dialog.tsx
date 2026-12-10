@@ -58,7 +58,7 @@ export function ProductPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Elegir Producto</DialogTitle>
+          <DialogTitle>Elegir producto</DialogTitle>
           <DialogDescription>
             Selecciona un producto para asignar a: <strong>{line.description}</strong>
           </DialogDescription>

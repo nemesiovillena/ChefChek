@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Pencil, ShieldCheck } from 'lucide-react';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 interface CorrectPriceDialogProps {
   open: boolean;
@@ -137,7 +138,7 @@ export function CorrectPriceDialog({
           </DialogTitle>
           <DialogDescription>
             {line.matchedProduct?.name ?? line.description} · Albarán{' '}
-            {albaran.albaranNumber || albaran.internalNumber}
+            {albaranLabel(albaran)}
             {albaran.supplier ? ` · ${albaran.supplier.name}` : ''}
           </DialogDescription>
         </DialogHeader>

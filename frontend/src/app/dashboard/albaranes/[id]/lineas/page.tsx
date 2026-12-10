@@ -30,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, ArrowLeft, CheckCircle, CheckCircle2, XCircle, Package, Search, Plus, Check, X, Clock, Pencil, Undo2, ArrowLeftRight } from 'lucide-react';
 import type { AlbaranLine, AlbaranStatus, LineStatus } from '@/lib/api-albaran';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 // Móvil: la tabla de 10 columnas no cabe (quedaba recortada tras un scroll
 // horizontal), así que por debajo de md cada fila se apila como una tarjeta
@@ -82,7 +83,7 @@ export default function AlbaranLineasPage() {
   // el key-reset (remonta el diálogo y rehidrata los drafts en cada apertura).
   const [correction, setCorrection] = useState<{ line: AlbaranLine; seq: number } | null>(null);
 
-  // Albaran status transition (Mercancía recibida / Confirmar desde esta pestaña)
+  // Albaran status transition (Marcar como recibido / Confirmar desde esta pestaña)
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
 
@@ -484,7 +485,12 @@ export default function AlbaranLineasPage() {
   if (error || !albaran) {
     return (
       <div className="bg-error/10 border border-error/30 rounded-lg p-4">
-        <p className="text-error">{error || 'Albarán no encontrado'}</p>
+        <p className="text-error">
+          {error
+            ? 'No se pudo abrir el albarán. Comprueba la conexión y vuelve a intentarlo.'
+            : 'Este albarán no existe o se ha borrado.'}
+        </p>
+        {error && <p className="mt-1 text-xs text-text-muted">Detalle: {error}</p>}
         <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
           Reintentar
         </Button>
@@ -549,7 +555,7 @@ export default function AlbaranLineasPage() {
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <CardTitle className="text-xl break-words">Líneas del Albarán {albaran.albaranNumber || 'Sin número'}</CardTitle>
+              <CardTitle className="text-xl break-words">Líneas del albarán {albaranLabel(albaran)}</CardTitle>
               <p className="text-sm text-text-muted mt-1">
                 {albaran.supplier?.name} - {lines.length} líneas totales
               </p>
@@ -663,7 +669,7 @@ export default function AlbaranLineasPage() {
                       <TableHead>IVA</TableHead>
                       <TableHead>Total</TableHead>
                       <TableHead>Variación</TableHead>
-                      <TableHead>Match</TableHead>
+                      <TableHead>Coincidencia</TableHead>
                       <TableHead>Estado</TableHead>
                       <TableHead>Acciones</TableHead>
                     </TableRow>
@@ -978,7 +984,7 @@ export default function AlbaranLineasPage() {
                             );
                           })()}
                         </TableCell>
-                        <TableCell className={MOBILE_CELL} data-label="Match">
+                        <TableCell className={MOBILE_CELL} data-label="Coincidencia">
                           <LineMatchBadge matchStatus={line.matchStatus} confidence={line.confidence} />
                         </TableCell>
                         <TableCell className={MOBILE_CELL} data-label="Estado">
@@ -1079,7 +1085,7 @@ export default function AlbaranLineasPage() {
                     ) : (
                       <CheckCircle className="mr-2 h-4 w-4" />
                     )}
-                    {albaran.status === 'PENDIENTE' ? 'Mercancía recibida' : 'Confirmar Albarán'}
+                    {albaran.status === 'PENDIENTE' ? 'Marcar como recibido' : 'Confirmar albarán'}
                   </Button>
                 </div>
               </div>

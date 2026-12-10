@@ -338,7 +338,7 @@ function SubirAlbaranContent() {
               )}
               <Button className="w-full h-12" onClick={handleProcess}>
                 <Upload className="mr-2 h-4 w-4" />
-                Procesar Albarán
+                Procesar albarán
               </Button>
             </>
           )}
@@ -350,7 +350,7 @@ function SubirAlbaranContent() {
         <Card className="mt-5">
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Productos Detectados</CardTitle>
+              <CardTitle>Productos detectados</CardTitle>
               <Badge variant="default">{results.products.length} productos</Badge>
             </div>
             <CardDescription>
@@ -418,7 +418,7 @@ function SubirAlbaranContent() {
               >
                 <Button className="w-full">
                   <ExternalLink className="mr-2 h-4 w-4" />
-                  {getAlbaranId(results) ? 'Revisar Albarán' : 'Ver en Albaranes'}
+                  {getAlbaranId(results) ? 'Revisar albarán' : 'Ver en albaranes'}
                 </Button>
               </Link>
               <Button variant="ghost" onClick={handleReset}>

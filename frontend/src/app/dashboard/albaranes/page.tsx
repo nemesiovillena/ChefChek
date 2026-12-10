@@ -260,7 +260,8 @@ export default function AlbaranesPage() {
       {/* Error State */}
       {error && (
         <div className="bg-error/10 border border-error/30 rounded-lg p-4 mb-6">
-          <p className="text-error">{error}</p>
+          <p className="text-error">No se pudieron cargar los albaranes. Comprueba la conexión y vuelve a intentarlo.</p>
+          <p className="mt-1 text-xs text-text-muted">Detalle: {error}</p>
           <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
             Reintentar
           </Button>
@@ -295,7 +296,7 @@ export default function AlbaranesPage() {
               <p className="text-text-soft mb-4">Sube tu primer albarán para empezar a gestionarlos</p>
               <Button onClick={() => router.push('/dashboard/albaranes/subir')}>
                 <FileUp className="mr-2 h-4 w-4" />
-                Subir Albarán
+                Subir albarán
               </Button>
             </>
           )}

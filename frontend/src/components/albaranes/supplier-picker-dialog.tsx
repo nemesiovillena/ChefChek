@@ -87,7 +87,7 @@ export function SupplierPickerDialog({
       <Dialog open={open && !createOpen} onOpenChange={(v) => { if (!v) onOpenChange(false); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cambiar Proveedor</DialogTitle>
+            <DialogTitle>Cambiar proveedor</DialogTitle>
             <DialogDescription>
               Selecciona el proveedor correcto para este albarán
             </DialogDescription>

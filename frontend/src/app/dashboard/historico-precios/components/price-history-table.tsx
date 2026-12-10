@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { TrendingUp, TrendingDown, Minus, FileText, TriangleAlert } from 'lucide-react';
 import type { PriceHistoryEntry } from '@/hooks/use-price-history';
 import { formatEuro, formatPercent, formatShortDate } from '@/lib/utils';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 interface PriceHistoryTableProps {
   entries: PriceHistoryEntry[];
@@ -74,7 +75,7 @@ export function PriceHistoryTable({ entries }: PriceHistoryTableProps) {
                       className="inline-flex items-center gap-1 text-secondary hover:underline text-xs"
                     >
                       <FileText className="h-3 w-3" />
-                      {entry.albaran.albaranNumber || entry.albaran.internalNumber}
+                      {albaranLabel(entry.albaran)}
                     </Link>
                   ) : (
                     <span className="text-on-surface-variant">—</span>

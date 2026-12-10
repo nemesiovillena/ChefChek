@@ -12,6 +12,7 @@ import {
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { LinkExistingAlbaranDialog } from '@/components/albaranes/link-existing-albaran-dialog';
 import { normalizeUnitSymbol } from '@/lib/unit-symbols';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 const euro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
@@ -100,7 +101,7 @@ function arrivalState(line: PurchaseOrderLine, hasAlbaran: boolean): ArrivalStat
 
 const ALBARAN_STATUS_META: Record<string, { label: string; className: string }> = {
   PENDIENTE: { label: 'Pendiente', className: 'bg-warning/10 text-warning' },
-  REVISADO: { label: 'Pedido recibido', className: 'bg-surface-variant text-on-surface-variant' },
+  REVISADO: { label: 'Recibido', className: 'bg-surface-variant text-on-surface-variant' },
   CONFIRMADO: { label: 'Confirmado', className: 'bg-success/10 text-success' },
   ARCHIVADO: { label: 'Archivado', className: 'bg-surface-subtle text-text-default' },
 };
@@ -336,7 +337,7 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
                     className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-sm text-[var(--on-surface)] transition hover:bg-[var(--surface-container-low)]"
                   >
                     <FileStack className="h-4 w-4 text-[var(--on-surface-variant)]" />
-                    {albaran.albaranNumber || albaran.internalNumber}
+                    {albaranLabel(albaran)}
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusMeta.className}`}>
                       {statusMeta.label}
                     </span>

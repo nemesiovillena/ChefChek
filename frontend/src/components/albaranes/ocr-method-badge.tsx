@@ -36,10 +36,10 @@ export function OcrMethodBadge({ extractionMethod, extractionModel }: OcrMethodB
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-success/10 text-success border border-success/30"
-        title="Los datos se extrajeron con un modelo de IA multimodal"
+        title={modelLabel ? `Leído automáticamente de la foto (${modelLabel})` : 'Leído automáticamente de la foto'}
       >
         <Sparkles className="h-3.5 w-3.5" />
-        {modelLabel ? `IA · ${modelLabel}` : 'Procesado con IA'}
+        Leído de la foto
       </span>
     );
   }
@@ -47,10 +47,10 @@ export function OcrMethodBadge({ extractionMethod, extractionModel }: OcrMethodB
   return (
     <span
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/30"
-      title="La extracción con IA falló o no estaba configurada; los datos provienen del método básico y pueden contener errores. Revisa las líneas con atención."
+      title="No se pudo leer bien la foto y se usó la lectura básica: puede haber errores. Revisa las líneas con atención."
     >
       <AlertTriangle className="h-3.5 w-3.5" />
-      Método básico, revisar
+      Lectura dudosa: revisar
     </span>
   );
 }

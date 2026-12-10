@@ -278,9 +278,9 @@ export default function ArticulosPage() {
                 <th>Nombre</th>
                 <th>Categoría</th>
                 <th>Proveedor</th>
-                <th style="text-align: right;">P. Compra</th>
-                <th style="text-align: right;">P. Real</th>
-                <th style="text-align: right;">P. Ref.</th>
+                <th style="text-align: right;">Precio compra</th>
+                <th style="text-align: right;">Precio limpio</th>
+                <th style="text-align: right;">Precio referencia</th>
                 <th style="text-align: center;">Estado</th>
               </tr>
             </thead>
@@ -553,12 +553,13 @@ export default function ArticulosPage() {
     }
   };
 
-  const renderSortableHeader = (label: string, field: string) => {
+  const renderSortableHeader = (label: string, field: string, hint?: string) => {
     const isActive = sortField === field;
     return (
       <th
         onClick={() => handleSort(field)}
         className={thSortableClass}
+        title={hint}
       >
         <div className="flex items-center space-x-1">
           <span>{label}</span>
@@ -629,7 +630,7 @@ export default function ArticulosPage() {
         </button>
       )}
       <button onClick={handleCreate} className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
-        Crear Artículo
+        Crear artículo
       </button>
     </>
   );
@@ -704,7 +705,7 @@ export default function ArticulosPage() {
               <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
               <select value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                 <option value="createdAt">Registro</option>
-                <option value="lastPurchaseDate">Última Compra</option>
+                <option value="lastPurchaseDate">Última compra</option>
               </select>
             </div>
             <div>
@@ -748,10 +749,10 @@ export default function ArticulosPage() {
                   {renderSortableHeader('Nombre', 'name')}
                   {renderSortableHeader('Categoría', 'category')}
                   {renderSortableHeader('Proveedor', 'supplier')}
-                  {renderSortableHeader('P. Compra', 'purchasePrice')}
-                  {renderSortableHeader('P. Real', 'realPrice')}
-                  {renderSortableHeader('P. Ref.', 'referencePrice')}
-                  {renderSortableHeader('Últ. Compra', 'lastPurchaseDate')}
+                  {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
+                  {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
+                  {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos')}
+                  {renderSortableHeader('Última compra', 'lastPurchaseDate')}
                   {renderSortableHeader('Estado', 'status')}
                   <th className={thActionsClass}>Acciones</th>
                 </tr>
@@ -798,7 +799,7 @@ export default function ArticulosPage() {
                             ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
                             : <span className="text-[var(--outline)]">—</span>}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
+                        <td className="px-3 py-3 whitespace-nowrap text-sm font-medium text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm">
                           {editingDateId === product.id ? (
                             <input
@@ -836,7 +837,7 @@ export default function ArticulosPage() {
                                 </span>
                               )}
                               {product.purchaseDateSource === 'manual' && (
-                                <span aria-hidden className="text-[11px] text-primary">✎</span>
+                                <Pencil aria-hidden className="h-3 w-3 text-primary" />
                               )}
                             </button>
                           )}

@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight } from 'lucide-react';
 import type { AlbaranStatus } from '@/lib/api-albaran';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 export default function AlbaranResumenPage() {
   const router = useRouter();
@@ -208,7 +209,7 @@ export default function AlbaranResumenPage() {
   const getNextStatusAction = (status: AlbaranStatus): { label: string; nextStatus: AlbaranStatus; icon: typeof CheckCircle } | null => {
     switch (status) {
       case 'PENDIENTE':
-        return { label: 'Mercancía recibida', nextStatus: 'REVISADO', icon: Eye };
+        return { label: 'Marcar como recibido', nextStatus: 'REVISADO', icon: Eye };
       case 'REVISADO':
         return { label: 'Confirmar', nextStatus: 'CONFIRMADO', icon: CheckCircle };
       case 'CONFIRMADO':
@@ -261,7 +262,7 @@ export default function AlbaranResumenPage() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <CardTitle className="text-xl sm:text-2xl break-words">Albarán {albaran.albaranNumber || 'Sin número'}</CardTitle>
+                  <CardTitle className="text-xl sm:text-2xl break-words">Albarán {albaranLabel(albaran)}</CardTitle>
                   {albaran.internalNumber && (
                     <p className="text-sm text-text-muted mt-1">Ref: {albaran.internalNumber}</p>
                   )}
@@ -499,7 +500,7 @@ export default function AlbaranResumenPage() {
                   disabled={updating || !canDelete}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Eliminar Albarán
+                  Eliminar albarán
                 </Button>
               </span>
             </CardContent>

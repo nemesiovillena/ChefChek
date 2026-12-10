@@ -6,6 +6,7 @@ import { deleteAlbaran, type Albaran } from '@/lib/api-albaran';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
 import { FileText, Building2, Calendar, Euro, Layers, Trash2 } from 'lucide-react';
+import { supplierAlbaranNumber } from '@/lib/albaran-display-number';
 
 interface AlbaranCardProps {
   albaran: Albaran;
@@ -67,7 +68,7 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
             </div>
             <div className="min-w-0">
               <h2 className="truncate font-semibold text-text-strong">
-                {albaran.albaranNumber || 'Sin número'}
+                {supplierAlbaranNumber(albaran.albaranNumber) || 'Sin número'}
               </h2>
               {albaran.internalNumber && (
                 <p className="text-xs text-text-muted">Ref: {albaran.internalNumber}</p>
@@ -102,7 +103,9 @@ export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
         <div className="space-y-2 text-sm text-text-soft">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-text-muted" />
-            <span>{albaran.supplier?.name || 'Proveedor desconocido'}</span>
+            <span className={albaran.supplier ? undefined : 'text-warning'}>
+              {albaran.supplier?.name || 'Falta el proveedor: ábrelo para elegirlo'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2">

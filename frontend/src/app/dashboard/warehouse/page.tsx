@@ -101,7 +101,7 @@ export default function WarehousePage() {
     { title: 'Almacenes', icon: Warehouse },
     { title: 'Movimientos', icon: Package },
     { title: 'Inventarios', icon: ClipboardList },
-    { title: 'Revisar', icon: Scale },
+    { title: 'Revisar unidades', icon: Scale },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -195,7 +195,7 @@ export default function WarehousePage() {
                     </Button>
                     <Button onClick={handleCreateWarehouse} disabled={isCreating}>
                       {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      Crear Almacén
+                      Crear almacén
                     </Button>
                   </div>
                 </CardContent>
@@ -319,7 +319,7 @@ export default function WarehousePage() {
                 )}
                 <Button onClick={() => setIsMovementModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Nuevo Movimiento
+                  Nuevo movimiento
                 </Button>
               </div>
             </div>
@@ -436,7 +436,7 @@ export default function WarehousePage() {
                     </Button>
                     <Button onClick={handleCreateStockMovement} disabled={isCreating}>
                       {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      Registrar Movimiento
+                      Registrar movimiento
                     </Button>
                   </div>
                 </CardContent>
