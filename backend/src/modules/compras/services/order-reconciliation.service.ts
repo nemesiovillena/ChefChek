@@ -23,6 +23,9 @@ const SUGGESTION_WINDOW_DAYS = 7;
  * albarán (albaran-status.service.ts), nunca antes — y es un no-op total si
  * el albarán no tiene purchaseOrderId (flujo de albarán sin pedido intacto).
  */
+/** Evento que marca un albarán ya sumado a su pedido. */
+const RECONCILED_EVENT = "ALBARAN_RECONCILED";
+
 @Injectable()
 export class OrderReconciliationService {
   private readonly logger = new Logger(OrderReconciliationService.name);
@@ -227,6 +230,25 @@ export class OrderReconciliationService {
       return;
     }
 
+    // Cada albarán suma lo recibido una sola vez. Si algo falla después de
+    // sumar, la confirmación se deshace y el albarán vuelve a REVISADO; al
+    // confirmarlo otra vez se volvía a sumar (PED-0066 quedó con el séxtuple
+    // de lo servido). El evento se escribe en la misma transacción que la
+    // suma, así que su existencia prueba que ya se sumó.
+    const alreadyReconciled = await this.prisma.purchaseOrderEvent.count({
+      where: {
+        orderId: order.id,
+        type: RECONCILED_EVENT,
+        payload: { path: ["albaranId"], equals: albaranId },
+      },
+    });
+    if (alreadyReconciled > 0) {
+      this.logger.log(
+        `Albarán ${albaranId}: ya conciliado con ${order.orderNumber}, no se vuelve a sumar`,
+      );
+      return;
+    }
+
     const matchedProductIds = [
       ...new Set(
         albaran.lines
@@ -379,6 +401,16 @@ export class OrderReconciliationService {
           },
         }),
       ),
+      this.prisma.purchaseOrderEvent.create({
+        data: {
+          orderId: order.id,
+          type: RECONCILED_EVENT,
+          payload: {
+            albaranId,
+            description: `Recepción del albarán ${albaran.internalNumber}`,
+          },
+        },
+      }),
       // Primera vez que se cruza ud↔kg/L: fija el puente para este artículo.
       // Nunca sobrescribe — el util solo deriva cuando avgUnitWeight es null.
       ...[...learnedByProduct].map(([productId, weight]) =>

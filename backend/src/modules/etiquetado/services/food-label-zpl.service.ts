@@ -66,6 +66,7 @@ export class FoodLabelZplService {
       qrModules,
       hasHandledExtra: !!extra,
       hasAllergens: !!allergens,
+      allergens,
       productName: label.itemName,
       ingredients: ingredients || null,
     });
@@ -106,8 +107,9 @@ export class FoodLabelZplService {
 
     if (label.voidedAt) {
       const vH = toDots(3.2, spec.dpi);
-      const contentH = layout.heightDots - layout.padDots * 2;
-      const vY = layout.padDots + Math.round(contentH / 2) - Math.round(vH / 2);
+      const contentH = layout.heightDots - layout.padYDots * 2;
+      const vY =
+        layout.padYDots + Math.round(contentH / 2) - Math.round(vH / 2);
       const vW = layout.widthDots - layout.padDots * 2;
       out.push(
         `^FO${layout.padDots},${vY}^A0N,${vH},${vH}^FB${vW},1,0,C,0^FD${sanitizeZplText("ANULADA")}^FS`,

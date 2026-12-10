@@ -21,7 +21,11 @@ describe("OrderReconciliationService", () => {
       findFirst: jest.fn(),
     },
     product: { findMany: jest.fn(), update: jest.fn() },
-    purchaseOrderEvent: { findFirst: jest.fn() },
+    purchaseOrderEvent: {
+      findFirst: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn(),
+    },
     $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops as any)),
   };
   const statusServiceMock = {
@@ -64,6 +68,49 @@ describe("OrderReconciliationService", () => {
   });
 
   describe("reconcileFromAlbaran", () => {
+    it("no vuelve a sumar un albarán ya conciliado (confirmar de nuevo tras un fallo)", async () => {
+      prismaMock.albaran.findFirst.mockResolvedValue({
+        id: "a1",
+        purchaseOrderId: "o1",
+        internalNumber: "ALB-0001",
+        lines: [
+          {
+            lineStatus: "CONFIRMADO",
+            matchedProductId: "p1",
+            quantity: 8,
+            unit: "ud",
+            unitPrice: 5,
+          },
+        ],
+      });
+      prismaMock.purchaseOrder.findFirst.mockResolvedValue({
+        id: "o1",
+        orderNumber: "PED-0066",
+        status: "RECIBIDO",
+        lines: [
+          {
+            id: "l1",
+            productId: "p1",
+            quantity: 8,
+            unit: "Manojo",
+            receivedQuantity: 8,
+          },
+        ],
+      });
+      prismaMock.purchaseOrderEvent.count.mockResolvedValueOnce(1);
+
+      await service.reconcileFromAlbaran("a1", "t1");
+
+      expect(prismaMock.purchaseOrderEvent.count).toHaveBeenCalledWith({
+        where: {
+          orderId: "o1",
+          type: "ALBARAN_RECONCILED",
+          payload: { path: ["albaranId"], equals: "a1" },
+        },
+      });
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
     it("no-op si el albarán no tiene purchaseOrderId (flujo sin pedido intacto)", async () => {
       prismaMock.albaran.findFirst.mockResolvedValue({
         id: "a1",

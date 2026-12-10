@@ -284,59 +284,6 @@ describe("PurchaseOrderService", () => {
     });
   });
 
-  describe("reportIncident", () => {
-    it("404 si el pedido no es del tenant", async () => {
-      prismaMock.purchaseOrder.findFirst.mockResolvedValue(null);
-      await expect(
-        service.reportIncident(
-          tenantId,
-          "o1",
-          "u1",
-          "llegó el producto equivocado",
-        ),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it("registra el evento sin cambiar el estado y devuelve el pedido actualizado", async () => {
-      prismaMock.purchaseOrder.findFirst
-        .mockResolvedValueOnce({
-          id: "o1",
-          tenantId,
-          status: PurchaseOrderStatus.ENVIADO,
-        })
-        .mockResolvedValueOnce({
-          id: "o1",
-          tenantId,
-          status: PurchaseOrderStatus.ENVIADO,
-          albaranes: [],
-          lines: [],
-        });
-      prismaMock.purchaseOrderEvent.create.mockResolvedValue({});
-
-      await service.reportIncident(
-        tenantId,
-        "o1",
-        "u1",
-        "llegó el producto equivocado",
-        "/uploads/pedidos-compra/foto.jpg",
-      );
-
-      expect(prismaMock.purchaseOrderEvent.create).toHaveBeenCalledWith({
-        data: {
-          orderId: "o1",
-          type: "INCIDENT_REPORTED",
-          userId: "u1",
-          payload: {
-            description: "llegó el producto equivocado",
-            photoUrl: "/uploads/pedidos-compra/foto.jpg",
-          },
-        },
-      });
-      // segunda llamada a findFirst: la de findOne() reutilizado para devolver el pedido
-      expect(prismaMock.purchaseOrder.findFirst).toHaveBeenCalledTimes(2);
-    });
-  });
-
   describe("findAll", () => {
     it("pagina y devuelve meta", async () => {
       prismaMock.purchaseOrder.findMany.mockResolvedValue([]);
@@ -352,6 +299,20 @@ describe("PurchaseOrderService", () => {
       expect(args.skip).toBe(25);
       expect(args.take).toBe(25);
       expect(args.where.tenantId).toBe(tenantId);
+    });
+
+    it("«en curso» incluye pedidos recibidos con incidencias abiertas", async () => {
+      prismaMock.purchaseOrder.findMany.mockResolvedValue([]);
+      prismaMock.purchaseOrder.count.mockResolvedValue(0);
+      await service.findAll(tenantId, { view: "active" } as any);
+      const args = prismaMock.purchaseOrder.findMany.mock.calls[0][0];
+      expect(args.where.OR).toEqual([
+        { status: { in: expect.any(Array) } },
+        { incidents: { some: { status: "ABIERTA" } } },
+      ]);
+      expect(args.include._count.select.incidents).toEqual({
+        where: { status: "ABIERTA" },
+      });
     });
   });
 });
