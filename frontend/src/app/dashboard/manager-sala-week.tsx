@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { TriangleAlert } from 'lucide-react';
+import { MessageSquareText, TriangleAlert } from 'lucide-react';
 import {
   SALA_MEAL_SERVICE_LABELS,
   compareSalaTasksByEventDate,
@@ -35,7 +35,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /**
  * Sala de la semana para gerencia: reservas de hoy al domingo, por día y con
  * el total de comensales de cada día. Alergias en rojo y «Falta menú» en
- * aviso, que es lo que gerencia tiene que cerrar. La semana que viene, en
+ * aviso, que es lo que gerencia tiene que cerrar. Las observaciones, si las
+ * hay, debajo. La semana que viene, en
  * una línea de resumen.
  */
 export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: ManagerSalaWeekProps) {
@@ -107,6 +108,13 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
                         <span className="block text-sm font-medium text-warning">Falta menú</span>
                       ) : (
                         <span className="block truncate text-sm text-on-surface-variant">{task.menuNotes?.trim().split('\n')[0]}</span>
+                      )}
+                      {task.observations?.trim() && (
+                        <span className="flex items-start gap-1.5 text-sm text-on-surface-variant">
+                          <MessageSquareText aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                          {/* Hasta dos líneas; el texto entero, en la ficha. */}
+                          <span className="line-clamp-2">Observaciones: {task.observations.trim()}</span>
+                        </span>
                       )}
                     </span>
                   </button>
