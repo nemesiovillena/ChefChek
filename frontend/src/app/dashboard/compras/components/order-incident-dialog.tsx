@@ -89,7 +89,7 @@ export function OrderIncidentDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Pedido erróneo: {order.orderNumber}</DialogTitle>
           <DialogDescription>
@@ -99,13 +99,13 @@ export function OrderIncidentDialog({
         <form onSubmit={submit} className="space-y-4">
           <fieldset className="space-y-2">
             <legend className="text-sm text-[var(--on-surface-variant)]">¿Qué producto?</legend>
-            <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
               {(order.lines ?? []).map((line) => {
                 const checked = productIds.includes(line.productId);
                 return (
                   <label
                     key={line.id}
-                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm text-[var(--on-surface)] ${
+                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-[var(--on-surface)] ${
                       checked
                         ? 'border-[var(--on-surface)] bg-[var(--surface-container-high)]'
                         : 'border-[var(--outline-variant)]'
@@ -117,7 +117,7 @@ export function OrderIncidentDialog({
                       onChange={() => toggle(line.productId)}
                       className="h-4 w-4"
                     />
-                    <span className="min-w-0 truncate">{line.product?.name ?? line.productId}</span>
+                    <span className="min-w-0 break-words">{line.product?.name ?? line.productId}</span>
                   </label>
                 );
               })}
