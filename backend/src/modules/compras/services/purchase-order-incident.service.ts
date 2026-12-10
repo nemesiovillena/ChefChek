@@ -252,7 +252,9 @@ export class PurchaseOrderIncidentService {
         await this.notificationsService.createNotification(tenantId, {
           type: "OPEN_ORDER_INCIDENT",
           severity: "WARNING",
-          title: "Incidencia de pedido sin cerrar",
+          // «Pide tu atención» agrupa por este título y enseña lo que va
+          // tras los dos puntos.
+          title: `Incidencia de pedido sin cerrar: ${order.orderNumber} (${order.supplier.name})`,
           message: `${order.orderNumber} (${order.supplier.name}): ${products} lleva ${OPEN_INCIDENT_REMINDER_DAYS}+ días pendiente. Reclama al proveedor o ciérrala si ya está resuelta.`,
           entityType: "PURCHASE_ORDER",
           entityId: orderId,

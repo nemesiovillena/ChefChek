@@ -208,6 +208,7 @@ describe("PurchaseOrderIncidentService", () => {
         "t1",
         expect.objectContaining({
           type: "OPEN_ORDER_INCIDENT",
+          title: "Incidencia de pedido sin cerrar: PED-0168 (Candela)",
           entityId: "o1",
           message: expect.stringContaining(
             "PED-0168 (Candela): Padrón, Perejil",

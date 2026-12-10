@@ -7,6 +7,7 @@ import type { NotificationEvent } from '@/lib/websocket-client';
  */
 const GROUPS: { key: string; label: string; urgent: boolean; titles: string[] }[] = [
   { key: 'recepcion', label: 'Recepciones incompletas', urgent: true, titles: ['Recepción parcial', 'No ha llegado todo el pedido', '¿Carga doble?'] },
+  { key: 'incidencias', label: 'Incidencias de pedido sin cerrar', urgent: true, titles: ['Incidencia de pedido sin cerrar'] },
   { key: 'precio', label: 'Cambios de precio', urgent: false, titles: ['Cambio de precio'] },
   { key: 'pactado', label: 'Fuera del precio pactado', urgent: false, titles: ['Desviación de precio'] },
   { key: 'hoja', label: 'Hojas SICTED sin completar', urgent: true, titles: ['Hoja sin completar'] },
