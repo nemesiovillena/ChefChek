@@ -227,20 +227,20 @@ export default function AlbaranesPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-            <Input
+            <Input aria-label="Buscar albaranes"
               placeholder="Buscar por nº, proveedor o nota..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
             />
           </div>
-          <Input
+          <Input aria-label="Fecha desde"
             type="date"
             placeholder="Desde"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
           />
-          <Input
+          <Input aria-label="Fecha hasta"
             type="date"
             placeholder="Hasta"
             value={dateTo}

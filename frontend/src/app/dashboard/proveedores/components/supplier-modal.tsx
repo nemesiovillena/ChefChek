@@ -1,6 +1,7 @@
 'use client';
 
 import { SupplierForm } from '@/app/dashboard/articulos/components/supplier-form';
+import { X } from 'lucide-react';
 import type { Supplier } from '@/hooks/use-suppliers';
 import type { CreateSupplierDto, UpdateSupplierDto } from '@/hooks/use-supplier-mutations';
 
@@ -45,8 +46,8 @@ function SupplierModalForm({ supplier, initialName, onClose, onSubmit, isSubmitt
           <h3 className="text-xl font-semibold text-text-strong">
             {supplier ? `Editar: ${supplier.name}` : 'Nuevo proveedor'}
           </h3>
-          <button onClick={onClose} className="text-text-muted hover:text-text-muted transition-colors">
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-default">
+            <X className="h-6 w-6" />
           </button>
         </div>
 

@@ -72,7 +72,7 @@ export function PriceHistoryTable({ entries }: PriceHistoryTableProps) {
                   {entry.albaran ? (
                     <Link
                       href={`/dashboard/albaranes/${entry.albaran.id}`}
-                      className="inline-flex items-center gap-1 text-secondary hover:underline text-xs"
+                      className="inline-flex min-h-6 items-center gap-1 text-secondary hover:underline text-xs"
                     >
                       <FileText className="h-3 w-3" />
                       {albaranLabel(entry.albaran)}

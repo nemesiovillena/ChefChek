@@ -359,8 +359,17 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
           </button>
 
           {/* Drag & Drop Area */}
-          <div className="border-2 border-dashed border-line rounded-lg p-8 flex flex-col items-center justify-center bg-surface-sunken hover:border-primary/60 transition-colors cursor-pointer"
-               onClick={() => fileInputRef.current?.click()}>
+          <div className="border-2 border-dashed border-line rounded-lg p-8 flex flex-col items-center justify-center bg-surface-sunken hover:border-primary/60 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+               role="button"
+               tabIndex={0}
+               aria-label="Elegir archivo CSV o XML para importar"
+               onClick={() => fileInputRef.current?.click()}
+               onKeyDown={(e) => {
+                 if (e.key === 'Enter' || e.key === ' ') {
+                   e.preventDefault();
+                   fileInputRef.current?.click();
+                 }
+               }}>
             <input
               type="file"
               ref={fileInputRef}

@@ -85,7 +85,7 @@ function SupplierRow({
               href={supplier.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-[var(--primary)] hover:underline"
+              className="inline-flex min-h-6 items-center text-xs text-[var(--primary)] hover:underline"
             >
               Web ↗
             </a>

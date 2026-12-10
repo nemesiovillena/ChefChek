@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { formatShortDate } from '@/lib/utils';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react';
@@ -92,14 +94,14 @@ export function PedidosTab() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--on-surface-variant)]" />
-          <input
+          <input aria-label="Buscar pedido por número"
             value={searchTerm}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Buscar por número (PED-...)"
             className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-2 pl-9 pr-3 text-sm text-[var(--on-surface)] outline-none focus:border-[var(--primary)]"
           />
         </div>
-        <select
+        <select aria-label="Filtrar por estado"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as PurchaseOrderStatus | '');
@@ -116,7 +118,7 @@ export function PedidosTab() {
             </option>
           ))}
         </select>
-        <select
+        <select aria-label="Filtrar por proveedor"
           value={supplierId}
           onChange={(e) => {
             setSupplierId(e.target.value);
@@ -197,7 +199,15 @@ export function PedidosTab() {
                     className="cursor-pointer border-t border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] transition hover:bg-[var(--surface-container-low)]"
                   >
                     <td className="px-4 py-3 font-medium text-[var(--on-surface)]">
-                      {order.orderNumber}
+                      {/* La fila entera abre el pedido con el ratón; el enlace hace
+                          lo mismo con teclado y lector de pantalla. */}
+                      <Link
+                        href={`/dashboard/compras/pedidos/${order.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                      >
+                        {order.orderNumber}
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-[var(--on-surface)]">
                       {order.supplier?.name ?? '—'}
@@ -214,7 +224,7 @@ export function PedidosTab() {
                       {(order._count?.incidents ?? 0) > 0 && (
                         <span
                           title="Incidencias del pedido sin cerrar"
-                          className="ml-2 whitespace-nowrap rounded-full bg-[var(--warning)] px-2 py-0.5 text-xs font-semibold text-[var(--on-primary)]"
+                          className="ml-2 whitespace-nowrap rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-on-warning"
                         >
                           {order._count?.incidents} pendiente
                           {order._count?.incidents === 1 ? '' : 's'}
@@ -228,7 +238,7 @@ export function PedidosTab() {
                       {euro.format(order.expectedTotal)}
                     </td>
                     <td className="px-4 py-3 text-[var(--on-surface-variant)]">
-                      {new Date(order.createdAt).toLocaleDateString('es-ES')}
+                      {formatShortDate(order.createdAt)}
                     </td>
                   </tr>
                 );

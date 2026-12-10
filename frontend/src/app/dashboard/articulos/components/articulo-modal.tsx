@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Tag } from 'lucide-react';
+import { CircleAlert, Tag, X } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { useModules } from '@/features/modules/hooks/use-modules';
@@ -375,8 +375,8 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
           <h3 className="text-xl font-semibold text-text-strong">
             {article ? 'Editar artículo' : 'Crear artículo'}
           </h3>
-          <button onClick={onClose} className="text-text-muted hover:text-text-muted transition-colors">
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-default">
+            <X className="h-6 w-6" />
           </button>
         </div>
 
@@ -403,9 +403,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
           />
           {duplicateNameMatches.length > 0 && (
             <div role="status" className="mt-2 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
-              <svg className="mt-0.5 h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-              </svg>
+              <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 flex-shrink-0" />
               <div>
                 <span className="font-medium">Posible duplicado.</span> Ya existe un artículo con nombre similar:{' '}
                 {duplicateNameMatches.slice(0, 3).map((m, idx) => (
@@ -437,7 +435,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
                         aria-label={`No es el mismo artículo que «${m.name}»: descartar aviso`}
                         className="px-1.5 py-1 text-warning hover:bg-warning/20 border-l border-warning/30 transition-colors"
                       >
-                        <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                        <X className="h-3 w-3" />
                       </button>
                     </span>
                   ))}

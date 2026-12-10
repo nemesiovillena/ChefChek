@@ -557,11 +557,16 @@ export default function ArticulosPage() {
     const isActive = sortField === field;
     return (
       <th
-        onClick={() => handleSort(field)}
         className={thSortableClass}
-        title={hint}
+        aria-sort={isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
       >
-        <div className="flex items-center space-x-1">
+        {/* Botón dentro de la cabecera: así se ordena también con teclado. */}
+        <button
+          type="button"
+          onClick={() => handleSort(field)}
+          title={hint}
+          className="flex min-h-6 items-center space-x-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+        >
           <span>{label}</span>
           {isActive ? (
             sortDirection === 'asc' ? (
@@ -570,9 +575,9 @@ export default function ArticulosPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
           )}
-        </div>
+        </button>
       </th>
     );
   };
@@ -645,7 +650,7 @@ export default function ArticulosPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-4">
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
-              <input type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
             </div>
             <div className="flex items-end">
               <button
@@ -682,40 +687,40 @@ export default function ArticulosPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
-              <select value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+              <select aria-label="Categoría" value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                 <option value="">Todas</option>
                 {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
-              <select value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
+              <select aria-label="Subcategoría" value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
                 <option value="">Todas</option>
                 {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
-              <select value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+              <select aria-label="Proveedor" value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                 <option value="">Todos</option>
                 {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
-              <select value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+              <select aria-label="Tipo de fecha" value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                 <option value="createdAt">Registro</option>
                 <option value="lastPurchaseDate">Última compra</option>
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
-              <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              <input aria-label="Fecha desde" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
             </div>
             <div>
               <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
               <div className="flex gap-2">
-                <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+                <input aria-label="Fecha hasta" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
                 {(startDate || endDate) && (
                   <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-surface-hover text-text-soft rounded-md transition-colors" title="Limpiar fechas">
                     <X className="h-4 w-4" />
@@ -739,8 +744,44 @@ export default function ArticulosPage() {
           />
         </div>
 
+        {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
+        <ul className="space-y-2 md:hidden" aria-label="Artículos">
+          {productsLoading ? (
+            <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
+          ) : products.length === 0 ? (
+            <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">No hay artículos con estos filtros</li>
+          ) : (
+            products.map((product: Product) => (
+              <li key={product.id}>
+                <button
+                  type="button"
+                  onClick={() => handleEdit(product)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-line-soft bg-surface-raised p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                >
+                  <ImageThumbnail imageUrl={product.imageUrl} size={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-[var(--on-surface)]">{product.name}</span>
+                    <span className="block truncate text-xs text-[var(--on-surface-variant)]">
+                      {getCategoryDisplay(product.categoryId)} · {product.supplier?.name || 'Sin proveedor'}
+                    </span>
+                    {!product.isActive && <span className="text-xs text-error">Desactivado</span>}
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-sm font-medium text-[var(--on-surface)]">
+                      {formatRefPrice(getReferencePrice(product), product.referenceUnit)}
+                    </span>
+                    <span className="block text-xs text-[var(--on-surface-variant)]">
+                      Compra {formatEuro(product.purchasePrice)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+
         {/* Articles Table */}
-        <div className={tableCardClass}>
+        <div className={`${tableCardClass} hidden md:block`}>
           <div className={tableScrollClass}>
             <table className={tableClass}>
               <thead className={theadClass}>
@@ -802,7 +843,7 @@ export default function ArticulosPage() {
                         <td className="px-3 py-3 whitespace-nowrap text-sm font-medium text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm">
                           {editingDateId === product.id ? (
-                            <input
+                            <input aria-label="Fecha de la última compra"
                               type="date"
                               autoFocus
                               value={dateDraft}
@@ -845,7 +886,7 @@ export default function ArticulosPage() {
                         <td className="px-3 py-3 whitespace-nowrap">
                           <button
                             onClick={() => handleToggleStatus(product)}
-                            className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-all duration-150 ${
+                            className={`min-h-6 px-2.5 inline-flex items-center text-xs font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-[opacity,transform] duration-150 ${
                               product.isActive
                                 ? 'bg-success/10 text-success'
                                 : 'bg-error/10 text-error'
