@@ -69,7 +69,10 @@ export default function WarehousePage() {
   const searchParams = useSearchParams();
   const { data: pendingUnitReview = 0 } = useStockUnitReviewCount();
   const tabIndex = TAB_IDS.indexOf(searchParams.get('tab') as (typeof TAB_IDS)[number]);
-  const currentStep = tabIndex === -1 ? 0 : tabIndex;
+  // Con un solo almacén la pestaña Almacenes es casi una tarjeta vacía: sin
+  // pestaña en la URL se abre directamente en Movimientos.
+  const defaultStep = warehouses.length === 1 ? TAB_IDS.indexOf('movimientos') : 0;
+  const currentStep = tabIndex === -1 ? defaultStep : tabIndex;
   const setCurrentStep = (index: number) =>
     router.replace(`/dashboard/warehouse?tab=${TAB_IDS[index]}`, { scroll: false });
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
@@ -226,7 +229,7 @@ export default function WarehousePage() {
                       </p>
                       <Button onClick={() => setIsCreateWarehouseModalOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
-                        Crear Primer Almacén
+                        Crear el primer almacén
                       </Button>
                     </Card>
                   ) : (
@@ -237,7 +240,7 @@ export default function WarehousePage() {
                             <div
                               className={`w-12 h-12 rounded-lg flex items-center justify-center ${
                                 warehouse.isActive
-                                  ? 'bg-success text-success'
+                                  ? 'bg-success/10 text-success'
                                   : 'bg-surface-subtle text-text-muted'
                               }`}
                             >

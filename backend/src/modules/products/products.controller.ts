@@ -305,13 +305,30 @@ export class ProductsController {
     @Query("limit") limit: string | undefined,
     @Query("productId") productId: string | undefined,
     @Query("supplierId") supplierId: string | undefined,
+    @Query("search") search: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("onlyIncreases") onlyIncreases: string | undefined,
     @Req() req: any,
   ) {
+    // Fechas YYYY-MM-DD; «hasta» incluye el día entero.
+    const parseDay = (value: string | undefined, endOfDay: boolean) => {
+      if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return undefined;
+      }
+      return new Date(
+        `${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`,
+      );
+    };
     return this.productsService.getAllPriceHistory(req.tenantId, {
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 25,
       productId,
       supplierId,
+      search,
+      from: parseDay(from, false),
+      to: parseDay(to, true),
+      onlyIncreases: onlyIncreases === "true",
     });
   }
 
@@ -586,6 +603,18 @@ export class ProductsController {
   async getSuppliersStats(@Req() req: any) {
     const tenantId = req.tenantId;
     return this.productsService.getSuppliersStats(tenantId);
+  }
+
+  // Antes de "suppliers/:id": si no, ":id" se quedaría con «price-trends».
+  @Get("suppliers/price-trends")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @RequireSection("proveedores")
+  @ApiOperation({
+    summary: "Tendencia de precio de todos los proveedores (por id)",
+  })
+  @ApiResponse({ status: 200, description: "Mapa proveedor → tendencia" })
+  async getSuppliersPriceTrends(@Req() req: any) {
+    return this.productsService.getSuppliersPriceTrends(req.tenantId);
   }
 
   @Get("suppliers/:id")

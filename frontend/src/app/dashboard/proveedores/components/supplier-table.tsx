@@ -2,7 +2,7 @@
 
 import { ChevronRight, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Supplier } from '@/hooks/use-suppliers';
+import { useSuppliersPriceTrends, type Supplier, type SupplierPriceTrend } from '@/hooks/use-suppliers';
 import { SupplierPriceTrendBadge } from '@/app/dashboard/articulos/components/supplier-price-trend-badge';
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
 }
 
 export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onOpenFicha, isToggling, isDeleting }: Props) {
+  // Una sola petición para toda la tabla, no una por fila.
+  const { data: trends, isLoading: trendsLoading } = useSuppliersPriceTrends();
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--outline-variant)]">
       <table className="w-full text-sm">
@@ -35,6 +37,8 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
             <SupplierRow
               key={supplier.id}
               supplier={supplier}
+              trend={trends?.[supplier.id]}
+              trendLoading={trendsLoading}
               onOpenFicha={() => onOpenFicha(supplier.id, supplier.name)}
               onToggleActive={() => onToggleActive(supplier)}
               onEdit={() => onEdit(supplier)}
@@ -51,6 +55,8 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
 
 function SupplierRow({
   supplier,
+  trend,
+  trendLoading,
   onOpenFicha,
   onToggleActive,
   onEdit,
@@ -59,6 +65,8 @@ function SupplierRow({
   isDeleting,
 }: {
   supplier: Supplier;
+  trend: SupplierPriceTrend | undefined;
+  trendLoading: boolean;
   onOpenFicha: () => void;
   onToggleActive: () => void;
   onEdit: () => void;
@@ -117,7 +125,7 @@ function SupplierRow({
           </button>
         </td>
         <td className="px-4 py-3">
-          <SupplierPriceTrendBadge supplierId={supplier.id} />
+          <SupplierPriceTrendBadge trend={trend} isLoading={trendLoading} />
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center justify-end gap-1.5">

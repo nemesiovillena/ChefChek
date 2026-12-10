@@ -21,6 +21,7 @@ describe("ProductsService", () => {
       update: jest.fn(),
       delete: jest.fn(),
       count: jest.fn(),
+      groupBy: jest.fn(),
     },
     category: {
       findMany: jest.fn(),
@@ -32,7 +33,9 @@ describe("ProductsService", () => {
     },
     supplierPriceHistory: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
+      createMany: jest.fn(),
     },
     stock: {
       create: jest.fn(),
@@ -60,6 +63,7 @@ describe("ProductsService", () => {
       updateMany: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      fields: { previousPrice: "previousPriceRef" },
     },
     productSupplierOffer: {
       findFirst: jest.fn(),
@@ -2257,6 +2261,30 @@ describe("ProductsService", () => {
       ).toEqual({ tenantId, product: { tracksInventory: true } });
     });
 
+    it("filters by product name, dates and only price increases", async () => {
+      const from = new Date("2026-12-01T00:00:00.000Z");
+      const to = new Date("2026-12-10T23:59:59.999Z");
+      await service.getAllPriceHistory(tenantId, {
+        page: 1,
+        limit: 25,
+        search: " huevos ",
+        from,
+        to,
+        onlyIncreases: true,
+      });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({
+        tenantId,
+        product: {
+          tracksInventory: true,
+          name: { contains: "huevos", mode: "insensitive" },
+        },
+        recordedAt: { gte: from, lte: to },
+        newPrice: { gt: "previousPriceRef" },
+      });
+    });
+
     it("still shows a specific product's history even if it is not inventory", async () => {
       await service.getAllPriceHistory(tenantId, {
         page: 1,
@@ -2266,6 +2294,35 @@ describe("ProductsService", () => {
       expect(
         prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
       ).toEqual({ tenantId, productId: "p1" });
+    });
+  });
+
+  describe("getSuppliersPriceTrends", () => {
+    it("returns every supplier's trend from one query and records only what is due", async () => {
+      const recent = new Date();
+      const old = new Date(Date.now() - 2 * 86400000);
+      prismaService.product.groupBy.mockResolvedValue([
+        { supplierId: "up", _avg: { purchasePrice: 110 } },
+        { supplierId: "same", _avg: { purchasePrice: 50 } },
+        { supplierId: "new", _avg: { purchasePrice: 7 } },
+      ]);
+      prismaService.supplierPriceHistory.findMany.mockResolvedValue([
+        { supplierId: "up", averagePrice: 100, recordDate: recent },
+        { supplierId: "same", averagePrice: 50, recordDate: old },
+      ]);
+      prismaService.supplierPriceHistory.createMany.mockClear();
+
+      const result = await service.getSuppliersPriceTrends(tenantId);
+
+      expect(result.up).toMatchObject({ status: "increased", percentage: 10 });
+      expect(result.same).toMatchObject({ status: "stable" });
+      expect(result.new).toMatchObject({ status: "stable", percentage: 0 });
+      // «up» cambió más de un 5 %, «same» lleva más de 24 h y «new» no tenía registro.
+      expect(
+        prismaService.supplierPriceHistory.createMany.mock.calls[0][0].data.map(
+          (d: any) => d.supplierId,
+        ),
+      ).toEqual(["up", "same", "new"]);
     });
   });
 });

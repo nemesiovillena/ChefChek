@@ -1,25 +1,18 @@
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { useSupplierPriceTrend } from '@/hooks/use-suppliers';
+import type { SupplierPriceTrend } from '@/hooks/use-suppliers';
 import { cn, formatPercent } from '@/lib/utils';
 
 interface Props {
-  supplierId: string;
+  /** Tendencia ya cargada (la lista la pide de una vez para todos). */
+  trend: SupplierPriceTrend | undefined;
+  isLoading?: boolean;
 }
 
-interface PriceTrend {
-  status: 'increased' | 'decreased' | 'stable';
-  percentage: number;
-  lastPrice: number;
-  currentPrice: number;
-}
-
-export function SupplierPriceTrendBadge({ supplierId }: Props) {
-  const { data, isLoading } = useSupplierPriceTrend(supplierId) as { data: PriceTrend | undefined; isLoading: boolean };
-
+export function SupplierPriceTrendBadge({ trend, isLoading }: Props) {
   if (isLoading) return <span className="text-on-surface-variant text-xs">Cargando…</span>;
-  if (!data) return null;
+  if (!trend) return null;
 
-  const { status, percentage } = data;
+  const { status, percentage } = trend;
 
   const configs = {
     increased: {

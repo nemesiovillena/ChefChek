@@ -56,11 +56,11 @@ export interface SupplierPriceTrend {
   currentPrice: number;
 }
 
-export function useSupplierPriceTrend(supplierId: string) {
-  return useApiQuery<SupplierPriceTrend>(
-    ['supplier-price-trend', supplierId],
-    `/v1/products/suppliers/${supplierId}/price-trend`,
-    { enabled: !!supplierId },
+/** Tendencia de todos los proveedores en una sola petición, por id de proveedor. */
+export function useSuppliersPriceTrends() {
+  return useApiQuery<Record<string, SupplierPriceTrend>>(
+    ['suppliers-price-trends'],
+    '/v1/products/suppliers/price-trends',
   );
 }
 

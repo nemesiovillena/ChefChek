@@ -6,6 +6,9 @@ import { useAuth } from '@/contexts/auth.context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useProducts, useProduct, Product, ProductsQuery, useDeleteProduct, useUpdateProduct, getReferencePrice, formatRefPrice, getRealPrice, getProductUsage, ProductUsageRecipe, useBackfillProductImages } from '@/hooks/use-products';
 import { formatEuro, formatShortDate } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { BulkActionsBar } from './components/bulk-actions-bar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCategoryTree, useCategories, CategoryTreeNode, Category } from '@/hooks/use-categories';
 import { useApiQuery } from '@/hooks/use-api';
 import apiClient from '@/lib/api-client';
@@ -50,6 +53,8 @@ export default function ArticulosPage() {
   const suppliers: Supplier[] = Array.isArray(suppliersResponse) ? suppliersResponse : [];
 
   const updateProductMutation = useUpdateProduct();
+  // Selección para acciones en bloque (solo los artículos de la página visible).
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const deleteProductMutation = useDeleteProduct();
   const { generateQRCode, deleteQRCode, isLoading: qrLoading } = useQRCodes();
   const [productQRCodes, setProductQRCodes] = useState<Map<string, QRCodeResponse>>(new Map());
@@ -594,39 +599,34 @@ export default function ArticulosPage() {
   if (productsError) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-error">Error al cargar artículos: {productsError.message}</div>
+        <div className="text-error">No se pudieron cargar los artículos. Recarga la página para intentarlo de nuevo.</div>
       </div>
     );
   }
 
   const headerActions = (
     <>
-      <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors">
+      <Button variant="outline" onClick={() => setShowImportModal(true)}>
         Importar
-      </button>
-      <div className="relative group">
-        <button disabled={isExporting} className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors flex items-center gap-1 disabled:opacity-50">
+      </Button>
+      {/* Menú de verdad (clic, teclado, táctil), no uno que solo se abre al pasar el ratón. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" disabled={isExporting} />}>
           {isExporting ? 'Exportando…' : 'Exportar'}
           <ChevronDown className="h-4 w-4" />
-        </button>
-        <div className="absolute right-0 mt-1 w-40 bg-surface-raised border border-line-soft shadow-lg rounded-md overflow-hidden z-50 hidden group-focus-within:block group-hover:block">
-          <button onClick={exportToCSV} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a CSV
-          </button>
-          <button onClick={exportToExcel} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a Excel
-          </button>
-          <button onClick={exportToPDF} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a PDF
-          </button>
-        </div>
-      </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={exportToCSV}>Exportar a CSV</DropdownMenuItem>
+          <DropdownMenuItem onClick={exportToExcel}>Exportar a Excel</DropdownMenuItem>
+          <DropdownMenuItem onClick={exportToPDF}>Exportar a PDF</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {canManageArticles && (
         <button
           onClick={handleBackfillImages}
           disabled={!!backfillStatus}
           title="Busca en internet (Pexels) y asigna la primera imagen candidata a cada artículo sin imagen"
-          className="px-4 py-2 bg-surface-subtle hover:bg-surface-hover text-text-strong rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-transparent px-4 text-sm font-medium text-text-strong transition-colors hover:bg-surface-hover disabled:opacity-50"
         >
           <Sparkles className="h-4 w-4" />
           {backfillStatus?.running
@@ -634,9 +634,7 @@ export default function ArticulosPage() {
             : 'Rellenar imágenes'}
         </button>
       )}
-      <button onClick={handleCreate} className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
-        Crear artículo
-      </button>
+      <Button onClick={handleCreate}>Crear artículo</Button>
     </>
   );
 
@@ -780,12 +778,33 @@ export default function ArticulosPage() {
           )}
         </ul>
 
+        {canManageArticles && products.some((p: Product) => selectedIds.has(p.id)) && (
+          <BulkActionsBar
+            selected={products.filter((p: Product) => selectedIds.has(p.id))}
+            categories={allCategories}
+            onClear={() => setSelectedIds(new Set())}
+          />
+        )}
+
         {/* Articles Table */}
         <div className={`${tableCardClass} hidden md:block`}>
           <div className={tableScrollClass}>
             <table className={tableClass}>
               <thead className={theadClass}>
                 <tr>
+                  {canManageArticles && (
+                    <th className="w-10 px-3 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Seleccionar todos los artículos de esta página"
+                        checked={products.length > 0 && products.every((p: Product) => selectedIds.has(p.id))}
+                        onChange={(e) =>
+                          setSelectedIds(e.target.checked ? new Set(products.map((p: Product) => p.id)) : new Set())
+                        }
+                        className="h-4 w-4"
+                      />
+                    </th>
+                  )}
                   <th className="w-12 px-3 py-3"></th>
                   {renderSortableHeader('Nombre', 'name')}
                   {renderSortableHeader('Categoría', 'category')}
@@ -800,9 +819,9 @@ export default function ArticulosPage() {
               </thead>
               <tbody className={tbodyClass}>
                 {productsLoading ? (
-                  <tr><td colSpan={10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
+                  <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
                 ) : products.length === 0 ? (
-                  <tr><td colSpan={10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
+                  <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
                 ) : (
                   products.map((product: Product) => {
                     // Nombre propio de la categoría del producto: la subcategoría
@@ -810,6 +829,24 @@ export default function ArticulosPage() {
                     const productCatName = getCategoryDisplay(product.categoryId);
                     return (
                       <tr key={product.id} className={trHoverClass}>
+                        {canManageArticles && (
+                          <td className="px-3 py-2">
+                            <input
+                              type="checkbox"
+                              aria-label={`Seleccionar ${product.name}`}
+                              checked={selectedIds.has(product.id)}
+                              onChange={(e) =>
+                                setSelectedIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(product.id);
+                                  else next.delete(product.id);
+                                  return next;
+                                })
+                              }
+                              className="h-4 w-4"
+                            />
+                          </td>
+                        )}
                         <td className="px-3 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
                         <td className="px-3 py-3 max-w-[190px]">
                           <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
@@ -868,14 +905,14 @@ export default function ArticulosPage() {
                               }
                               className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                             >
+                              {/* Sin compras se dice tal cual: antes salía la fecha de alta en
+                                  gris y se confundía con una compra. */}
                               {product.lastPurchaseDate ? (
-                                <span className="text-success font-medium">
+                                <span className="text-[var(--on-surface)]">
                                   {formatLastPurchaseDate(product.lastPurchaseDate)}
                                 </span>
                               ) : (
-                                <span className="text-[var(--outline)]">
-                                  {formatLastPurchaseDate(product.createdAt)}
-                                </span>
+                                <span className="text-[var(--on-surface-variant)]">Sin compras</span>
                               )}
                               {product.purchaseDateSource === 'manual' && (
                                 <Pencil aria-hidden className="h-3 w-3 text-primary" />
