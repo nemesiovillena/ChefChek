@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, CloudUpload, HardDrive } from 'lucide-react';
+import { Box, CloudUpload, Database, HardDrive } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
 import { type BackupDestinationProvider, useBackupDestinations } from '@/hooks/use-backup-destinations';
 import { BackupRecoveryKeyCard } from './backup-recovery-key-card';
 import { BackupBunnyDestinationCard } from './backup-bunny-destination-card';
 import { BackupGoogleDriveDestinationCard } from './backup-google-drive-destination-card';
 import { BackupDropboxDestinationCard } from './backup-dropbox-destination-card';
+import { BackupS3DestinationCard } from './backup-s3-destination-card';
 import { BackupDestinationRunPanel } from './backup-destination-run-panel';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
@@ -17,6 +18,7 @@ const OPTIONS: { id: BackupDestinationProvider; label: string; icon: typeof Clou
   { id: 'BUNNY', label: 'Bunny', icon: CloudUpload },
   { id: 'GOOGLE_DRIVE', label: 'Google Drive', icon: HardDrive },
   { id: 'DROPBOX', label: 'Dropbox', icon: Box },
+  { id: 'S3', label: 'S3 (R2, Backblaze…)', icon: Database },
 ];
 
 /**
@@ -32,7 +34,7 @@ export function BackupOwnDestinationsSection() {
   if (!isManager) return null;
 
   const overview = destinations.data;
-  const statusOf = { BUNNY: overview?.bunny, GOOGLE_DRIVE: overview?.googleDrive, DROPBOX: overview?.dropbox };
+  const statusOf = { BUNNY: overview?.bunny, GOOGLE_DRIVE: overview?.googleDrive, DROPBOX: overview?.dropbox, S3: overview?.s3 };
   const isConnected = (id: BackupDestinationProvider) => Boolean(statusOf[id]);
   const isSelected = (id: BackupDestinationProvider) => isConnected(id) || chosen.includes(id);
   const toggle = (id: BackupDestinationProvider) =>
@@ -63,7 +65,7 @@ export function BackupOwnDestinationsSection() {
             <p className="mb-2 text-xs text-[var(--on-surface-variant)]">
               Puedes marcar varios: cada uno recibe la misma copia y, si uno falla, los demás la guardan igual.
             </p>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {OPTIONS.map(({ id, label, icon: Icon }) => (
                 <label
                   key={id}
@@ -91,6 +93,7 @@ export function BackupOwnDestinationsSection() {
           {isSelected('BUNNY') && <BackupBunnyDestinationCard overview={overview} />}
           {isSelected('GOOGLE_DRIVE') && <BackupGoogleDriveDestinationCard overview={overview} />}
           {isSelected('DROPBOX') && <BackupDropboxDestinationCard overview={overview} />}
+          {isSelected('S3') && <BackupS3DestinationCard overview={overview} />}
           <BackupDestinationRunPanel overview={overview} />
         </div>
       )}

@@ -18,6 +18,8 @@ describe("Copia en la cuenta del restaurante", () => {
   let drive: { clientFor: jest.Mock; folderOf: jest.Mock };
   let dropboxClient: { upload: jest.Mock };
   let dropbox: { clientFor: jest.Mock };
+  let s3Client: { upload: jest.Mock };
+  let s3: { clientFor: jest.Mock };
   let alerts: { uploadFailed: jest.Mock; uploadRecovered: jest.Mock };
   let tenantFiles: { collect: jest.Mock };
   let runner: BackupDestinationRunnerService;
@@ -124,6 +126,8 @@ describe("Copia en la cuenta del restaurante", () => {
       })),
     };
     dropbox = { clientFor: jest.fn().mockReturnValue(dropboxClient) };
+    s3Client = { upload: jest.fn().mockResolvedValue({ sha256: "jkl" }) };
+    s3 = { clientFor: jest.fn().mockReturnValue(s3Client) };
     tenantFiles = { collect: jest.fn().mockResolvedValue(null) };
     runner = new BackupDestinationRunnerService(
       prisma,
@@ -133,6 +137,7 @@ describe("Copia en la cuenta del restaurante", () => {
       drive as never,
       dropbox as never,
       tenantFiles as never,
+      s3 as never,
     );
   });
 
@@ -296,6 +301,36 @@ describe("Copia en la cuenta del restaurante", () => {
         status: "COMPLETED",
         storageKey: "Dropbox/copias/casa_2026-12-02T04-15-00-000Z.json.gz.age",
       }),
+    );
+  });
+
+  it("en S3 guarda con la misma ruta que Bunny, usando las claves de S3", async () => {
+    prisma.backupDestination.findMany.mockResolvedValue([
+      destination(),
+      {
+        id: "d4",
+        tenantId: "t1",
+        provider: "S3",
+        region: "auto",
+        zoneName: "copias-casa",
+        folderId: "0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
+        secretEncrypted: "w",
+        lastError: null,
+      },
+    ]);
+
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(s3.clientFor).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "d4" }),
+    );
+    const [key, body] = s3Client.upload.mock.calls[0];
+    expect(key).toMatch(
+      /^chefchek-copias\/\d{4}-\d{2}\/casa_2026-12-02T04-15-00-000Z\.json\.gz\.age$/,
+    );
+    expect(body).toBe(client.upload.mock.calls[0][1]);
+    expect(uploadUpdateFor("d4")).toEqual(
+      expect.objectContaining({ status: "COMPLETED", storageKey: key }),
     );
   });
 

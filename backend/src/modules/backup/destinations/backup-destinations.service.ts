@@ -22,6 +22,7 @@ import {
   isValidZoneName,
   sha256Hex,
 } from "./tenant-bunny-storage.client";
+import { S3_SERVICES } from "./tenant-s3-storage.client";
 
 /** Salt propio: un secreto filtrado de otro módulo no sirve para este. */
 export const BUNNY_DESTINATION_SECRET_SALT =
@@ -76,6 +77,8 @@ export class BackupDestinationsService {
       return {
         region: destination.region,
         zoneName: destination.zoneName,
+        // Solo S3: host del proveedor (sin claves); en Drive es un id interno.
+        endpoint: provider === "S3" ? destination.folderId : null,
         alertEmail: destination.alertEmail,
         running: Boolean(destination.runningSince),
         lastAttemptAt: destination.lastAttemptAt?.toISOString() ?? null,
@@ -93,6 +96,11 @@ export class BackupDestinationsService {
         id,
         label: r.label,
       })),
+      s3Services: Object.entries(S3_SERVICES).map(([id, s]) => ({
+        id,
+        label: s.label,
+        regionHint: s.regionHint,
+      })),
       key: {
         recipient: key?.confirmedAt ? key.recipient : null,
         confirmedAt: key?.confirmedAt?.toISOString() ?? null,
@@ -103,6 +111,7 @@ export class BackupDestinationsService {
       googleDriveAvailable,
       dropbox: describe("DROPBOX"),
       dropboxAvailable,
+      s3: describe("S3"),
       running: destinations.some((d) => Boolean(d.runningSince)),
       uploads: uploads.map((u) => ({
         id: u.id,

@@ -20,7 +20,7 @@ const buttonCls =
 
 /**
  * Restaura una copia cifrada (.age) descargada de la cuenta de Bunny o del
- * Google Drive o Dropbox del restaurante. La clave solo viaja en esta petición: ChefChek no la guarda.
+ * Google Drive, Dropbox o almacenamiento S3 del restaurante. La clave solo viaja en esta petición: ChefChek no la guarda.
  */
 export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -73,10 +73,10 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
     <div className="rounded-2xl border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-4">
       <p className="flex items-center gap-2 text-sm font-medium text-[var(--on-surface)]">
         <LockKeyhole aria-hidden className="h-4 w-4 text-[var(--primary)]" />
-        Restaurar una copia de tu Bunny, Google Drive o Dropbox
+        Restaurar una copia de tu Bunny, Google Drive, Dropbox o S3
       </p>
       <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-        Descarga el archivo .age de tu Bunny, de la carpeta «ChefChek copias» de tu Google Drive o de la carpeta de ChefChek en «Aplicaciones» de tu Dropbox, y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
+        Descarga el archivo .age de tu Bunny, de la carpeta «ChefChek copias» de tu Google Drive, de la carpeta de ChefChek en «Aplicaciones» de tu Dropbox o de la carpeta «chefchek-copias» de tu bucket S3, y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
         <Link href="#copias-propias" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
           Dónde guardar tus copias
         </Link>

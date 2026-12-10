@@ -26,6 +26,7 @@ import {
   CompleteGoogleDriveDto,
   ConfirmBackupKeyDto,
   ConnectBunnyDestinationDto,
+  ConnectS3DestinationDto,
   CreateBackupKeyDto,
 } from "../dto/backup-destination.dto";
 import {
@@ -36,6 +37,7 @@ import { BackupDestinationRunnerService } from "./backup-destination-runner.serv
 import { BackupDestinationsService } from "./backup-destinations.service";
 import { BackupGoogleDriveService } from "./backup-google-drive.service";
 import { BackupDropboxService } from "./backup-dropbox.service";
+import { BackupS3Service } from "./backup-s3.service";
 import { BackupTenantFilesService } from "./backup-tenant-files.service";
 import { isFilesArchive } from "./backup-tenant-files.util";
 
@@ -56,6 +58,7 @@ export class BackupDestinationsController {
     private readonly backups: BackupService,
     private readonly drive: BackupGoogleDriveService,
     private readonly dropbox: BackupDropboxService,
+    private readonly s3: BackupS3Service,
     private readonly tenantFiles: BackupTenantFilesService,
   ) {}
 
@@ -175,6 +178,26 @@ export class BackupDestinationsController {
   @Delete("dropbox")
   async disconnectDropbox(@Req() req: any) {
     await this.dropbox.disconnect(req.tenantId, req.user?.id ?? null);
+    return { success: true };
+  }
+
+  @Post("s3")
+  @HttpCode(HttpStatus.OK)
+  async connectS3(@Req() req: any, @Body() dto: ConnectS3DestinationDto) {
+    await this.s3.connect(req.tenantId, req.user?.id ?? null, dto);
+    return { success: true, data: await this.overviewFor(req.tenantId) };
+  }
+
+  @Post("s3/test")
+  @HttpCode(HttpStatus.OK)
+  async testS3(@Req() req: any) {
+    await this.s3.test(req.tenantId);
+    return { success: true };
+  }
+
+  @Delete("s3")
+  async disconnectS3(@Req() req: any) {
+    await this.s3.disconnect(req.tenantId, req.user?.id ?? null);
     return { success: true };
   }
 

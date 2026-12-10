@@ -6,12 +6,14 @@ import { apiClient } from '@/lib/api-client';
 const BASE = '/v1/backup-destinations';
 const KEY = ['backup-destinations'];
 
-export type BackupDestinationProvider = 'BUNNY' | 'GOOGLE_DRIVE' | 'DROPBOX';
+export type BackupDestinationProvider = 'BUNNY' | 'GOOGLE_DRIVE' | 'DROPBOX' | 'S3';
 
 export interface BackupDestinationStatus {
   region: string;
-  /** Bunny: nombre de la zona. Google Drive y Dropbox: correo de la cuenta. */
+  /** Bunny: nombre de la zona. S3: bucket. Google Drive y Dropbox: correo de la cuenta. */
   zoneName: string;
+  /** Solo S3: host del proveedor. */
+  endpoint: string | null;
   alertEmail: string | null;
   running: boolean;
   lastAttemptAt: string | null;
@@ -35,6 +37,8 @@ export interface BackupDestinationUpload {
 
 export interface BackupDestinationsOverview {
   regions: { id: string; label: string }[];
+  /** Proveedores compatibles con S3 admitidos. */
+  s3Services: { id: string; label: string; regionHint: string }[];
   key: { recipient: string | null; confirmedAt: string | null; pending: boolean };
   bunny: BackupDestinationStatus | null;
   googleDrive: BackupDestinationStatus | null;
@@ -43,6 +47,7 @@ export interface BackupDestinationsOverview {
   dropbox: BackupDestinationStatus | null;
   /** El servidor tiene configurada la app de Dropbox. */
   dropboxAvailable: boolean;
+  s3: BackupDestinationStatus | null;
   running: boolean;
   uploads: BackupDestinationUpload[];
 }
@@ -57,6 +62,16 @@ export interface ConnectBunnyInput {
   region: string;
   zoneName: string;
   password?: string;
+  alertEmail?: string;
+}
+
+export interface ConnectS3Input {
+  service: string;
+  region: string;
+  accountId?: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey?: string;
   alertEmail?: string;
 }
 
@@ -97,6 +112,9 @@ export const useCompleteDropbox = () =>
   useDestinationMutation<BackupDestinationsOverview, { code: string; state: string }>('/dropbox/callback', 'POST');
 export const useTestDropbox = () => useDestinationMutation<void, void>('/dropbox/test', 'POST');
 export const useDisconnectDropbox = () => useDestinationMutation<void, void>('/dropbox', 'DELETE');
+export const useConnectS3 = () => useDestinationMutation<BackupDestinationsOverview, ConnectS3Input>('/s3', 'POST');
+export const useTestS3 = () => useDestinationMutation<void, void>('/s3/test', 'POST');
+export const useDisconnectS3 = () => useDestinationMutation<void, void>('/s3', 'DELETE');
 export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
 
 /** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */
