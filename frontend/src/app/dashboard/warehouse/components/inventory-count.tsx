@@ -11,8 +11,9 @@ import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
 import { MODE_LABEL, useInventory, type InventoryLine } from '@/hooks/use-inventory';
 import ProductCombobox from '@/app/dashboard/recipes/components/product-combobox';
+import { formatQuantity } from '@/lib/utils';
 
-const fmt = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
+const fmt = formatQuantity;
 const parseQty = (raw: string) => {
   const t = raw.trim().replace(',', '.');
   if (t === '') return null;

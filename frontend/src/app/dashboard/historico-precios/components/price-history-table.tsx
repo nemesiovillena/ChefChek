@@ -1,18 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { TrendingUp, TrendingDown, Minus, FileText } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, FileText, TriangleAlert } from 'lucide-react';
 import type { PriceHistoryEntry } from '@/hooks/use-price-history';
+import { formatEuro, formatPercent, formatShortDate } from '@/lib/utils';
 
 interface PriceHistoryTableProps {
   entries: PriceHistoryEntry[];
 }
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(price);
-
-const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+// A partir de aquí un cambio casi siempre es un error de unidad o de formato
+// (caja leída como kilo, 1512 en vez de 15,12), no una subida real.
+const SUSPICIOUS_CHANGE_PERCENT = 300;
 
 /** Tabla de historial de precios de todo el tenant (no filtrada por artículo). */
 export function PriceHistoryTable({ entries }: PriceHistoryTableProps) {
@@ -33,27 +32,40 @@ export function PriceHistoryTable({ entries }: PriceHistoryTableProps) {
         <tbody>
           {entries.map((entry) => {
             const change = entry.newPrice - entry.previousPrice;
-            const pctChange = entry.previousPrice > 0 ? ((change / entry.previousPrice) * 100).toFixed(1) : '—';
+            const isFirstPrice = entry.previousPrice <= 0;
+            const pctChange = isFirstPrice ? 0 : (change / entry.previousPrice) * 100;
+            const isSuspicious = !isFirstPrice && Math.abs(pctChange) > SUSPICIOUS_CHANGE_PERCENT;
             const isUp = change > 0;
             const isDown = change < 0;
 
             return (
               <tr key={entry.id} className="border-b border-border/60 hover:bg-surface-variant/50">
-                <td className="py-2 px-3 text-on-surface-variant">{formatDate(entry.recordedAt)}</td>
+                <td className="py-2 px-3 text-on-surface-variant">{formatShortDate(entry.recordedAt)}</td>
                 <td className="py-2 px-3 text-primary font-medium">{entry.product.name}</td>
                 <td className="py-2 px-3 text-on-surface-variant">{entry.supplier?.name || '—'}</td>
-                <td className="py-2 px-3 text-right text-on-surface-variant">{formatPrice(entry.previousPrice)}</td>
-                <td className="py-2 px-3 text-right text-primary font-medium">{formatPrice(entry.newPrice)}</td>
+                <td className="py-2 px-3 text-right text-on-surface-variant">{isFirstPrice ? '—' : formatEuro(entry.previousPrice)}</td>
+                <td className="py-2 px-3 text-right text-primary font-medium">{formatEuro(entry.newPrice)}</td>
                 <td className="py-2 px-3 text-right">
-                  <span
-                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${
-                      isUp ? 'bg-error/10 text-error' : isDown ? 'bg-secondary-container/40 text-secondary' : 'bg-surface-variant text-on-surface-variant'
-                    }`}
-                  >
-                    {isUp ? <TrendingUp className="h-3 w-3" /> : isDown ? <TrendingDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
-                    {isUp ? '+' : ''}
-                    {pctChange}%
-                  </span>
+                  {isFirstPrice ? (
+                    <span className="text-xs text-on-surface-variant whitespace-nowrap">Primer precio</span>
+                  ) : isSuspicious ? (
+                    <span
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-warning/15 text-warning"
+                      title={`Cambio de ${formatPercent(pctChange, 0, true)}: revisa la unidad o el precio en el albarán`}
+                    >
+                      <TriangleAlert className="h-3 w-3" />
+                      ¿Error de unidad?
+                    </span>
+                  ) : (
+                    <span
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${
+                        isUp ? 'bg-error/10 text-error' : isDown ? 'bg-secondary-container/40 text-secondary' : 'bg-surface-variant text-on-surface-variant'
+                      }`}
+                    >
+                      {isUp ? <TrendingUp className="h-3 w-3" /> : isDown ? <TrendingDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
+                      {formatPercent(pctChange, 1, true)}
+                    </span>
+                  )}
                 </td>
                 <td className="py-2 px-3">
                   {entry.albaran ? (

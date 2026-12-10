@@ -51,6 +51,9 @@ const STOCK_EMPTY_SQL = Prisma.sql`(EXISTS (SELECT 1 FROM stocks s WHERE s."prod
 /** Bajo mínimo en algún almacén que tiene mínimo definido. */
 const STOCK_BELOW_MIN_SQL = Prisma.sql`EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id AND s."minimumStock" > 0 AND s.quantity <= s."minimumStock")`;
 
+// Variación de precio medio de proveedor que ya cuenta como subida o bajada.
+export const PRICE_TREND_STABLE_THRESHOLD_PERCENT = 0.05;
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -1773,10 +1776,12 @@ export class ProductsService {
       };
     }
 
-    // Calcular diferencia
+    // Calcular diferencia. Sin precio anterior (0) no hay porcentaje posible.
     const diff =
-      ((currentAvg - lastHistory.averagePrice) / lastHistory.averagePrice) *
-      100;
+      lastHistory.averagePrice > 0
+        ? ((currentAvg - lastHistory.averagePrice) / lastHistory.averagePrice) *
+          100
+        : 0;
 
     // Crear nuevo registro histórico si es significativo (cada 24h o > 5% cambio)
     const shouldRecord =
@@ -1790,7 +1795,14 @@ export class ProductsService {
     }
 
     return {
-      status: diff > 0 ? "increased" : diff < 0 ? "decreased" : "stable",
+      // Por debajo de 0,05 % se muestra «0,0 %»: decir «Subió» o «Bajó» con esa
+      // cifra contradice al número, así que cuenta como sin cambios.
+      status:
+        diff >= PRICE_TREND_STABLE_THRESHOLD_PERCENT
+          ? "increased"
+          : diff <= -PRICE_TREND_STABLE_THRESHOLD_PERCENT
+            ? "decreased"
+            : "stable",
       percentage: Math.abs(diff),
       lastPrice: lastHistory.averagePrice,
       currentPrice: currentAvg,
@@ -2263,6 +2275,10 @@ export class ProductsService {
     const where: any = { tenantId };
     if (options.productId) {
       where.productId = options.productId;
+    } else {
+      // El histórico general es de género: fuera portes, logística y demás
+      // cargos que no son inventario. Si se pide un artículo concreto, se ve.
+      where.product = { tracksInventory: true };
     }
     if (options.supplierId) {
       where.supplierId = options.supplierId;

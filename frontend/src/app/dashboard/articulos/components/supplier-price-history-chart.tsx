@@ -2,7 +2,7 @@
 
 import { TrendingUp, TrendingDown, Minus, Loader2 } from 'lucide-react';
 import { useSupplierPriceHistory } from '@/hooks/use-suppliers';
-import { cn, formatEuro } from '@/lib/utils';
+import { cn, formatEuro, formatPercent } from '@/lib/utils';
 
 interface Props {
   supplierId: string;
@@ -39,7 +39,7 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
   const first = sorted[0].averagePrice;
   const last = sorted[sorted.length - 1].averagePrice;
   const diff = last - first;
-  const pct = first > 0 ? ((diff / first) * 100).toFixed(1) : '0';
+  const pct = first > 0 ? (diff / first) * 100 : 0;
   const trendUp = diff > 0;
   const trendDown = diff < 0;
 
@@ -87,7 +87,7 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
             'text-sm font-semibold',
             trendUp ? 'text-red-700' : trendDown ? 'text-green-700' : 'text-text-default',
           )}>
-            {trendUp ? '+' : ''}{pct}% en el período
+            {formatPercent(pct, 1, true)} en el período
           </span>
         </div>
         <div className="text-xs text-text-soft font-medium">
@@ -155,7 +155,7 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
                     change !== null && change < 0 && 'text-green-700',
                     (change === null || change === 0) && 'text-text-muted',
                   )}>
-                    {change !== null ? `${change > 0 ? '+' : ''}${change.toFixed(2)}` : '—'}
+                    {change !== null ? `${change > 0 ? '+' : ''}${formatEuro(change)}` : '—'}
                   </td>
                 </tr>
               );

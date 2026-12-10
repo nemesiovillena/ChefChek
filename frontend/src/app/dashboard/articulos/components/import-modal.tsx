@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { useNotification } from '@/components/notification-system';
 import { useApiMutation } from '@/hooks/use-api';
 import { X, Upload, FileText, AlertCircle, CheckCircle } from 'lucide-react';
+import { formatEuro } from '@/lib/utils';
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -413,7 +414,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
                   <div key={idx} className="px-4 py-2 text-xs flex justify-between dark:text-zinc-400">
                     <span className="font-medium truncate max-w-[200px]">{p.name}</span>
                     <span className="text-text-muted">
-                      {p.purchasePrice.toFixed(2)} &euro; - {p.categoryName || 'Sin categoría'} - {p.supplierName || 'Sin proveedor'}
+                      {formatEuro(p.purchasePrice)} - {p.categoryName || 'Sin categoría'} - {p.supplierName || 'Sin proveedor'}
                     </span>
                   </div>
                 ))}

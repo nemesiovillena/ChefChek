@@ -4,6 +4,7 @@ import type { ProductStock, WarehouseOption } from '@/hooks/use-products';
 import type { StockLevelDraft } from '@/lib/product-stock';
 import { isCleanStock } from '@/lib/stock-state';
 import type { ProveedorStockFormData } from './tab-proveedor-stock';
+import { formatQuantity } from '@/lib/utils';
 
 interface StockByWarehouseTableProps {
   warehouses: WarehouseOption[];
@@ -15,7 +16,7 @@ interface StockByWarehouseTableProps {
   storedClean?: boolean;
 }
 
-const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
+const formatQty = formatQuantity;
 const EMPTY_LEVEL: StockLevelDraft = { minimumStock: '', maximumStock: '' };
 
 /**

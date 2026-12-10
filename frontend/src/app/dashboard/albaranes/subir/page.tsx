@@ -16,7 +16,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatPercent } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -398,7 +398,7 @@ function SubirAlbaranContent() {
                             : 'text-red-600'
                       }
                     >
-                      {(product.confidence * 100).toFixed(0)}% confianza
+                      {formatPercent(product.confidence * 100, 0)} de confianza
                     </span>
                   </div>
                 </div>

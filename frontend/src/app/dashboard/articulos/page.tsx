@@ -5,6 +5,7 @@ import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useProducts, useProduct, Product, ProductsQuery, useDeleteProduct, useUpdateProduct, getReferencePrice, formatRefPrice, getRealPrice, getProductUsage, ProductUsageRecipe, useBackfillProductImages } from '@/hooks/use-products';
+import { formatEuro, formatShortDate } from '@/lib/utils';
 import { useCategoryTree, useCategories, CategoryTreeNode, Category } from '@/hooks/use-categories';
 import { useApiQuery } from '@/hooks/use-api';
 import apiClient from '@/lib/api-client';
@@ -248,8 +249,8 @@ export default function ArticulosPage() {
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${product.name}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${getCategoryDisplay(product.categoryId)}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${product.supplier?.name || '-'}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">&euro;${product.purchasePrice.toFixed(2)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${getRealPrice(product) !== null ? '&euro;' + getRealPrice(product)!.toFixed(2) : '-'}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formatEuro(product.purchasePrice)}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${getRealPrice(product) !== null ? formatRefPrice(getRealPrice(product)!, product.referenceUnit) : '-'}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: center;">${product.isActive ? 'Activo' : 'Desactivado'}</td>
       </tr>
@@ -528,8 +529,7 @@ export default function ArticulosPage() {
 
   const formatLastPurchaseDate = (dateStr: string | null | undefined): string => {
     if (!dateStr) return '-';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return formatShortDate(dateStr);
   };
 
   const toDateInputValue = (iso?: string | null): string =>
@@ -782,7 +782,7 @@ export default function ArticulosPage() {
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
                           <span className="inline-flex items-center gap-1.5">
-                            &euro;{product.purchasePrice.toFixed(2)}
+                            {formatEuro(product.purchasePrice)}
                             <ProductPriceTrendBadge
                               current={product.purchasePrice}
                               currentUnitSize={product.unitSize}

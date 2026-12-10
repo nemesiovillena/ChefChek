@@ -37,6 +37,7 @@ import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
+import { formatShortDate } from '@/lib/utils';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
@@ -266,7 +267,7 @@ export default function WarehousePage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <CheckCircle className="h-4 w-4" />
-                                  <span>Creado: {new Date(warehouse.createdAt).toLocaleDateString()}</span>
+                                  <span>Creado: {formatShortDate(warehouse.createdAt)}</span>
                                 </div>
                               </div>
                             </div>
@@ -478,7 +479,7 @@ export default function WarehousePage() {
                       stockMovements.map((movement) => (
                         <TableRow key={movement.id}>
                           <TableCell>
-                            {new Date(movement.createdAt).toLocaleString()}
+                            {new Date(movement.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </TableCell>
                           <TableCell>
                             {movement.warehouse?.name || 'Sin almacén específico'}

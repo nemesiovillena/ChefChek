@@ -28,6 +28,11 @@ describe("ProductsService", () => {
     },
     supplier: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    supplierPriceHistory: {
+      findFirst: jest.fn(),
+      create: jest.fn(),
     },
     stock: {
       create: jest.fn(),
@@ -53,6 +58,8 @@ describe("ProductsService", () => {
     productPriceHistory: {
       create: jest.fn(),
       updateMany: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
     },
     productSupplierOffer: {
       findFirst: jest.fn(),
@@ -2198,6 +2205,67 @@ describe("ProductsService", () => {
       const result = await service.getStockAlertsCount(tenantId);
 
       expect(result).toEqual({ total: 3, low: 1, empty: 1 });
+    });
+  });
+
+  describe("getSupplierPriceTrend", () => {
+    const setup = (currentAvg: number, lastAvg: number) => {
+      prismaService.supplier.findFirst.mockResolvedValue({ id: "s1" });
+      prismaService.product.findMany.mockResolvedValue([
+        { purchasePrice: currentAvg },
+      ]);
+      prismaService.supplierPriceHistory.findFirst.mockResolvedValue({
+        averagePrice: lastAvg,
+        recordDate: new Date(),
+      });
+    };
+
+    it("counts a change below 0.05 % as stable, so the badge never says «Subió (0,0 %)»", async () => {
+      setup(100.04, 100);
+      const result = await service.getSupplierPriceTrend("s1", tenantId);
+      expect(result.status).toBe("stable");
+    });
+
+    it("reports increased and decreased once the change passes 0.05 %", async () => {
+      setup(100.06, 100);
+      expect((await service.getSupplierPriceTrend("s1", tenantId)).status).toBe(
+        "increased",
+      );
+      setup(99.9, 100);
+      expect((await service.getSupplierPriceTrend("s1", tenantId)).status).toBe(
+        "decreased",
+      );
+    });
+
+    it("does not divide by zero when the previous average was 0", async () => {
+      setup(4.55, 0);
+      const result = await service.getSupplierPriceTrend("s1", tenantId);
+      expect(result).toMatchObject({ status: "stable", percentage: 0 });
+    });
+  });
+
+  describe("getAllPriceHistory", () => {
+    beforeEach(() => {
+      prismaService.productPriceHistory.findMany.mockResolvedValue([]);
+      prismaService.productPriceHistory.count.mockResolvedValue(0);
+    });
+
+    it("leaves out non-inventory charges (portes, logística) from the general history", async () => {
+      await service.getAllPriceHistory(tenantId, { page: 1, limit: 25 });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({ tenantId, product: { tracksInventory: true } });
+    });
+
+    it("still shows a specific product's history even if it is not inventory", async () => {
+      await service.getAllPriceHistory(tenantId, {
+        page: 1,
+        limit: 25,
+        productId: "p1",
+      });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({ tenantId, productId: "p1" });
     });
   });
 });

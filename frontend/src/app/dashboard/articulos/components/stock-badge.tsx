@@ -1,6 +1,7 @@
 'use client';
 
 import type { ProductStockStatus } from '@/lib/product-stock';
+import { formatQuantity } from '@/lib/utils';
 
 interface StockBadgeProps {
   current: number;
@@ -33,7 +34,7 @@ export default function StockBadge({ current, minimum, status, unit = '' }: Stoc
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-medium ${colorClass}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-      {current.toFixed(current % 1 === 0 ? 0 : 2)}
+      {formatQuantity(current)}
       {unit && <span className="text-[11px] opacity-70">{unit}</span>}
     </span>
   );
