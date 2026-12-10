@@ -2,6 +2,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -153,4 +154,20 @@ export class PurchaseOrdersQueryDto {
   @IsOptional()
   @IsDateString()
   dateTo?: string;
+}
+
+/** Cambiar la solución de una incidencia del pedido o cerrarla. */
+export class UpdatePurchaseOrderIncidentDto {
+  @IsOptional()
+  @IsIn(["LO_TRAEN", "ABONO", "DEVUELTO", "OTRA"])
+  resolution?: "LO_TRAEN" | "ABONO" | "DEVUELTO" | "OTRA";
+
+  @IsOptional()
+  @IsBoolean()
+  close?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  resolutionNote?: string;
 }
