@@ -14,6 +14,8 @@ import {
 import { GoogleDriveError } from "./tenant-google-drive.client";
 import { BackupDropboxService, DROPBOX_FOLDER } from "./backup-dropbox.service";
 import { DropboxError } from "./tenant-dropbox.client";
+import { BackupS3Service } from "./backup-s3.service";
+import { S3StorageError } from "./tenant-s3-storage.client";
 import {
   BackupTenantFilesService,
   TenantFiles,
@@ -60,6 +62,7 @@ export class BackupDestinationRunnerService {
     private readonly drive: BackupGoogleDriveService,
     private readonly dropbox: BackupDropboxService,
     private readonly tenantFiles: BackupTenantFilesService,
+    private readonly s3: BackupS3Service,
   ) {}
 
   // De madrugada en España, después del volcado del servidor (03:30 UTC).
@@ -357,7 +360,10 @@ export class BackupDestinationRunnerService {
       const result = await withRetries(() => client.upload(path, content));
       return { storageKey: `Dropbox${result.path}`, sha256: result.sha256 };
     }
-    const client = this.destinations.clientFor(destination);
+    const client =
+      destination.provider === "S3"
+        ? this.s3.clientFor(destination)
+        : this.destinations.clientFor(destination);
     // Nombre con fecha y hora: nunca se sobrescribe una copia anterior.
     const month = new Date().toISOString().slice(0, 7);
     const storageKey = `chefchek-copias/${month}/${filename}`;
@@ -409,7 +415,8 @@ async function withRetries<T>(task: () => Promise<T>): Promise<T> {
       const status =
         error instanceof TenantBunnyError ||
         error instanceof GoogleDriveError ||
-        error instanceof DropboxError
+        error instanceof DropboxError ||
+        error instanceof S3StorageError
           ? error.status
           : undefined;
       const accessLost =
@@ -434,6 +441,7 @@ function publicReason(error: unknown): string {
     error instanceof TenantBunnyError ||
     error instanceof GoogleDriveError ||
     error instanceof DropboxError ||
+    error instanceof S3StorageError ||
     error instanceof BadRequestException
   ) {
     return error.message;

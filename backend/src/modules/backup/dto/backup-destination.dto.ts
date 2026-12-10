@@ -40,6 +40,41 @@ export class ConnectBunnyDestinationDto {
   alertEmail?: string;
 }
 
+export class ConnectS3DestinationDto {
+  @IsString()
+  @MaxLength(20)
+  service!: string;
+
+  @IsString()
+  @MaxLength(30)
+  region!: string;
+
+  /** Solo Cloudflare R2. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  accountId?: string;
+
+  @IsString()
+  @MaxLength(63)
+  bucket!: string;
+
+  @IsString()
+  @MaxLength(128)
+  accessKeyId!: string;
+
+  /** Opcional solo si el bucket y el ID de la clave no cambian. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  secretAccessKey?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(200)
+  alertEmail?: string;
+}
+
 export class CompleteGoogleDriveDto {
   @IsString()
   @MaxLength(2000)
