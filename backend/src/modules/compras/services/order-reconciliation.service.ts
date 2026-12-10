@@ -131,7 +131,7 @@ export class OrderReconciliationService {
           unit: true,
           receivedQuantity: true,
           receivedSourceUnit: true,
-          product: { select: { name: true } },
+          product: { select: { name: true, referenceUnit: true } },
         },
       }),
     ]);
@@ -396,6 +396,7 @@ export class OrderReconciliationService {
 
     const refreshedLines = await this.prisma.purchaseOrderLine.findMany({
       where: { orderId: order.id },
+      include: { product: { select: { referenceUnit: true } } },
     });
     const receivedTotal = refreshedLines.reduce(
       (sum, l) => sum + (l.receivedQuantity ?? 0) * (l.receivedPrice ?? 0),
