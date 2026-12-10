@@ -92,7 +92,7 @@ function arrivalState(line: PurchaseOrderLine, hasAlbaran: boolean): ArrivalStat
   if (received === null || received <= 0) {
     return line.inUnconfirmedAlbaran ? { kind: 'pending-confirm' } : { kind: 'missing' };
   }
-  if (line.covered === false && received < line.quantity) {
+  if (line.quantityComparable !== false && line.covered === false && received < line.quantity) {
     return { kind: 'short', missingQty: line.quantity - received };
   }
   return { kind: 'none' };
@@ -217,10 +217,15 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
           <tbody>
             {lines.map((line) => {
               const receivedQuantity = line.receivedQuantity ?? null;
+              // Artículo a peso pedido en piezas/bolsas/cajas: lo servido va en
+              // kg y no se compara con lo pedido (ni cantidad ni precio).
+              const comparable = line.quantityComparable !== false;
               const quantityMismatch =
+                comparable &&
                 receivedQuantity !== null &&
                 isQuantityMismatch(line.unit, line.quantity, receivedQuantity, line.receivedSourceUnit);
               const priceMismatch =
+                comparable &&
                 line.receivedPrice != null &&
                 line.expectedPrice != null &&
                 isPriceMismatch(line.expectedPrice, line.receivedPrice);
@@ -246,7 +251,16 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
                         : 'text-[var(--on-surface)]'
                     }`}
                   >
-                    {receivedQuantity != null ? (
+                    {receivedQuantity != null && !comparable ? (
+                      <>
+                        {line.receivedSourceQuantity != null && line.receivedSourceUnit
+                          ? `${formatQty(line.receivedSourceQuantity)} ${unitLabel(line.receivedSourceUnit)}`
+                          : qtyWithUnit(receivedQuantity, line.product?.referenceUnit)}
+                        <span className="block text-xs font-normal text-[var(--on-surface-variant)]">
+                          servido a peso
+                        </span>
+                      </>
+                    ) : receivedQuantity != null ? (
                       <>
                         {formatQty(receivedQuantity)}
                         {orderedLabel && <span className="ml-1 text-xs font-normal opacity-70">{orderedLabel}</span>}
