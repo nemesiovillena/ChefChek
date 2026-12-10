@@ -77,6 +77,7 @@ const EVENT_LABELS: Record<string, string> = {
   STATUS_CHANGED: 'Cambio de estado',
   SENT: 'Enviado al proveedor',
   INCIDENT_REPORTED: 'Pedido erróneo',
+  ALBARAN_RECONCILED: 'Recibido sumado al pedido',
   INCIDENT_UPDATED: 'Incidencia: solución cambiada',
   INCIDENT_RESOLVED: 'Incidencia cerrada',
 };
