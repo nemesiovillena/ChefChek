@@ -8,6 +8,9 @@ import { useProducts, useProduct, Product, ProductsQuery, useDeleteProduct, useU
 import { formatEuro, formatShortDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { BulkActionsBar } from './components/bulk-actions-bar';
+import SectionTabs from '@/components/shared/section-tabs';
+import { PriceHistoryPanel } from '@/app/dashboard/historico-precios/components/price-history-panel';
+import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCategoryTree, useCategories, CategoryTreeNode, Category } from '@/hooks/use-categories';
 import { useApiQuery } from '@/hooks/use-api';
@@ -15,7 +18,7 @@ import apiClient from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api.types';
 import { useQRCodes, QRCodeResponse } from '@/hooks/use-qr-codes';
 import { useConfirm } from '@/contexts/confirm.context';
-import { Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles } from 'lucide-react';
+import { Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp } from 'lucide-react';
 import ArticuloModal from './components/articulo-modal';
 import ImportModal from './components/import-modal';
 import ImageThumbnail from '@/components/image-thumbnail';
@@ -37,6 +40,11 @@ export default function ArticulosPage() {
   const { isLoading, isAuthenticated, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { canSee } = useSectionAccess();
+  // El histórico de precios es una pestaña de esta página (?vista=historico).
+  const canSeeHistory = canSee('historico-precios');
+  const view: 'articulos' | 'historico' =
+    canSeeHistory && searchParams.get('vista') === 'historico' ? 'historico' : 'articulos';
   const addNotification = useNotification();
   const confirm = useConfirm();
   const backfillMutation = useBackfillProductImages();
@@ -641,365 +649,391 @@ export default function ArticulosPage() {
   return (
     <div className="w-full">
       <PageContainer>
-        <PageHeader title="Artículos" subtitle="Gestión de artículos e inventario" actions={headerActions} />
+        <PageHeader
+          title="Artículos"
+          subtitle={view === 'historico' ? 'Cambios de precio de compra, más recientes primero.' : 'Artículos que compras, con sus precios y su stock.'}
+          actions={view === 'articulos' ? headerActions : undefined}
+        />
 
-        {/* Chained Filters */}
-        <div className="bg-surface-raised border border-line-soft shadow rounded-lg p-4 mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
-              <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-            </div>
-            <div className="flex items-end">
-              <button
-                type="button"
-                disabled={
-                  !searchTerm &&
-                  !selectedParentCategory &&
-                  !selectedSubcategory &&
-                  !selectedSupplier &&
-                  dateFilterType === 'createdAt' &&
-                  !startDate &&
-                  !endDate
-                }
-                onClick={() => {
-                  if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                  setSearchTerm('');
-                  setDebouncedSearch('');
-                  setSelectedParentCategory('');
-                  setSelectedSubcategory('');
-                  setSelectedSupplier('');
-                  setDateFilterType('createdAt');
-                  setStartDate('');
-                  setEndDate('');
-                  setPage(1);
-                }}
-                className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
-                  disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
-                  enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
-                  enabled:cursor-pointer"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Limpiar filtros
-              </button>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
-              <select aria-label="Categoría" value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="">Todas</option>
-                {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
-              <select aria-label="Subcategoría" value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
-                <option value="">Todas</option>
-                {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
-              <select aria-label="Proveedor" value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="">Todos</option>
-                {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
-              <select aria-label="Tipo de fecha" value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="createdAt">Registro</option>
-                <option value="lastPurchaseDate">Última compra</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
-              <input aria-label="Fecha desde" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
-              <div className="flex gap-2">
-                <input aria-label="Fecha hasta" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-                {(startDate || endDate) && (
-                  <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-surface-hover text-text-soft rounded-md transition-colors" title="Limpiar fechas">
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-6">
-          <PaginationControls
-            variant="card"
-            page={page}
-            totalPages={totalPages}
-            total={totalItems}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-            emptyLabel="Sin artículos"
-          />
-        </div>
-
-        {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
-        <ul className="space-y-2 md:hidden" aria-label="Artículos">
-          {productsLoading ? (
-            <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
-          ) : products.length === 0 ? (
-            <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">No hay artículos con estos filtros</li>
-          ) : (
-            products.map((product: Product) => (
-              <li key={product.id}>
-                <button
-                  type="button"
-                  onClick={() => handleEdit(product)}
-                  className="flex w-full items-center gap-3 rounded-lg border border-line-soft bg-surface-raised p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-                >
-                  <ImageThumbnail imageUrl={product.imageUrl} size={40} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-[var(--on-surface)]">{product.name}</span>
-                    <span className="block truncate text-xs text-[var(--on-surface-variant)]">
-                      {getCategoryDisplay(product.categoryId)} · {product.supplier?.name || 'Sin proveedor'}
-                    </span>
-                    {!product.isActive && <span className="text-xs text-error">Desactivado</span>}
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-medium text-[var(--on-surface)]">
-                      {formatRefPrice(getReferencePrice(product), product.referenceUnit)}
-                    </span>
-                    <span className="block text-xs text-[var(--on-surface-variant)]">
-                      Compra {formatEuro(product.purchasePrice)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))
-          )}
-        </ul>
-
-        {canManageArticles && products.some((p: Product) => selectedIds.has(p.id)) && (
-          <BulkActionsBar
-            selected={products.filter((p: Product) => selectedIds.has(p.id))}
-            categories={allCategories}
-            onClear={() => setSelectedIds(new Set())}
+        {canSeeHistory && (
+          <SectionTabs
+            label="Secciones de artículos"
+            tabs={[
+              { id: 'articulos', label: 'Artículos', icon: Package },
+              { id: 'historico', label: 'Histórico de precios', icon: TrendingUp },
+            ]}
+            active={view}
+            onChange={(next) =>
+              router.replace(next === 'historico' ? '/dashboard/articulos?vista=historico' : '/dashboard/articulos', {
+                scroll: false,
+              })
+            }
           />
         )}
 
-        {/* Articles Table */}
-        <div className={`${tableCardClass} hidden md:block`}>
-          <div className={tableScrollClass}>
-            <table className={tableClass}>
-              <thead className={theadClass}>
-                <tr>
-                  {canManageArticles && (
-                    <th className="w-10 px-3 py-3">
-                      <input
-                        type="checkbox"
-                        aria-label="Seleccionar todos los artículos de esta página"
-                        checked={products.length > 0 && products.every((p: Product) => selectedIds.has(p.id))}
-                        onChange={(e) =>
-                          setSelectedIds(e.target.checked ? new Set(products.map((p: Product) => p.id)) : new Set())
-                        }
-                        className="h-4 w-4"
-                      />
-                    </th>
+        {view === 'historico' ? (
+          <PriceHistoryPanel />
+        ) : (
+          <>
+          {/* Chained Filters */}
+          <div className="bg-surface-raised border border-line-soft shadow rounded-lg p-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
+                <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  disabled={
+                    !searchTerm &&
+                    !selectedParentCategory &&
+                    !selectedSubcategory &&
+                    !selectedSupplier &&
+                    dateFilterType === 'createdAt' &&
+                    !startDate &&
+                    !endDate
+                  }
+                  onClick={() => {
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                    setSearchTerm('');
+                    setDebouncedSearch('');
+                    setSelectedParentCategory('');
+                    setSelectedSubcategory('');
+                    setSelectedSupplier('');
+                    setDateFilterType('createdAt');
+                    setStartDate('');
+                    setEndDate('');
+                    setPage(1);
+                  }}
+                  className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
+                    disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
+                    enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
+                    enabled:cursor-pointer"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Limpiar filtros
+                </button>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
+                <select aria-label="Categoría" value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="">Todas</option>
+                  {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
+                <select aria-label="Subcategoría" value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
+                  <option value="">Todas</option>
+                  {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
+                <select aria-label="Proveedor" value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="">Todos</option>
+                  {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
+                <select aria-label="Tipo de fecha" value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="createdAt">Registro</option>
+                  <option value="lastPurchaseDate">Última compra</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
+                <input aria-label="Fecha desde" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
+                <div className="flex gap-2">
+                  <input aria-label="Fecha hasta" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+                  {(startDate || endDate) && (
+                    <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-surface-hover text-text-soft rounded-md transition-colors" title="Limpiar fechas">
+                      <X className="h-4 w-4" />
+                    </button>
                   )}
-                  <th className="w-12 px-3 py-3"></th>
-                  {renderSortableHeader('Nombre', 'name')}
-                  {renderSortableHeader('Categoría', 'category')}
-                  {renderSortableHeader('Proveedor', 'supplier')}
-                  {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
-                  {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
-                  {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos')}
-                  {renderSortableHeader('Última compra', 'lastPurchaseDate')}
-                  {renderSortableHeader('Estado', 'status')}
-                  <th className={thActionsClass}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody className={tbodyClass}>
-                {productsLoading ? (
-                  <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
-                ) : products.length === 0 ? (
-                  <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
-                ) : (
-                  products.map((product: Product) => {
-                    // Nombre propio de la categoría del producto: la subcategoría
-                    // si tiene padre, o la categoría raíz si no tiene subcategoría.
-                    const productCatName = getCategoryDisplay(product.categoryId);
-                    return (
-                      <tr key={product.id} className={trHoverClass}>
-                        {canManageArticles && (
-                          <td className="px-3 py-2">
-                            <input
-                              type="checkbox"
-                              aria-label={`Seleccionar ${product.name}`}
-                              checked={selectedIds.has(product.id)}
-                              onChange={(e) =>
-                                setSelectedIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (e.target.checked) next.add(product.id);
-                                  else next.delete(product.id);
-                                  return next;
-                                })
-                              }
-                              className="h-4 w-4"
-                            />
-                          </td>
-                        )}
-                        <td className="px-3 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
-                        <td className="px-3 py-3 max-w-[190px]">
-                          <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
-                        </td>
-                        <td className="px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
-                          <div className="truncate" title={productCatName}>{productCatName}</div>
-                        </td>
-                        <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
-                          <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                          <span className="inline-flex items-center gap-1.5">
-                            {formatEuro(product.purchasePrice)}
-                            <ProductPriceTrendBadge
-                              current={product.purchasePrice}
-                              currentUnitSize={product.unitSize}
-                              discountPercentage={product.discountPercentage}
-                              latestPriceChange={product.latestPriceChange ?? null}
-                              productId={product.id}
-                              productName={product.name}
-                              supplierId={product.supplierId ?? undefined}
-                              referenceUnit={product.referenceUnit}
-                            />
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                          {getRealPrice(product) !== null
-                            ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
-                            : <span className="text-[var(--outline)]">—</span>}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm font-medium text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm">
-                          {editingDateId === product.id ? (
-                            <input aria-label="Fecha de la última compra"
-                              type="date"
-                              autoFocus
-                              value={dateDraft}
-                              onChange={(e) => setDateDraft(e.target.value)}
-                              onBlur={() => commitDate(product)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') commitDate(product);
-                                if (e.key === 'Escape') setEditingDateId(null);
-                              }}
-                              className="px-2 py-1 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => startEditDate(product)}
-                              title={
-                                product.purchaseDateSource === 'manual'
-                                  ? 'Fecha editada manualmente. Clic para editar'
-                                  : product.purchaseDateSource === 'albaran'
-                                    ? 'Según último albarán. Clic para editar'
-                                    : 'Sin compras registradas. Clic para fijar fecha manual'
-                              }
-                              className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-                            >
-                              {/* Sin compras se dice tal cual: antes salía la fecha de alta en
-                                  gris y se confundía con una compra. */}
-                              {product.lastPurchaseDate ? (
-                                <span className="text-[var(--on-surface)]">
-                                  {formatLastPurchaseDate(product.lastPurchaseDate)}
-                                </span>
-                              ) : (
-                                <span className="text-[var(--on-surface-variant)]">Sin compras</span>
-                              )}
-                              {product.purchaseDateSource === 'manual' && (
-                                <Pencil aria-hidden className="h-3 w-3 text-primary" />
-                              )}
-                            </button>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          <button
-                            onClick={() => handleToggleStatus(product)}
-                            className={`min-h-6 px-2.5 inline-flex items-center text-xs font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-[opacity,transform] duration-150 ${
-                              product.isActive
-                                ? 'bg-success/10 text-success'
-                                : 'bg-error/10 text-error'
-                            }`}
-                          >
-                            {product.isActive ? 'Activo' : 'Desactivado'}
-                          </button>
-                        </td>
-                        <td className={tdActionsClass}>
-                          <button
-                            onClick={() => handleEdit(product)}
-                            title="Editar artículo"
-                            aria-label="Editar artículo"
-                            className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70`}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          {productQRCodes.has(product.id) ? (
-                            <>
-                              <button
-                                onClick={() => handleDownloadQR(product.id)}
-                                disabled={qrLoading}
-                                title="Descargar código QR"
-                                aria-label="Descargar código QR"
-                                className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
-                              >
-                                <Download className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteQR(product.id, productQRCodes.get(product.id)?.qrCodeId)}
-                                disabled={qrLoading}
-                                title="Eliminar código QR"
-                                aria-label="Eliminar código QR"
-                                className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              onClick={() => handleGenerateQR(product)}
-                              disabled={qrLoading}
-                              title="Generar código QR"
-                              aria-label="Generar código QR"
-                              className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
-                            >
-                              <QrCode className="h-4 w-4" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleDelete(product)}
-                            title="Eliminar artículo"
-                            aria-label="Eliminar artículo"
-                            className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <PaginationControls
-            page={page}
-            totalPages={totalPages}
-            total={totalItems}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-            emptyLabel="Sin artículos"
-          />
-        </div>
+          <div className="mb-6">
+            <PaginationControls
+              variant="card"
+              page={page}
+              totalPages={totalPages}
+              total={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+              emptyLabel="Sin artículos"
+            />
+          </div>
+
+          {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
+          <ul className="space-y-2 md:hidden" aria-label="Artículos">
+            {productsLoading ? (
+              <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
+            ) : products.length === 0 ? (
+              <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">No hay artículos con estos filtros</li>
+            ) : (
+              products.map((product: Product) => (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(product)}
+                    className="flex w-full items-center gap-3 rounded-lg border border-line-soft bg-surface-raised p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                  >
+                    <ImageThumbnail imageUrl={product.imageUrl} size={40} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-[var(--on-surface)]">{product.name}</span>
+                      <span className="block truncate text-xs text-[var(--on-surface-variant)]">
+                        {getCategoryDisplay(product.categoryId)} · {product.supplier?.name || 'Sin proveedor'}
+                      </span>
+                      {!product.isActive && <span className="text-xs text-error">Desactivado</span>}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-medium text-[var(--on-surface)]">
+                        {formatRefPrice(getReferencePrice(product), product.referenceUnit)}
+                      </span>
+                      <span className="block text-xs text-[var(--on-surface-variant)]">
+                        Compra {formatEuro(product.purchasePrice)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {canManageArticles && products.some((p: Product) => selectedIds.has(p.id)) && (
+            <BulkActionsBar
+              selected={products.filter((p: Product) => selectedIds.has(p.id))}
+              categories={allCategories}
+              onClear={() => setSelectedIds(new Set())}
+            />
+          )}
+
+          {/* Articles Table */}
+          <div className={`${tableCardClass} hidden md:block`}>
+            <div className={tableScrollClass}>
+              <table className={tableClass}>
+                <thead className={theadClass}>
+                  <tr>
+                    {canManageArticles && (
+                      <th className="w-10 px-3 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label="Seleccionar todos los artículos de esta página"
+                          checked={products.length > 0 && products.every((p: Product) => selectedIds.has(p.id))}
+                          onChange={(e) =>
+                            setSelectedIds(e.target.checked ? new Set(products.map((p: Product) => p.id)) : new Set())
+                          }
+                          className="h-4 w-4"
+                        />
+                      </th>
+                    )}
+                    <th className="w-12 px-3 py-3"></th>
+                    {renderSortableHeader('Nombre', 'name')}
+                    {renderSortableHeader('Categoría', 'category')}
+                    {renderSortableHeader('Proveedor', 'supplier')}
+                    {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
+                    {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
+                    {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos')}
+                    {renderSortableHeader('Última compra', 'lastPurchaseDate')}
+                    {renderSortableHeader('Estado', 'status')}
+                    <th className={thActionsClass}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className={tbodyClass}>
+                  {productsLoading ? (
+                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
+                  ) : products.length === 0 ? (
+                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
+                  ) : (
+                    products.map((product: Product) => {
+                      // Nombre propio de la categoría del producto: la subcategoría
+                      // si tiene padre, o la categoría raíz si no tiene subcategoría.
+                      const productCatName = getCategoryDisplay(product.categoryId);
+                      return (
+                        <tr key={product.id} className={trHoverClass}>
+                          {canManageArticles && (
+                            <td className="px-3 py-2">
+                              <input
+                                type="checkbox"
+                                aria-label={`Seleccionar ${product.name}`}
+                                checked={selectedIds.has(product.id)}
+                                onChange={(e) =>
+                                  setSelectedIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (e.target.checked) next.add(product.id);
+                                    else next.delete(product.id);
+                                    return next;
+                                  })
+                                }
+                                className="h-4 w-4"
+                              />
+                            </td>
+                          )}
+                          <td className="px-3 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
+                          <td className="px-3 py-3 max-w-[190px]">
+                            <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
+                          </td>
+                          <td className="px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
+                            <div className="truncate" title={productCatName}>{productCatName}</div>
+                          </td>
+                          <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
+                            <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
+                            <span className="inline-flex items-center gap-1.5">
+                              {formatEuro(product.purchasePrice)}
+                              <ProductPriceTrendBadge
+                                current={product.purchasePrice}
+                                currentUnitSize={product.unitSize}
+                                discountPercentage={product.discountPercentage}
+                                latestPriceChange={product.latestPriceChange ?? null}
+                                productId={product.id}
+                                productName={product.name}
+                                supplierId={product.supplierId ?? undefined}
+                                referenceUnit={product.referenceUnit}
+                              />
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
+                            {getRealPrice(product) !== null
+                              ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
+                              : <span className="text-[var(--outline)]">—</span>}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm font-medium text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm">
+                            {editingDateId === product.id ? (
+                              <input aria-label="Fecha de la última compra"
+                                type="date"
+                                autoFocus
+                                value={dateDraft}
+                                onChange={(e) => setDateDraft(e.target.value)}
+                                onBlur={() => commitDate(product)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitDate(product);
+                                  if (e.key === 'Escape') setEditingDateId(null);
+                                }}
+                                className="px-2 py-1 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEditDate(product)}
+                                title={
+                                  product.purchaseDateSource === 'manual'
+                                    ? 'Fecha editada manualmente. Clic para editar'
+                                    : product.purchaseDateSource === 'albaran'
+                                      ? 'Según último albarán. Clic para editar'
+                                      : 'Sin compras registradas. Clic para fijar fecha manual'
+                                }
+                                className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                              >
+                                {/* Sin compras se dice tal cual: antes salía la fecha de alta en
+                                    gris y se confundía con una compra. */}
+                                {product.lastPurchaseDate ? (
+                                  <span className="text-[var(--on-surface)]">
+                                    {formatLastPurchaseDate(product.lastPurchaseDate)}
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--on-surface-variant)]">Sin compras</span>
+                                )}
+                                {product.purchaseDateSource === 'manual' && (
+                                  <Pencil aria-hidden className="h-3 w-3 text-primary" />
+                                )}
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <button
+                              onClick={() => handleToggleStatus(product)}
+                              className={`min-h-6 px-2.5 inline-flex items-center text-xs font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-[opacity,transform] duration-150 ${
+                                product.isActive
+                                  ? 'bg-success/10 text-success'
+                                  : 'bg-error/10 text-error'
+                              }`}
+                            >
+                              {product.isActive ? 'Activo' : 'Desactivado'}
+                            </button>
+                          </td>
+                          <td className={tdActionsClass}>
+                            <button
+                              onClick={() => handleEdit(product)}
+                              title="Editar artículo"
+                              aria-label="Editar artículo"
+                              className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            {productQRCodes.has(product.id) ? (
+                              <>
+                                <button
+                                  onClick={() => handleDownloadQR(product.id)}
+                                  disabled={qrLoading}
+                                  title="Descargar código QR"
+                                  aria-label="Descargar código QR"
+                                  className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
+                                >
+                                  <Download className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteQR(product.id, productQRCodes.get(product.id)?.qrCodeId)}
+                                  disabled={qrLoading}
+                                  title="Eliminar código QR"
+                                  aria-label="Eliminar código QR"
+                                  className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={() => handleGenerateQR(product)}
+                                disabled={qrLoading}
+                                title="Generar código QR"
+                                aria-label="Generar código QR"
+                                className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
+                              >
+                                <QrCode className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDelete(product)}
+                              title="Eliminar artículo"
+                              aria-label="Eliminar artículo"
+                              className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <PaginationControls
+              page={page}
+              totalPages={totalPages}
+              total={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+              emptyLabel="Sin artículos"
+            />
+          </div>
+          </>
+        )}
       </PageContainer>
 
       <ArticuloModal

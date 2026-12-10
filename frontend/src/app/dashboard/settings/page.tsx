@@ -27,6 +27,7 @@ import { EtiquetadoConfigSection } from './components/etiquetado-config-section'
 import { ConservationDefaultsSection } from './components/conservation-defaults-section';
 import { SictedConfigSection } from './components/sicted-config-section';
 import { RacionesConfigSection } from './components/raciones-config-section';
+import { LocationsConfigSection } from './components/locations-config-section';
 import { SettingsSectionIndex } from './components/settings-section-index';
 import { UserLabelSettings } from './components/user-label-settings';
 
@@ -422,6 +423,10 @@ function FullSettingsPage() {
 
         <div id="contador-platos" className="scroll-mt-40">
           <RacionesConfigSection />
+        </div>
+
+        <div id="locales" className="scroll-mt-40">
+          <LocationsConfigSection />
         </div>
 
         {/* Motor de extracción (OCR de albaranes) */}
