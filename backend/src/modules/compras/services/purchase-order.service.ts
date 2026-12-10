@@ -73,7 +73,14 @@ export class PurchaseOrderService {
     const statusFilter = query.status
       ? { status: query.status }
       : query.view === "active"
-        ? { status: { in: ACTIVE_STATUSES } }
+        ? // Un pedido ya recibido con incidencias abiertas sigue «en curso»:
+          // hay algo que reclamar o cerrar.
+          {
+            OR: [
+              { status: { in: ACTIVE_STATUSES } },
+              { incidents: { some: { status: "ABIERTA" } } },
+            ],
+          }
         : query.view === "history"
           ? { status: { in: HISTORY_STATUSES } }
           : {};

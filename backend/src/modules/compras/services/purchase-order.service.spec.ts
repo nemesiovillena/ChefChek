@@ -300,5 +300,19 @@ describe("PurchaseOrderService", () => {
       expect(args.take).toBe(25);
       expect(args.where.tenantId).toBe(tenantId);
     });
+
+    it("«en curso» incluye pedidos recibidos con incidencias abiertas", async () => {
+      prismaMock.purchaseOrder.findMany.mockResolvedValue([]);
+      prismaMock.purchaseOrder.count.mockResolvedValue(0);
+      await service.findAll(tenantId, { view: "active" } as any);
+      const args = prismaMock.purchaseOrder.findMany.mock.calls[0][0];
+      expect(args.where.OR).toEqual([
+        { status: { in: expect.any(Array) } },
+        { incidents: { some: { status: "ABIERTA" } } },
+      ]);
+      expect(args.include._count.select.incidents).toEqual({
+        where: { status: "ABIERTA" },
+      });
+    });
   });
 });
