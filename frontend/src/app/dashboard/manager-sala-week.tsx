@@ -93,7 +93,7 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
                       <span className="flex items-baseline gap-2">
                         <span className="min-w-0 truncate text-[17px] font-medium text-primary">{salaTaskDisplayName(task)}</span>
                         {task.mealService && (
-                          <span className="shrink-0 font-label-sm text-label-sm uppercase text-on-surface-variant">
+                          <span className="shrink-0 self-center font-label-sm text-label-sm font-bold uppercase tracking-wide bg-primary text-primary-foreground rounded px-1.5 py-px whitespace-nowrap">
                             {SALA_MEAL_SERVICE_LABELS[task.mealService]}
                           </span>
                         )}
