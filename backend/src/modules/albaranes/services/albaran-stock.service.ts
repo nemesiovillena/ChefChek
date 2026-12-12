@@ -4,8 +4,13 @@ import { PrismaService } from "../../../common/services/prisma.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
 import { withSupplierFormat } from "./supplier-stock-format";
+import {
+  detectChargeChange,
+  previousChargeAmounts,
+} from "./service-charge-price";
 import { LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
@@ -76,6 +81,7 @@ export class AlbaranStockService {
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly priceAgreementService: PriceAgreementService,
     private readonly lotService: LotService,
+    private readonly costingConfigService: CostingConfigService,
   ) {}
 
   /**
@@ -478,6 +484,11 @@ export class AlbaranStockService {
       // artículo, histórico y pactos conservan el último precio real (mismo
       // criterio que la corrección con lápiz en confirmado).
       const isPurchasePrice = offerLinePrice > 0;
+      const alertPercentage =
+        await this.costingConfigService.getPriceChangeAlertPercentage(
+          tenantId,
+          tx,
+        );
 
       if (!isPurchasePrice) {
         this.logger.log(
@@ -500,12 +511,34 @@ export class AlbaranStockService {
           true,
         );
 
-        if (offerLinePrice !== currentPrice) {
+        if (product.tracksInventory === false) {
+          const change = detectChargeChange(
+            offerLinePrice,
+            await previousChargeAmounts(tx, {
+              tenantId,
+              productId: product.id,
+              supplierId: albaran.supplierId,
+              albaranId: albaran.id,
+            }),
+            alertPercentage,
+          );
+          if (change) {
+            await this.notificationsService.notifyPriceChange(
+              tenantId,
+              product.name,
+              change.previousAmount,
+              offerLinePrice,
+              change.percentageChange,
+              product.id,
+              albaran.supplier?.name,
+            );
+          }
+        } else if (offerLinePrice !== currentPrice) {
           const percentageChange =
             currentPrice > 0
               ? Math.abs(((offerLinePrice - currentPrice) / currentPrice) * 100)
               : 100;
-          if (percentageChange > 10) {
+          if (percentageChange > alertPercentage) {
             await this.notifyPriceChange(
               tenantId,
               product.name,
@@ -549,7 +582,7 @@ export class AlbaranStockService {
           },
         });
 
-        if (percentageChange > 10) {
+        if (percentageChange > alertPercentage) {
           await this.notifyPriceChange(
             tenantId,
             product.name,
@@ -566,7 +599,13 @@ export class AlbaranStockService {
       // producto — un pacto se compara contra cada recepción, incluso si
       // el precio coincide con el vigente (que puede venir de la oferta
       // preferente de OTRO proveedor). No-op si no hay oferta o pacto.
-      if (albaran.supplierId && isPurchasePrice) {
+      // Los cargos sin stock quedan fuera: su pactado es solo la copia del
+      // primer importe y el aviso de arriba ya los compara por proveedor.
+      if (
+        albaran.supplierId &&
+        isPurchasePrice &&
+        product.tracksInventory !== false
+      ) {
         const offerForDeviation = await tx.productSupplierOffer.findFirst({
           where: { productId: product.id, supplierId: albaran.supplierId },
         });
