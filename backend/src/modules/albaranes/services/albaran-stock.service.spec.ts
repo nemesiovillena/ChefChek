@@ -6,6 +6,7 @@ import { ProductSupplierOffersService } from "../../products/product-supplier-of
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
 import { LotService } from "./lot.service";
 import { LineStatus, LineMatchStatus, AlbaranStatus } from "@prisma/client";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 
 describe("AlbaranStockService", () => {
   let service: AlbaranStockService;
@@ -20,7 +21,10 @@ describe("AlbaranStockService", () => {
   const mockProductId = "product-123";
   const mockWarehouseId = "warehouse-123";
 
+  const getPriceChangeAlertPercentage = jest.fn();
+
   beforeEach(async () => {
+    getPriceChangeAlertPercentage.mockResolvedValue(10);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AlbaranStockService,
@@ -65,6 +69,10 @@ describe("AlbaranStockService", () => {
             createNotification: jest.fn(),
             notifyPriceChange: jest.fn(),
           },
+        },
+        {
+          provide: CostingConfigService,
+          useValue: { getPriceChangeAlertPercentage },
         },
         {
           provide: ProductSupplierOffersService,

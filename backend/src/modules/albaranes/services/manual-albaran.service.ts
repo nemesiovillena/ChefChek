@@ -3,6 +3,7 @@ import { PrismaService } from "../../../common/services/prisma.service";
 import { AlbaranNumberService } from "./albaran-number.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
 import { withSupplierFormat } from "./supplier-stock-format";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
@@ -40,6 +41,7 @@ export class ManualAlbaranService {
     private readonly notificationsService: NotificationsService,
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly lotService: LotService,
+    private readonly costingConfigService: CostingConfigService,
   ) {}
 
   async process(
@@ -74,6 +76,9 @@ export class ManualAlbaranService {
       line: ManualAlbaranDto["lines"][number];
       productId: string | null;
     }[] = [];
+
+    const alertPercentage =
+      await this.costingConfigService.getPriceChangeAlertPercentage(tenantId);
 
     for (const line of dto.lines) {
       let productId = line.productId || null;
@@ -125,6 +130,7 @@ export class ManualAlbaranService {
                   productId: existing.id,
                   supplierId,
                 }),
+                alertPercentage,
               );
               if (change) {
                 await this.notificationsService.notifyPriceChange(
@@ -137,7 +143,10 @@ export class ManualAlbaranService {
                   dto.supplierName,
                 );
               }
-            } else if (offer.isPreferred && priceChangePercentage > 10) {
+            } else if (
+              offer.isPreferred &&
+              priceChangePercentage > alertPercentage
+            ) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,
@@ -152,7 +161,7 @@ export class ManualAlbaranService {
               data: { purchasePrice: line.price, netPrice: line.price },
             });
 
-            if (priceChangePercentage > 10) {
+            if (priceChangePercentage > alertPercentage) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,

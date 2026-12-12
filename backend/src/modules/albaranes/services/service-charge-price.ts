@@ -1,7 +1,6 @@
 import { AlbaranStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 
-const MIN_RELATIVE_CHANGE = 0.1;
 /** Repartir céntimos entre envases (0,07 / 3) no es un cambio de importe. */
 const MIN_ABSOLUTE_CHANGE = 0.01;
 
@@ -64,6 +63,7 @@ export async function previousChargeAmounts(
 export function detectChargeChange(
   amount: number,
   previousAmounts: number[],
+  alertPercentage: number,
 ): { previousAmount: number; percentageChange: number } | null {
   if (previousAmounts.length === 0) {
     return null;
@@ -72,7 +72,7 @@ export function detectChargeChange(
     const difference = Math.abs(amount - previous);
     return (
       difference < MIN_ABSOLUTE_CHANGE ||
-      difference / previous <= MIN_RELATIVE_CHANGE
+      (difference / previous) * 100 <= alertPercentage
     );
   });
   if (isKnown) {

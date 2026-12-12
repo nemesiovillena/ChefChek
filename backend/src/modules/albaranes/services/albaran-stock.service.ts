@@ -4,6 +4,7 @@ import { PrismaService } from "../../../common/services/prisma.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
 import { withSupplierFormat } from "./supplier-stock-format";
 import {
@@ -80,6 +81,7 @@ export class AlbaranStockService {
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly priceAgreementService: PriceAgreementService,
     private readonly lotService: LotService,
+    private readonly costingConfigService: CostingConfigService,
   ) {}
 
   /**
@@ -482,6 +484,11 @@ export class AlbaranStockService {
       // artículo, histórico y pactos conservan el último precio real (mismo
       // criterio que la corrección con lápiz en confirmado).
       const isPurchasePrice = offerLinePrice > 0;
+      const alertPercentage =
+        await this.costingConfigService.getPriceChangeAlertPercentage(
+          tenantId,
+          tx,
+        );
 
       if (!isPurchasePrice) {
         this.logger.log(
@@ -513,6 +520,7 @@ export class AlbaranStockService {
               supplierId: albaran.supplierId,
               albaranId: albaran.id,
             }),
+            alertPercentage,
           );
           if (change) {
             await this.notificationsService.notifyPriceChange(
@@ -530,7 +538,7 @@ export class AlbaranStockService {
             currentPrice > 0
               ? Math.abs(((offerLinePrice - currentPrice) / currentPrice) * 100)
               : 100;
-          if (percentageChange > 10) {
+          if (percentageChange > alertPercentage) {
             await this.notifyPriceChange(
               tenantId,
               product.name,
@@ -574,7 +582,7 @@ export class AlbaranStockService {
           },
         });
 
-        if (percentageChange > 10) {
+        if (percentageChange > alertPercentage) {
           await this.notifyPriceChange(
             tenantId,
             product.name,
