@@ -1507,7 +1507,10 @@ describe("AlbaranStockService", () => {
         create: jest.fn().mockResolvedValue({ id: "stock-1" }),
         update: jest.fn(),
       },
-      albaranLine: { update: jest.fn() },
+      albaranLine: {
+        update: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       productPriceHistory: { create: jest.fn() },
     });
@@ -1547,6 +1550,54 @@ describe("AlbaranStockService", () => {
       expect(tx.stockMovement.create).not.toHaveBeenCalled();
       expect(tx.stock.findFirst).not.toHaveBeenCalled();
       expect(tx.stock.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["el importe habitual de este proveedor no avisa", 1.5, false],
+      ["un importe nuevo de este proveedor avisa con su nombre", 1.2, true],
+    ])("cargo compartido entre proveedores: %s", async (_, previous, warns) => {
+      const product = {
+        id: mockProductId,
+        name: "Gastos de logística",
+        // Precio del último proveedor que entregó, no del de este albarán.
+        purchasePrice: 0.8,
+        netPrice: 0.8,
+        supplierId: "supplier-otro",
+        tracksInventory: false,
+        unitSize: 1,
+      };
+      const tx = buildTx(product);
+      tx.albaranLine.findMany.mockResolvedValue([
+        {
+          quantity: 1,
+          unitPrice: previous,
+          totalPrice: null,
+          albaran: { applyDiscountToCost: false },
+        },
+      ]);
+
+      await service.processAddedLine(
+        tx,
+        confirmedAlbaran,
+        addedLine({ unitPrice: 1.5 }),
+        mockTenantId,
+      );
+
+      const notify = notifications.notifyPriceChange as jest.Mock;
+      if (warns) {
+        expect(notify).toHaveBeenCalledWith(
+          mockTenantId,
+          "Gastos de logística",
+          1.2,
+          1.5,
+          expect.closeTo(25, 5),
+          mockProductId,
+          "Proveedor",
+        );
+      } else {
+        expect(notify).not.toHaveBeenCalled();
+      }
+      expect(priceAgreementService.evaluateAndRecord).not.toHaveBeenCalled();
     });
 
     it("artículo físico: entra en stock con su movimiento como en la confirmación", async () => {

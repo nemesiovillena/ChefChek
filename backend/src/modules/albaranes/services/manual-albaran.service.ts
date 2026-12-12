@@ -13,6 +13,10 @@ import {
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
 import { STOCK_RAW } from "../../../common/utils/stock-state.util";
+import {
+  detectChargeChange,
+  previousChargeAmounts,
+} from "./service-charge-price";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -113,7 +117,27 @@ export class ManualAlbaranService {
               undefined,
               true,
             );
-            if (offer.isPreferred && priceChangePercentage > 10) {
+            if (!existing.tracksInventory) {
+              const change = detectChargeChange(
+                line.price,
+                await previousChargeAmounts(this.prisma, {
+                  tenantId,
+                  productId: existing.id,
+                  supplierId,
+                }),
+              );
+              if (change) {
+                await this.notificationsService.notifyPriceChange(
+                  tenantId,
+                  existing.name,
+                  change.previousAmount,
+                  line.price,
+                  change.percentageChange,
+                  existing.id,
+                  dto.supplierName,
+                );
+              }
+            } else if (offer.isPreferred && priceChangePercentage > 10) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,

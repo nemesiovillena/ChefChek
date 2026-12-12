@@ -137,6 +137,8 @@ export class NotificationsService {
     newPrice: number,
     percentageChange: number,
     productId?: string,
+    /** Solo cuando la comparación es con el mismo proveedor (cargos sin stock). */
+    supplierName?: string,
   ): Promise<void> {
     const direction = newPrice > oldPrice ? "aumentado" : "disminuido";
     const severity = percentageChange > 25 ? "ERROR" : "WARNING";
@@ -146,7 +148,7 @@ export class NotificationsService {
       type: "PRICE_CHANGE",
       severity,
       title: `Cambio de precio: ${productName}`,
-      message: `Precio ${direction} ${Math.abs(percentageChange).toFixed(1)}%. De ${oldPrice.toFixed(2)}€ a ${newPrice.toFixed(2)}€.`,
+      message: `${supplierName ? `${supplierName}: precio` : "Precio"} ${direction} ${Math.abs(percentageChange).toFixed(1)}%. De ${oldPrice.toFixed(2)}€ a ${newPrice.toFixed(2)}€.`,
       ...(productId ? { entityType: "PRODUCT", entityId: productId } : {}),
     });
   }
