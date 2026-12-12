@@ -24,6 +24,8 @@ import {
   type PurchaseList,
   type SupplierCatalogProduct,
 } from '@/hooks/use-purchase-lists';
+import { useCheaperSuppliers } from '@/hooks/use-supplier-comparison';
+import { CheaperSupplierNotice } from './cheaper-supplier-notice';
 import { ProductSearchInput } from './product-search-input';
 
 /**
@@ -232,6 +234,8 @@ function ListEditor({
   const updateMut = useUpdatePurchaseList();
   const deleteMut = useDeletePurchaseList();
   const generateMut = useGenerateOrderFromList();
+  const { data: cheaper, isError: cheaperFailed } = useCheaperSuppliers(list.id);
+  const cheaperByProduct = new Map((cheaper ?? []).map((c) => [c.productId, c]));
 
   // Un checklist guardado y aún sin pedir (draftSavedAt) se recupera tal cual:
   // marcas y cantidades. En cualquier otro caso (catálogo pendiente o pedido ya
@@ -463,6 +467,12 @@ function ListEditor({
         </div>
       )}
 
+      {cheaperFailed && rows.length > 0 && (
+        <p className="px-1 text-sm text-[var(--on-surface-variant)]">
+          No se han podido comparar los precios con otros proveedores. La lista funciona igual.
+        </p>
+      )}
+
       <ul className="space-y-2">
         {rows.map((row, index) => (
           <li
@@ -523,6 +533,7 @@ function ListEditor({
                 </button>
               )}
             </div>
+            <CheaperSupplierNotice cheaper={cheaperByProduct.get(row.productId)} />
           </li>
         ))}
         {rows.length === 0 && (
