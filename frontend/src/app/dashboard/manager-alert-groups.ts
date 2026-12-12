@@ -10,6 +10,7 @@ const GROUPS: { key: string; label: string; urgent: boolean; titles: string[] }[
   { key: 'incidencias', label: 'Incidencias de pedido sin cerrar', urgent: true, titles: ['Incidencia de pedido sin cerrar'] },
   { key: 'precio', label: 'Cambios de precio', urgent: false, titles: ['Cambio de precio'] },
   { key: 'pactado', label: 'Fuera del precio pactado', urgent: false, titles: ['Desviación de precio'] },
+  { key: 'formato', label: 'Formatos dudosos', urgent: false, titles: ['Formato dudoso'] },
   { key: 'hoja', label: 'Hojas SICTED sin completar', urgent: true, titles: ['Hoja sin completar'] },
   { key: 'cuiner', label: 'No se pudo cargar en Cuiner', urgent: true, titles: ['No se pudo cargar en Cuiner'] },
   { key: 'platos', label: 'Platos agotados o quedan pocos', urgent: false, titles: ['Agotado', 'Quedan pocas'] },

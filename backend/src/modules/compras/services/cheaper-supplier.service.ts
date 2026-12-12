@@ -1,11 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../../common/services/prisma.service";
+import {
+  MAX_CREDIBLE_DISCOUNT,
+  offerReferencePrice,
+} from "../utils/offer-reference-price";
 
-/**
- * Por encima de esta diferencia no se recomienda: casi siempre es un formato
- * mal puesto (un bote de 2 kg guardado como 1 kg), no una oferta.
- */
-const MAX_CREDIBLE_DISCOUNT = 0.4;
 /** Diferencias de menos de un céntimo por unidad de referencia no se avisan. */
 const MIN_SAVING = 0.01;
 
@@ -22,9 +21,6 @@ export interface CheaperSupplierRow {
   /** Última compra confirmada al otro proveedor; null si solo hay tarifa. */
   lastPurchaseAt: Date | null;
 }
-
-const referencePrice = (o: { purchasePrice: number; unitSize: number }) =>
-  o.purchasePrice / (o.unitSize > 0 ? o.unitSize : 1);
 
 @Injectable()
 export class CheaperSupplierService {
@@ -79,10 +75,10 @@ export class CheaperSupplierService {
 
     const rows: CheaperSupplierRow[] = [];
     for (const mine of own) {
-      const ownPrice = referencePrice(mine);
+      const ownPrice = offerReferencePrice(mine);
       const cheaper = others
         .filter((o) => o.productId === mine.productId)
-        .map((o) => ({ offer: o, price: referencePrice(o) }))
+        .map((o) => ({ offer: o, price: offerReferencePrice(o) }))
         .filter(({ price }) => ownPrice - price >= MIN_SAVING)
         .sort((a, b) => a.price - b.price);
       // Un precio creíble gana a uno dudoso aunque el dudoso sea más bajo.
