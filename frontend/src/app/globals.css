@@ -328,6 +328,11 @@
     @apply font-sans;
   }
 
+  /* Barras fijas que iOS puede dejar desplazadas; ver ios-fixed-layer-guard.tsx. */
+  .viewport-anchored {
+    translate: 0 var(--viewport-drift, 0px);
+  }
+
   /* Resaltado de selección de texto; los tokens cambian bajo .dark */
   ::selection {
     background-color: var(--secondary-container);
