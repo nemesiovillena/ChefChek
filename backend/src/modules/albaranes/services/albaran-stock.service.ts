@@ -5,6 +5,7 @@ import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
 import { LotService } from "./lot.service";
+import { withSupplierFormat } from "./supplier-stock-format";
 import { LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
@@ -191,7 +192,12 @@ export class AlbaranStockService {
    */
   async applyQuantityCorrection(
     tx: any,
-    albaran: { id: string; internalNumber: string; warehouseId: string | null },
+    albaran: {
+      id: string;
+      internalNumber: string;
+      warehouseId: string | null;
+      supplierId: string | null;
+    },
     line: {
       id: string;
       matchedProductId: string | null;
@@ -214,7 +220,12 @@ export class AlbaranStockService {
     if (!product?.tracksInventory) {
       return;
     }
-    const entry = stockEntry(product, delta, line.unit, line.unitPrice);
+    const entry = stockEntry(
+      await withSupplierFormat(tx, product, albaran.supplierId, tenantId),
+      delta,
+      line.unit,
+      line.unitPrice,
+    );
 
     const lot = await tx.lot.findUnique({ where: { albaranLineId: line.id } });
     if (lot) {
@@ -303,7 +314,12 @@ export class AlbaranStockService {
       : null;
 
     if (product?.tracksInventory && quantity !== 0) {
-      const entry = stockEntry(product, quantity, line.unit, line.unitPrice);
+      const entry = stockEntry(
+        await withSupplierFormat(tx, product, albaran.supplierId, tenantId),
+        quantity,
+        line.unit,
+        line.unitPrice,
+      );
       const lot = albaranReturn.lineId
         ? await tx.lot.findUnique({
             where: { albaranLineId: albaranReturn.lineId },
@@ -423,6 +439,15 @@ export class AlbaranStockService {
           `Proveedor ${albaran.supplierId} asignado a producto sin proveedor: ${product.name}`,
         );
       }
+
+      // Se lee antes de actualizar la oferta: su precio anterior dice si
+      // «unidad» era un formato entero o una unidad suelta.
+      const stockProduct = await withSupplierFormat(
+        tx,
+        product,
+        albaran.supplierId,
+        tenantId,
+      );
 
       const currentPrice = Number(product.purchasePrice);
       const lineUnitPrice = lineCost(product.discountPercentage);
@@ -590,11 +615,10 @@ export class AlbaranStockService {
           });
         }
 
-        // Movimiento y stock en la unidad de referencia del artículo. Se usa
-        // el artículo tal como estaba antes de esta línea: su precio dice si
-        // «unidad» era una caja entera o una unidad suelta.
+        // Movimiento y stock en la unidad de referencia del artículo, con el
+        // formato del proveedor que entrega.
         const entry = stockEntry(
-          product,
+          stockProduct,
           lineQuantity,
           lineUnit,
           Number(line.unitPrice),

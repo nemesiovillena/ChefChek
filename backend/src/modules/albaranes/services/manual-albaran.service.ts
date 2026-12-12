@@ -4,6 +4,7 @@ import { AlbaranNumberService } from "./albaran-number.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
 import { LotService } from "./lot.service";
+import { withSupplierFormat } from "./supplier-stock-format";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
@@ -307,10 +308,20 @@ export class ManualAlbaranService {
       // Stock en la unidad de referencia del artículo («2 cajas» de 24 → 48 ud).
       const product = await this.prisma.product.findFirst({
         where: { id: productId, tenantId },
-        select: STOCK_UNIT_PRODUCT_FIELDS,
+        select: { id: true, ...STOCK_UNIT_PRODUCT_FIELDS },
       });
       const entry = product
-        ? toStockEntry(product, line.quantity, line.unit, line.price)
+        ? toStockEntry(
+            await withSupplierFormat(
+              this.prisma,
+              product,
+              supplierId,
+              tenantId,
+            ),
+            line.quantity,
+            line.unit,
+            line.price,
+          )
         : {
             quantity: line.quantity,
             movement: { quantity: line.quantity, unit: line.unit },

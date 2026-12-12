@@ -266,6 +266,88 @@ describe("AlbaranStockService", () => {
       });
     });
 
+    it("entra en stock con el tamaño del proveedor que entrega, no con el del preferente", async () => {
+      const mockProduct = {
+        id: mockProductId,
+        name: "Test Product",
+        referenceUnit: "kilo",
+        purchaseFormat: "Bote",
+        unitsPerFormat: 1,
+        referenceUnitSize: 1,
+        unitSize: 1,
+        purchasePrice: 6.95,
+        netPrice: 6.95,
+        supplierId: "supplier-preferente",
+        tracksInventory: true,
+      };
+
+      const mockAlbaran = {
+        id: mockAlbaranId,
+        tenantId: mockTenantId,
+        internalNumber: "ALB-001",
+        supplierId: "supplier-123",
+        warehouseId: mockWarehouseId,
+        lines: [
+          {
+            id: "line-1",
+            lineStatus: LineStatus.CONFIRMADO,
+            matchedProductId: mockProductId,
+            description: "Test Product",
+            quantity: 1,
+            unit: "ud",
+            unitPrice: 11.59,
+          },
+        ],
+      };
+
+      const mockTx = {
+        stockMovement: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "movement-1" }),
+        },
+        albaran: { findFirst: jest.fn().mockResolvedValue(mockAlbaran) },
+        product: {
+          findFirst: jest.fn().mockResolvedValue(mockProduct),
+          update: jest.fn().mockResolvedValue(mockProduct),
+          create: jest.fn(),
+        },
+        stock: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "stock-1" }),
+          update: jest.fn(),
+        },
+        albaranLine: { update: jest.fn() },
+        productSupplierOffer: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "offer-1",
+            isPreferred: false,
+            purchaseFormat: "Bote",
+            unitsPerFormat: 1,
+            referenceUnitSize: 2,
+            unitSize: 2,
+            purchasePrice: 11.59,
+          }),
+        },
+        productPriceHistory: { create: jest.fn() },
+      };
+
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
+        { isPreferred: true, purchasePrice: 11.59 },
+      );
+
+      await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
+
+      expect(mockTx.stock.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          productId: mockProductId,
+          warehouseId: mockWarehouseId,
+          quantity: 2,
+        },
+      });
+    });
+
     it("gift (0 €) and negative-net lines enter stock but never touch price, offer or price agreement", async () => {
       const mockProduct = {
         id: mockProductId,
@@ -1587,6 +1669,7 @@ describe("AlbaranStockService", () => {
       warehouseId: mockWarehouseId,
     };
     const buildTx = (ret: any) => ({
+      productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       albaranReturn: {
         findFirst: jest.fn().mockResolvedValue(ret),
         update: jest.fn(),
@@ -1701,6 +1784,7 @@ describe("AlbaranStockService", () => {
       id: mockAlbaranId,
       internalNumber: "ALB-0256",
       warehouseId: mockWarehouseId,
+      supplierId: null as string | null,
     };
     const line = { id: "line-1", matchedProductId: mockProductId, unit: "kg" };
 
