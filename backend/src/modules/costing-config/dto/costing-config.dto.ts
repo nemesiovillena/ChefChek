@@ -12,9 +12,17 @@ export class UpdateCostingConfigDto {
   @Min(0.1)
   @Max(100)
   theoreticalPriceMultiplier?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  priceChangeAlertPercentage?: number;
 }
 
 export interface CostingConfigResponse {
   targetCostPercentage: number;
   theoreticalPriceMultiplier: number;
+  /** Los albaranes avisan cuando un precio cambia más de este %. */
+  priceChangeAlertPercentage: number;
 }

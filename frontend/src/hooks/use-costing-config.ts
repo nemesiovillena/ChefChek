@@ -3,6 +3,8 @@ import { useApiQuery, useApiMutation, useInvalidateQueries } from './use-api';
 export interface CostingConfig {
   targetCostPercentage: number;
   theoreticalPriceMultiplier: number;
+  /** Los albaranes avisan cuando un precio cambia más de este %. */
+  priceChangeAlertPercentage: number;
 }
 
 const COSTING_CONFIG_KEY = ['costing-config'];

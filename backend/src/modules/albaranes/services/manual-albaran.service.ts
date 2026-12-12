@@ -3,6 +3,7 @@ import { PrismaService } from "../../../common/services/prisma.service";
 import { AlbaranNumberService } from "./albaran-number.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
 import { withSupplierFormat } from "./supplier-stock-format";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
@@ -13,6 +14,10 @@ import {
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
 import { STOCK_RAW } from "../../../common/utils/stock-state.util";
+import {
+  detectChargeChange,
+  previousChargeAmounts,
+} from "./service-charge-price";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -36,6 +41,7 @@ export class ManualAlbaranService {
     private readonly notificationsService: NotificationsService,
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly lotService: LotService,
+    private readonly costingConfigService: CostingConfigService,
   ) {}
 
   async process(
@@ -70,6 +76,9 @@ export class ManualAlbaranService {
       line: ManualAlbaranDto["lines"][number];
       productId: string | null;
     }[] = [];
+
+    const alertPercentage =
+      await this.costingConfigService.getPriceChangeAlertPercentage(tenantId);
 
     for (const line of dto.lines) {
       let productId = line.productId || null;
@@ -113,7 +122,31 @@ export class ManualAlbaranService {
               undefined,
               true,
             );
-            if (offer.isPreferred && priceChangePercentage > 10) {
+            if (!existing.tracksInventory) {
+              const change = detectChargeChange(
+                line.price,
+                await previousChargeAmounts(this.prisma, {
+                  tenantId,
+                  productId: existing.id,
+                  supplierId,
+                }),
+                alertPercentage,
+              );
+              if (change) {
+                await this.notificationsService.notifyPriceChange(
+                  tenantId,
+                  existing.name,
+                  change.previousAmount,
+                  line.price,
+                  change.percentageChange,
+                  existing.id,
+                  dto.supplierName,
+                );
+              }
+            } else if (
+              offer.isPreferred &&
+              priceChangePercentage > alertPercentage
+            ) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,
@@ -128,7 +161,7 @@ export class ManualAlbaranService {
               data: { purchasePrice: line.price, netPrice: line.price },
             });
 
-            if (priceChangePercentage > 10) {
+            if (priceChangePercentage > alertPercentage) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,

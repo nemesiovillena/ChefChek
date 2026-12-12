@@ -16,6 +16,7 @@ import { OcrModule } from "../ocr/ocr.module";
 import { CoreModule } from "../core/core.module";
 import { ProductsModule } from "../products/products.module";
 import { ComprasModule } from "../compras/compras.module";
+import { CostingConfigModule } from "../costing-config/costing-config.module";
 import { OcrConfigModule } from "../ocr-config/ocr-config.module";
 
 @Module({
@@ -27,6 +28,7 @@ import { OcrConfigModule } from "../ocr-config/ocr-config.module";
     CoreModule,
     ProductsModule,
     ComprasModule,
+    CostingConfigModule,
   ],
   controllers: [AlbaranesController],
   providers: [
