@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NotificationSystem } from "@/components/notification-system";
 import { GlobalDblclickSelect } from "@/components/global-dblclick-select";
+import { IosFixedLayerGuard } from "@/components/ios-fixed-layer-guard";
 import { AuthProvider } from "@/contexts/auth.context";
 import { ConfirmProvider } from "@/contexts/confirm.context";
 import { QueryProvider } from "@/lib/query-client";
@@ -53,6 +54,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <QueryProvider>
           <GlobalDblclickSelect />
+          <IosFixedLayerGuard />
           <AuthProvider>
             <ConfirmProvider>
               {children}
