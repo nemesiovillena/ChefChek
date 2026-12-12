@@ -6,7 +6,7 @@ import { Tag } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { useModules } from '@/features/modules/hooks/use-modules';
-import { useCreateProduct, useUpdateProduct, useUploadProductImage, useMergeProduct, useDismissDuplicate, Product, CreateProductData } from '@/hooks/use-products';
+import { useCreateProduct, useUpdateProduct, useUpdateSupplierOffer, useUploadProductImage, useMergeProduct, useDismissDuplicate, Product, CreateProductData } from '@/hooks/use-products';
 import { useProductNameCheck } from '@/hooks/use-product-name-check';
 import { useConfirm } from '@/contexts/confirm.context';
 import { CategoryTreeNode } from '@/hooks/use-categories';
@@ -21,6 +21,7 @@ import {
   type StockLevelDraft,
 } from '@/lib/product-stock';
 import TabProveedorStock from './tab-proveedor-stock';
+import { hasOfferEditChanges, offerEditPayload, type SupplierOfferEdit } from './supplier-offer-edit';
 import TabNutricion from './tab-nutricion';
 import TabMermas from './tab-mermas';
 import { isCleanStock } from '@/lib/stock-state';
@@ -188,6 +189,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
   const canLabel = isEnabled('etiquetado') && canSee('etiquetado.emit');
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
+  const updateOfferMutation = useUpdateSupplierOffer();
   const uploadImageMutation = useUploadProductImage();
   const mergeMutation = useMergeProduct();
   const dismissDuplicateMutation = useDismissDuplicate();
@@ -197,6 +199,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     () => (initialTab && TABS.some((t) => t.id === initialTab) ? initialTab : 'formato-precio'),
   );
   const [formData, setFormData] = useState(() => deriveFormData(article));
+  const [offerEdit, setOfferEdit] = useState<SupplierOfferEdit | null>(null);
   // Base del precio tecleado. Al crear se suele saber el €/kilo («el kilo a
   // 5,57»); al editar, el campo trae el precio guardado, que es por formato.
   const [priceBasis, setPriceBasis] = useState<'unit' | 'format'>(() => (article ? 'format' : 'unit'));
@@ -256,6 +259,15 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     if (!formData.categoryId) {
       addNotification({ type: 'error', title: 'Error', message: 'Debes seleccionar una categoría' });
       setActiveTab('formato-precio');
+      return;
+    }
+
+    // Proveedor abierto con el lápiz y sin guardar: se guarda con el artículo.
+    const changedOffer = offerEdit && hasOfferEditChanges(offerEdit) ? offerEdit : null;
+    const offerPayload = changedOffer ? offerEditPayload(changedOffer) : null;
+    if (changedOffer && !offerPayload) {
+      addNotification({ type: 'error', title: 'Error', message: 'El precio del proveedor no es válido' });
+      setActiveTab('proveedor-stock');
       return;
     }
 
@@ -322,6 +334,10 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     try {
       if (article) {
         await updateMutation.mutateAsync({ id: article.id, ...productData });
+        // Después del artículo: si es el preferente, su oferta fija el formato de la ficha.
+        if (offerPayload) {
+          await updateOfferMutation.mutateAsync({ productId: article.id, ...offerPayload });
+        }
         addNotification({ type: 'success', title: 'Artículo actualizado', message: 'Artículo actualizado correctamente' });
       } else {
         await createMutation.mutateAsync(productData);
@@ -365,7 +381,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     }
   };
 
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isSaving = createMutation.isPending || updateMutation.isPending || updateOfferMutation.isPending;
 
   return (
     <div className="fixed inset-0 bg-black/55 overflow-y-auto z-50 flex items-start justify-center p-4">
@@ -562,6 +578,8 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
               stocks={article?.stocks}
               basePurchasePrice={formatPurchasePrice}
               baseReferenceUnit={formData.referenceUnit}
+              offerEdit={offerEdit}
+              onOfferEditChange={setOfferEdit}
               onSupplierCreated={(supplier) => {
                 setAddedSuppliers((prev) => [...prev, supplier]);
               }}
