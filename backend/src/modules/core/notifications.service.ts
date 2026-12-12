@@ -4,6 +4,9 @@ import { PrismaService } from "../../common/services/prisma.service";
 import { WebSocketService } from "../../websocket/websocket.service";
 import { NotificationEvent } from "../../websocket/types/events";
 
+/** Proveedores de un artículo con precios tan distintos que algún formato estará mal. */
+export const DOUBTFUL_OFFER_FORMAT_ALERT_TYPE = "DOUBTFUL_OFFER_FORMAT";
+
 /**
  * Alert `type` values that carry monetary figures (€) in their message and must
  * be hidden from roles without the `recipes.cost` section.
@@ -11,6 +14,7 @@ import { NotificationEvent } from "../../websocket/types/events";
 export const COST_ALERT_TYPES: ReadonlySet<string> = new Set([
   "PRICE_CHANGE",
   "PRICE_AGREEMENT_DEVIATION",
+  DOUBTFUL_OFFER_FORMAT_ALERT_TYPE,
 ]);
 
 export const SERVER_BACKUP_ALERT_TYPE = "SERVER_BACKUP";
@@ -27,6 +31,7 @@ export const MANAGER_ONLY_ALERT_TYPES: readonly string[] = [
   SERVER_BACKUP_ALERT_TYPE,
   BACKUP_DESTINATION_ALERT_TYPE,
   SICTED_CLOSED_DAY_PUNCH_ALERT_TYPE,
+  DOUBTFUL_OFFER_FORMAT_ALERT_TYPE,
 ];
 
 const MANAGER_ROLES: UserRole[] = [UserRole.OWNER, UserRole.ADMIN];
