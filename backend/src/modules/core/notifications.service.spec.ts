@@ -317,7 +317,15 @@ describe("NotificationsService", () => {
           },
           NOT: {
             OR: [
-              { type: { in: ["PRICE_CHANGE", "PRICE_AGREEMENT_DEVIATION"] } },
+              {
+                type: {
+                  in: [
+                    "PRICE_CHANGE",
+                    "PRICE_AGREEMENT_DEVIATION",
+                    "DOUBTFUL_OFFER_FORMAT",
+                  ],
+                },
+              },
               { title: { startsWith: "Cambio de precio" } },
               { title: { startsWith: "Desviación de precio" } },
             ],
