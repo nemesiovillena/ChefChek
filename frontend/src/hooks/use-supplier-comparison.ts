@@ -30,6 +30,28 @@ export function useOfferComparison(productId: string | null, locationId?: string
   );
 }
 
+export interface CheaperSupplier {
+  productId: string;
+  supplierId: string;
+  supplierName: string;
+  referenceUnit: string;
+  /** Por unidad de referencia. */
+  ownPrice: number;
+  otherPrice: number;
+  /** CHECK_FORMAT: la diferencia es tan grande que será un formato mal puesto. */
+  kind: 'CHEAPER' | 'CHECK_FORMAT';
+  lastPurchaseAt: string | null;
+}
+
+/** Artículos del proveedor de la lista que otro proveedor tiene más baratos. */
+export function useCheaperSuppliers(listId: string) {
+  return useApiQuery<CheaperSupplier[]>(
+    ['offer-comparison', 'cheaper', listId],
+    `/v1/compras/listas/${listId}/mas-baratos`,
+    { refetchOnMount: 'always' },
+  );
+}
+
 export function useSetOfferLocationOverride() {
   const queryClient = useQueryClient();
   return useMutation<void, Error, { offerId: string; locationId: string; enabled: boolean }>({
