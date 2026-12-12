@@ -791,7 +791,10 @@ describe("AlbaranStockService", () => {
           create: jest.fn().mockResolvedValue({ id: "stock-1" }),
           update: jest.fn(),
         },
-        albaranLine: { update: jest.fn() },
+        albaranLine: {
+          update: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
         productPriceHistory: { create: jest.fn() },
       };

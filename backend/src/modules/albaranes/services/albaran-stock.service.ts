@@ -515,7 +515,7 @@ export class AlbaranStockService {
             }),
           );
           if (change) {
-            await this.notifyPriceChange(
+            await this.notificationsService.notifyPriceChange(
               tenantId,
               product.name,
               change.previousAmount,
@@ -884,7 +884,6 @@ export class AlbaranStockService {
     newPrice: number,
     percentageChange: number,
     productId?: string,
-    supplierName?: string,
   ): Promise<void> {
     await this.notificationsService.notifyPriceChange(
       tenantId,
@@ -893,7 +892,6 @@ export class AlbaranStockService {
       newPrice,
       percentageChange,
       productId,
-      supplierName,
     );
   }
 }
