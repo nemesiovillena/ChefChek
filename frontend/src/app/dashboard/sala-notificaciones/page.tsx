@@ -22,6 +22,7 @@ import {
   type SalaTask,
   type SalaTaskStatus,
 } from '@/hooks/use-sala-tasks';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { SalaTaskColumn } from './sala-task-column';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
 
@@ -60,6 +61,10 @@ export default function SalaNotificacionesPage() {
   const reorderTasks = useReorderSalaTasks();
   const [editingTask, setEditingTask] = useState<SalaTask | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  // En móvil la columna de completadas no se monta: oculta con CSS seguiría
+  // siendo destino al arrastrar y completaría notificaciones sin verlo.
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const visibleColumns = isDesktop ? COLUMNS : COLUMNS.filter((c) => c.status !== 'COMPLETADO');
   const dndSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -135,7 +140,7 @@ export default function SalaNotificacionesPage() {
       ) : (
         <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter">
-            {COLUMNS.map((column) => (
+            {visibleColumns.map((column) => (
               <SalaTaskColumn
                 key={column.status}
                 status={column.status}
