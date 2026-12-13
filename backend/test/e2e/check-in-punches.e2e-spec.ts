@@ -584,6 +584,58 @@ describe("E2E - Check-In fichaje", () => {
     expect(byId[personalEmployeeId].lastPunch.locationName).toBe("Restaurante");
   });
 
+  it("quien olvidó la salida ayer puede fichar la entrada de hoy", async () => {
+    const { id: employeeId } = await prisma.employee.create({
+      data: {
+        tenantId,
+        firstName: "Olvido",
+        lastName: "Ayer",
+        pinHash: await bcrypt.hash("7351", 10),
+        locations: { create: { tenantId, locationId: centerId } },
+      },
+    });
+    const synced = await api(kioskSession).post(
+      "/api/v1/check-in/punches/sync",
+      {
+        punches: [
+          {
+            id: randomUUID(),
+            type: "IN",
+            employeeId,
+            locationId: centerId,
+            deviceTime: new Date(Date.now() - 15 * 3_600_000).toISOString(),
+          },
+        ],
+      },
+    );
+    expect(synced.status).toBeLessThan(300);
+
+    const inKiosk = async () =>
+      body(
+        await api(kioskSession).get(
+          `/api/v1/check-in/kiosk?locationId=${centerId}`,
+        ),
+      ).employees.find((e: any) => e.id === employeeId);
+    const inPresence = async () =>
+      body(await api(adminSession).get("/api/v1/check-in/presence")).find(
+        (e: any) => e.id === employeeId,
+      );
+    expect(await inKiosk()).toMatchObject({
+      missingExit: true,
+      allowedTypes: ["IN", "OUT"],
+    });
+    expect(await inPresence()).toMatchObject({ missingExit: true });
+
+    const entry = { type: "IN", employeeId, locationId: centerId, pin: "7351" };
+    expect((await punch(kioskSession, entry)).status).toBe(201);
+    expect(await inPresence()).toMatchObject({
+      status: "IN",
+      missingExit: false,
+    });
+    // Ya con la entrada de hoy, una segunda seguida se sigue rechazando.
+    expect((await punch(kioskSession, entry)).status).toBe(409);
+  });
+
   it("ajustes de lo que ve el empleado: sin pausas y bloques ocultos solo para él", async () => {
     const me = async (session: string) =>
       body(await api(session).get("/api/v1/check-in/me"));
