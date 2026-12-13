@@ -97,6 +97,20 @@ describe("detectAttendanceIncidents: entrada", () => {
     ).toEqual(["SALIDA_PENDIENTE", "SIN_ENTRADA"]);
   });
 
+  it("fichar hoy con la salida de anoche olvidada solo deja la salida pendiente", () => {
+    expect(
+      detect("21 12:00", {
+        shifts: [...SPLIT, shift("11:00", "18:30", "2026-11-21")],
+        punches: [
+          IN("20 11:30"),
+          OUT("20 17:30"),
+          IN("20 20:01"),
+          IN("21 10:55"),
+        ],
+      }),
+    ).toMatchObject([{ type: "SALIDA_PENDIENTE", date: DAY }]);
+  });
+
   it("con ausencia aprobada, completa o media, no se echa en falta", () => {
     for (const halfDay of [true, false]) {
       expect(

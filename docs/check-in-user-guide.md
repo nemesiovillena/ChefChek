@@ -29,6 +29,7 @@ Todo está en el menú **Personal**. Para una inspección, ver [check-in-guia-in
 ## Fichar
 
 - **Desde el móvil**: *Personal → Fichar*, o la pantalla de fichaje (`/fichar`), que se puede instalar como aplicación y funciona sin conexión: los fichajes se guardan y se envían al volver la red.
+- **Si alguien olvidó la salida**: pasadas 14 horas deja de salir como «Trabajando» y aparece «Falta la salida». Esa persona puede fichar la entrada de hoy; en el kiosco elige primero si entra o sale. La salida que falta se añade con una corrección.
 - **En el kiosco**: la persona toca su nombre e introduce su clave. Quien tiene cuenta usa la misma contraseña que en Equipo; quien no la tiene, el PIN que le asigne gerencia. Tres fallos seguidos bloquean el acceso unos minutos.
 - Al fichar se anota la ubicación de ese instante, si el dispositivo la da. No hay seguimiento continuo.
 
