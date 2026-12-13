@@ -217,6 +217,8 @@ export interface OwnCheckInState {
   canPunch?: boolean;
   status: WorkStatus | null;
   since?: string | null;
+  /** Jornada abierta desde hace 14 h o más: probable salida olvidada. Falta en copias viejas. */
+  missingExit?: boolean;
   allowedTypes: PunchType[];
   /** Opcionales: una copia guardada sin red anterior a estos ajustes no los trae. */
   allowBreaks?: boolean;
@@ -247,6 +249,8 @@ export interface KioskEmployee {
   /** Con qué se identifica: contraseña de su cuenta de Equipo o PIN de la ficha. */
   credentialType?: 'PASSWORD' | 'PIN';
   status: WorkStatus;
+  /** Probable salida olvidada: hay que elegir entre entrar y salir. Falta en copias viejas. */
+  missingExit?: boolean;
   allowedTypes: PunchType[];
 }
 
@@ -272,6 +276,8 @@ export interface PresenceEntry {
   hasPin: boolean;
   status: WorkStatus;
   since: string | null;
+  /** Jornada abierta desde hace 14 h o más: probable salida olvidada. */
+  missingExit: boolean;
   lastPunch: PunchView | null;
 }
 

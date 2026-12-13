@@ -21,6 +21,10 @@ export const STATUS_LABELS: Record<WorkStatus, string> = {
   ON_BREAK: 'En pausa',
 };
 
+/** En lugar de «Trabajando» cuando la jornada lleva abierta demasiado. */
+export const MISSING_EXIT_LABEL = 'Falta la salida';
+export const MISSING_EXIT_DOT = 'bg-[var(--error)]';
+
 /** Color del círculo de estado: verde trabajando, ámbar en pausa, gris fuera. */
 export const STATUS_DOT: Record<WorkStatus, string> = {
   IN: 'bg-green-500',

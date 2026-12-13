@@ -10,6 +10,7 @@ import { useOfflinePunchQueue } from '@/hooks/use-offline-punch-queue';
 import { allowedAfter, enqueuePunch, isNetworkError, saveSnapshot, statusAfterPunch } from '@/lib/check-in-offline';
 import {
   GEOFENCE_LABELS,
+  MISSING_EXIT_LABEL,
   PUNCH_ACTION_LABELS,
   PUNCH_LABELS,
   STATUS_LABELS,
@@ -75,6 +76,7 @@ function PunchPanel({ state, userId }: { state: OwnCheckInState; userId: string 
       ...state,
       status,
       since: deviceTime,
+      missingExit: false,
       allowedTypes: allowedAfter(status, state.allowBreaks !== false),
       recentPunches: [
         { id, type, occurredAt: deviceTime, source: 'PERSONAL', locationName: null, geofenceStatus: 'OFF', distanceM: null, pending: true },
@@ -168,13 +170,18 @@ function PunchPanel({ state, userId }: { state: OwnCheckInState; userId: string 
       <div>
         <p className="text-sm text-[var(--on-surface-variant)]">{state.employee?.name}</p>
         <p className="text-2xl font-semibold">
-          {STATUS_LABELS[status]}
+          {state.missingExit ? MISSING_EXIT_LABEL : STATUS_LABELS[status]}
           {state.since && status !== 'OUT' && (
             <span className="ml-2 text-base font-normal text-[var(--on-surface-variant)]">
-              desde las {formatTime(state.since)}
+              {state.missingExit ? `desde ${formatDayTime(state.since)}` : `desde las ${formatTime(state.since)}`}
             </span>
           )}
         </p>
+        {state.missingExit && (
+          <p className="text-sm text-[var(--on-surface-variant)]">
+            Si empiezas a trabajar ahora, ficha la entrada y pide después la corrección de la salida que falta.
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">

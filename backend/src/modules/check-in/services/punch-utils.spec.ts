@@ -8,6 +8,7 @@ import { PunchHashInput, computePunchHash } from "./punch-hash.util";
 import {
   allowedNextTypes,
   isAllowedTransition,
+  isStaleSession,
   statusAfter,
 } from "./punch-state.util";
 
@@ -114,6 +115,43 @@ describe("secuencia de fichajes", () => {
     expect(isAllowedTransition(statusAfter(PunchType.OUT), PunchType.IN)).toBe(
       true,
     );
+  });
+
+  describe("salida olvidada", () => {
+    const entry = {
+      type: PunchType.IN,
+      occurredAt: new Date("2026-12-12T19:01:40Z"),
+    };
+
+    it("una entrada de anoche sin salida es un olvido a las 14 horas", () => {
+      expect(isStaleSession(entry, new Date("2026-12-13T09:01:39Z"))).toBe(
+        false,
+      );
+      expect(isStaleSession(entry, new Date("2026-12-13T09:01:40Z"))).toBe(
+        true,
+      );
+    });
+
+    it("quien ya salió, o nunca fichó, no tiene nada olvidado", () => {
+      const now = new Date("2026-12-14T10:00:00Z");
+      expect(isStaleSession({ ...entry, type: PunchType.OUT }, now)).toBe(
+        false,
+      );
+      expect(isStaleSession(undefined, now)).toBe(false);
+    });
+
+    it("deja fichar la entrada de hoy, y también la salida si sigue dentro", () => {
+      expect(isAllowedTransition("IN", PunchType.IN, true)).toBe(true);
+      expect(isAllowedTransition("IN", PunchType.OUT, true)).toBe(true);
+      expect(allowedNextTypes("IN", true, true)).toEqual([
+        PunchType.IN,
+        PunchType.OUT,
+      ]);
+      expect(allowedNextTypes("ON_BREAK", true, true)).toEqual([
+        PunchType.IN,
+        PunchType.BREAK_END,
+      ]);
+    });
   });
 
   it("en pausa solo se puede terminar la pausa", () => {
