@@ -25,10 +25,10 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
           <tr>
             <th className="w-8 px-2 py-3" />
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Nombre</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Contacto</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Teléfono</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Contacto</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Teléfono</th>
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Estado</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Tendencia</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Tendencia</th>
             <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Acciones</th>
           </tr>
         </thead>
@@ -99,11 +99,11 @@ function SupplierRow({
             </a>
           )}
         </td>
-        <td className="px-4 py-3 text-[var(--on-surface-variant)]">
+        <td className="px-4 py-3 text-[var(--on-surface-variant)] max-md:hidden">
           {supplier.contactPerson || '—'}
           {supplier.email && <p className="text-xs text-[var(--on-surface-variant)]">{supplier.email}</p>}
         </td>
-        <td className="px-4 py-3 text-[var(--on-surface-variant)]">{supplier.phone || supplier.whatsapp || '—'}</td>
+        <td className="px-4 py-3 text-[var(--on-surface-variant)] max-md:hidden">{supplier.phone || supplier.whatsapp || '—'}</td>
         <td className="px-4 py-3">
           <button
             onClick={onToggleActive}
@@ -124,7 +124,7 @@ function SupplierRow({
             )}
           </button>
         </td>
-        <td className="px-4 py-3">
+        <td className="px-4 py-3 max-md:hidden">
           <SupplierPriceTrendBadge trend={trend} isLoading={trendLoading} />
         </td>
         <td className="px-4 py-3">

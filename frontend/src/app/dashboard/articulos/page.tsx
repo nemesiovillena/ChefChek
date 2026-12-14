@@ -72,6 +72,9 @@ export default function ArticulosPage() {
   const [showImportModal, setShowImportModal] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
+  // En el móvil solo se ve la búsqueda; el resto de filtros, al pulsar «Filtros».
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersClass = moreFiltersOpen ? '' : 'max-md:hidden';
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedParentCategory, setSelectedParentCategory] = useState('');
@@ -84,6 +87,12 @@ export default function ArticulosPage() {
   const [dateFilterType, setDateFilterType] = useState<'createdAt' | 'lastPurchaseDate'>('createdAt');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const activeFilterCount = [
+    selectedParentCategory,
+    selectedSubcategory,
+    selectedSupplier,
+    startDate || endDate,
+  ].filter(Boolean).length;
 
   // Paginación server-side
   const [page, setPage] = useState(1);
@@ -682,39 +691,51 @@ export default function ArticulosPage() {
                 <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
                 <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
               </div>
-              <div>
+              <button
+                type="button"
+                onClick={() => setMoreFiltersOpen((open) => !open)}
+                aria-expanded={moreFiltersOpen}
+                className="flex min-h-11 items-center justify-between rounded-md border border-line px-3 text-sm text-text-default md:hidden"
+              >
+                <span>
+                  Filtros
+                  {activeFilterCount > 0 && <span className="ml-1 text-text-muted">({activeFilterCount})</span>}
+                </span>
+                {moreFiltersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
                 <select aria-label="Categoría" value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                   <option value="">Todas</option>
                   {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
                 </select>
               </div>
-              <div>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
                 <select aria-label="Subcategoría" value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
                   <option value="">Todas</option>
                   {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
                 </select>
               </div>
-              <div>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
                 <select aria-label="Proveedor" value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                   <option value="">Todos</option>
                   {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
                 </select>
               </div>
-              <div>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
                 <select aria-label="Tipo de fecha" value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
                   <option value="createdAt">Registro</option>
                   <option value="lastPurchaseDate">Última compra</option>
                 </select>
               </div>
-              <div>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
                 <input aria-label="Fecha desde" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
               </div>
-              <div>
+              <div className={moreFiltersClass}>
                 <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
                 <div className="flex gap-2">
                   <input aria-label="Fecha hasta" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
@@ -725,7 +746,7 @@ export default function ArticulosPage() {
                   )}
                 </div>
               </div>
-              <div className="flex items-end">
+              <div className={`flex items-end ${moreFiltersClass}`}>
                 <button
                   type="button"
                   disabled={

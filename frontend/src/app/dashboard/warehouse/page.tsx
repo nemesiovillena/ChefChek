@@ -463,12 +463,12 @@ export default function WarehousePage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Almacén</TableHead>
+                      <TableHead className="max-md:hidden">Fecha</TableHead>
+                      <TableHead className="max-md:hidden">Almacén</TableHead>
                       <TableHead>Producto</TableHead>
                       <TableHead>Tipo</TableHead>
                       <TableHead>Cantidad</TableHead>
-                      <TableHead>Razón</TableHead>
+                      <TableHead className="max-md:hidden">Razón</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -484,14 +484,18 @@ export default function WarehousePage() {
                     ) : (
                       stockMovements.map((movement) => (
                         <TableRow key={movement.id}>
-                          <TableCell>
+                          <TableCell className="max-md:hidden">
                             {new Date(movement.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="max-md:hidden">
                             {movement.warehouse?.name || 'Sin almacén específico'}
                           </TableCell>
-                          <TableCell>
-                            {movement.product?.name || 'Desconocido'}
+                          <TableCell className="max-md:max-w-44">
+                            <span className="block max-md:truncate">{movement.product?.name || 'Desconocido'}</span>
+                            {/* En el móvil la fecha va bajo el producto: no caben las 6 columnas. */}
+                            <span className="block text-xs text-text-muted md:hidden">
+                              {new Date(movement.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -526,7 +530,7 @@ export default function WarehousePage() {
                             {formatQuantity(Number(movement.quantity))} {movement.unit}
                             {movement.state === 'CLEAN' && <span className="text-text-muted"> · limpio</span>}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="max-md:hidden">
                             {/* El servidor añade el id interno del albarán entre paréntesis: no dice nada a quien lo lee. */}
                             {movement.reason?.replace(/\s*\([a-z0-9]{20,}\)/g, '') || '—'}
                           </TableCell>
