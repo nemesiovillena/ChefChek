@@ -182,6 +182,11 @@ export class InventoryCountDto {
   @IsString()
   @MaxLength(50)
   unit?: string;
+
+  /** Sucio (por defecto) o limpio. */
+  @IsOptional()
+  @IsIn(STOCK_STATES)
+  state?: StockState;
 }
 
 // DTO para consulta de stock

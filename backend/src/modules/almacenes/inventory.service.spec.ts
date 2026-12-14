@@ -2,25 +2,43 @@ import { BadRequestException } from "@nestjs/common";
 import { InventoryService } from "./inventory.service";
 
 /**
- * Prisma en memoria mínimo: stock por (producto, almacén) y registro de
- * movimientos, suficiente para comprobar el efecto real de cerrar inventarios.
+ * Prisma en memoria mínimo: stock por (producto, almacén, estado) y registro
+ * de movimientos, suficiente para comprobar el efecto real de cerrar
+ * inventarios.
  */
 function makePrisma(opts: {
   inventory: any;
-  stock: Record<string, number>; // clave `${productId}@${warehouseId}`
+  // clave `${productId}@${warehouseId}`, con `#CLEAN` si es limpio
+  stock: Record<string, number>;
   claimed?: number;
+  products?: any[];
 }) {
   const stock = { ...opts.stock };
   const movements: any[] = [];
-  const key = (w: any) => `${w.productId}@${w.warehouseId}`;
+  const itemUpdates: any[] = [];
+  const key = (w: any) =>
+    `${w.productId}@${w.warehouseId}${w.state === "CLEAN" ? "#CLEAN" : ""}`;
+  const products =
+    opts.products ??
+    opts.inventory.items.map((i: any) => ({
+      id: i.productId,
+      name: i.productId,
+      storedClean: false,
+      purchasePrice: 0,
+      unitSize: 1,
+    }));
   const prisma: any = {
     inventory: {
       findFirst: jest.fn(async () => opts.inventory),
       updateMany: jest.fn(async () => ({ count: opts.claimed ?? 1 })),
       create: jest.fn(async (a: any) => a.data),
+      update: jest.fn(),
       deleteMany: jest.fn(async () => ({ count: 1 })),
     },
-    inventoryItem: { update: jest.fn() },
+    product: { findMany: jest.fn(async () => products) },
+    inventoryItem: {
+      update: jest.fn(async (a: any) => itemUpdates.push(a)),
+    },
     warehouse: {
       findFirst: jest.fn(async (a: any) =>
         a.where.isDefault
@@ -53,15 +71,27 @@ function makePrisma(opts: {
     }),
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
-  return { prisma, stock, movements };
+  return { prisma, stock, movements, itemUpdates };
 }
 
-const item = (productId: string, actualQuantity: number) => ({
-  id: `i-${productId}`,
+const item = (productId: string, actualQuantity: number, state = "RAW") => ({
+  id: `i-${productId}-${state}`,
   productId,
   actualQuantity,
+  state,
   unit: "ud",
 });
+
+// 9 €/kg, 20 % de merma, se guarda limpio.
+const chipiron = {
+  id: "chipiron",
+  name: "Chipirón",
+  storedClean: true,
+  purchasePrice: 9,
+  unitSize: 1,
+  discountPercentage: 0,
+  wastePercentage: 20,
+};
 
 describe("InventoryService.complete", () => {
   it("reparto: lo contado sale de General y entra en el almacén, sin cambiar el total", async () => {
@@ -181,6 +211,125 @@ describe("InventoryService.complete", () => {
     await expect(
       new InventoryService(prisma).complete("t1", "inv"),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe("InventoryService.complete con valor", () => {
+  it("ajuste: sucio y limpio se fijan por separado y el valor queda guardado", async () => {
+    const { prisma, stock, movements, itemUpdates } = makePrisma({
+      inventory: {
+        id: "inv",
+        name: "Inventario Congelador",
+        mode: "ADJUST",
+        warehouse: { id: "w-cong", name: "Congelador" },
+        items: [item("chipiron", 3), item("chipiron", 8, "CLEAN")],
+      },
+      stock: { "chipiron@w-cong": 5 },
+      products: [chipiron],
+    });
+
+    const result = await new InventoryService(prisma).complete("t1", "inv");
+
+    expect(stock).toEqual({
+      "chipiron@w-cong": 3,
+      "chipiron@w-cong#CLEAN": 8,
+    });
+    expect(result.data.totalValue).toBe(117);
+    expect(itemUpdates.map((u) => u.data.value)).toEqual([27, 90]);
+    expect(prisma.inventory.update).toHaveBeenCalledWith({
+      where: { id: "inv" },
+      data: { totalValue: 117 },
+    });
+    expect(movements).toEqual([
+      expect.objectContaining({ quantity: -2, state: "RAW" }),
+      expect.objectContaining({ quantity: 8, state: "CLEAN" }),
+    ]);
+  });
+
+  it("reparto: lo contado limpio sale del sucio de General si allí no hay limpio", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: {
+        id: "inv",
+        name: "Reparto Congelador",
+        mode: "DISTRIBUTE",
+        warehouse: { id: "w-cong", name: "Congelador" },
+        items: [item("chipiron", 8, "CLEAN")],
+      },
+      stock: { "chipiron@w-general": 20 },
+      products: [chipiron],
+    });
+
+    const result = await new InventoryService(prisma).complete("t1", "inv");
+
+    // 8 kg limpios con 20 % de merma salieron de 10 kg sucios.
+    expect(stock).toEqual({
+      "chipiron@w-general": 10,
+      "chipiron@w-cong#CLEAN": 8,
+    });
+    expect(result.data.cleanFromRaw).toEqual(["chipiron"]);
+  });
+
+  it("reparto: si General tiene limpio, sale del limpio", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: {
+        id: "inv",
+        name: "Reparto Congelador",
+        mode: "DISTRIBUTE",
+        warehouse: { id: "w-cong", name: "Congelador" },
+        items: [item("chipiron", 4, "CLEAN")],
+      },
+      stock: { "chipiron@w-general": 20, "chipiron@w-general#CLEAN": 6 },
+      products: [chipiron],
+    });
+
+    await new InventoryService(prisma).complete("t1", "inv");
+
+    expect(stock).toEqual({
+      "chipiron@w-general": 20,
+      "chipiron@w-general#CLEAN": 2,
+      "chipiron@w-cong#CLEAN": 4,
+    });
+  });
+});
+
+describe("InventoryService.setCount", () => {
+  const prismaFor = (product: any) =>
+    ({
+      inventory: {
+        findFirst: jest.fn(async () => ({ id: "inv", status: "PENDING" })),
+      },
+      product: { findFirst: jest.fn(async () => product) },
+      inventoryItem: { upsert: jest.fn(), deleteMany: jest.fn() },
+    }) as any;
+
+  it("guarda lo contado limpio aparte de lo sucio", async () => {
+    const prisma = prismaFor({ ...chipiron, referenceUnit: "kg" });
+    await new InventoryService(prisma).setCount("t1", "inv", "chipiron", {
+      countedQuantity: 8,
+      state: "CLEAN",
+    });
+    expect(prisma.inventoryItem.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          inventoryId_productId_state: {
+            inventoryId: "inv",
+            productId: "chipiron",
+            state: "CLEAN",
+          },
+        },
+      }),
+    );
+  });
+
+  it("no deja contar limpio un artículo sin la marca", async () => {
+    const prisma = prismaFor({ ...chipiron, storedClean: false });
+    await expect(
+      new InventoryService(prisma).setCount("t1", "inv", "chipiron", {
+        countedQuantity: 8,
+        state: "CLEAN",
+      }),
+    ).rejects.toThrow("no está marcado «Puede guardarse limpio»");
+    expect(prisma.inventoryItem.upsert).not.toHaveBeenCalled();
   });
 });
 

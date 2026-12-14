@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api-client';
+import type { StockState } from '@/lib/stock-state';
 
 export type InventoryMode = 'ADJUST' | 'DISTRIBUTE';
 export type InventoryStatus = 'PENDING' | 'COMPLETED';
@@ -18,30 +19,52 @@ export interface InventorySummary {
   completedAt: string | null;
   warehouse: { id: string; name: string };
   _count: { items: number };
+  /** Valor de lo contado, guardado al cerrar; null si está abierto o se cerró antes de valorarse. */
+  totalValue: number | null;
 }
 
-export interface InventoryLine {
-  productId: string;
-  productName: string;
-  unit: string;
+/** Lo contado de un artículo en un estado (sucio o limpio). */
+export interface InventoryCount {
+  state: StockState;
+  /** € por unidad de referencia: el de hoy si está abierto, el guardado si está cerrado. */
+  unitCost: number | null;
   /** Lo que hay ahora en el almacén del inventario. */
   systemQuantity: number;
   /** Reparto: lo que queda en General para traer. Ajuste: igual que systemQuantity. */
   sourceQuantity: number;
   counted: number | null;
   difference: number | null;
+  value: number | null;
+}
+
+export interface InventoryLine {
+  productId: string;
+  productName: string;
+  /** Unidad de referencia: el stock y lo contado se guardan en ella. */
+  unit: string;
+  purchaseFormat: string;
+  /** Unidades de referencia que trae el formato de compra (24 en una caja de 24 latas). */
+  formatSize: number;
+  wastePercentage: number;
+  /** Sucio siempre; limpio también en artículos que pueden guardarse limpios. */
+  counts: InventoryCount[];
 }
 
 export interface InventoryDetail extends Omit<InventorySummary, '_count'> {
   sourceWarehouse: { id: string; name: string } | null;
+  /** Artículos con algo contado. */
   countedCount: number;
+  /** Valor de lo contado hasta ahora. */
+  countedValue: number;
   lines: InventoryLine[];
 }
 
 export interface InventoryCloseResult {
   counted: number;
   changed: number;
+  totalValue: number;
   sourceBelowZero: string[];
+  cleanFromRaw: string[];
 }
 
 const LIST_KEY = ['inventories'];
@@ -77,11 +100,17 @@ export function useInventory(id: string | null) {
     queryClient.invalidateQueries({ queryKey: ['products'] });
   };
   const setCount = useMutation({
-    mutationFn: async (data: { productId: string; countedQuantity: number | null; unit?: string }) =>
+    mutationFn: async (data: {
+      productId: string;
+      state: StockState;
+      countedQuantity: number | null;
+      unit?: string;
+    }) =>
       (
         await apiClient.put(`/v1/almacenes/inventarios/${id}/recuento/${data.productId}`, {
           countedQuantity: data.countedQuantity,
           unit: data.unit,
+          state: data.state,
         })
       ).data,
     onSuccess: () => {
