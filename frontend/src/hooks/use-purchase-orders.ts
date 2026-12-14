@@ -309,19 +309,19 @@ export const ORDER_STATUS_META: Record<
     className: 'bg-[var(--secondary-container)] text-[var(--on-surface)]',
   },
   ENVIADO: {
-    // Verde: pedido ya enviado al proveedor; distinto tono de RECIBIDO para no confundirlos.
+    // Verde: pedido ya enviado al proveedor; solo borde, para no confundirlo con RECIBIDO.
     label: 'Enviado',
-    className: 'bg-emerald-100 text-emerald-800',
+    className: 'border border-success/40 text-success',
   },
   RECIBIDO_PARCIAL: {
     // Ámbar: señala desfase (recibido no coincide con lo pedido) sin ser un error bloqueante.
     label: 'Recibido parcial',
-    className: 'bg-amber-100 text-amber-800',
+    className: 'bg-warning/10 text-warning',
   },
   RECIBIDO: {
     // Verde: recepción completa sin discrepancias, distinguible de "parcial".
     label: 'Recibido',
-    className: 'bg-green-100 text-green-800',
+    className: 'bg-success/10 text-success',
   },
   CANCELADO: {
     label: 'Cancelado',

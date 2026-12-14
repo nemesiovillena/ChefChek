@@ -87,7 +87,7 @@ export function DeliveryReturnsForm({
       <button
         type="button"
         onClick={() => onOpenChange(true)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-amber-400 px-3 py-3 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950/40"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-warning/30 px-3 py-3 text-left text-sm font-medium text-warning hover:bg-warning/10"
       >
         <span className="flex items-center gap-2">
           <Undo2 className="h-4 w-4" />
@@ -99,9 +99,9 @@ export function DeliveryReturnsForm({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border-2 border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/40">
+    <div className="space-y-3 rounded-lg border-2 border-warning/30 bg-warning/10 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
+        <span className="flex items-center gap-2 text-sm font-semibold text-warning">
           <Undo2 className="h-4 w-4" />
           Devuelto al repartidor
         </span>
@@ -111,7 +111,7 @@ export function DeliveryReturnsForm({
             onChange([emptyReturnDraft()]);
             onOpenChange(false);
           }}
-          className="text-xs text-amber-800 underline dark:text-amber-300"
+          className="text-xs text-warning underline"
         >
           No hubo devolución
         </button>
@@ -210,7 +210,7 @@ export function DeliveryReturnsForm({
       <button
         type="button"
         onClick={() => onChange([...drafts, emptyReturnDraft()])}
-        className="flex items-center gap-1 text-sm font-medium text-amber-800 dark:text-amber-300"
+        className="flex items-center gap-1 text-sm font-medium text-warning"
       >
         <Plus className="h-4 w-4" />
         Añadir otra devolución

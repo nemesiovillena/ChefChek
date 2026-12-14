@@ -2,7 +2,7 @@
 
 import { ChevronRight, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Supplier } from '@/hooks/use-suppliers';
+import { useSuppliersPriceTrends, type Supplier, type SupplierPriceTrend } from '@/hooks/use-suppliers';
 import { SupplierPriceTrendBadge } from '@/app/dashboard/articulos/components/supplier-price-trend-badge';
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
 }
 
 export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onOpenFicha, isToggling, isDeleting }: Props) {
+  // Una sola petición para toda la tabla, no una por fila.
+  const { data: trends, isLoading: trendsLoading } = useSuppliersPriceTrends();
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--outline-variant)]">
       <table className="w-full text-sm">
@@ -23,10 +25,10 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
           <tr>
             <th className="w-8 px-2 py-3" />
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Nombre</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Contacto</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Teléfono</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Contacto</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Teléfono</th>
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Estado</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Tendencia</th>
+            <th className="max-md:hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Tendencia</th>
             <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Acciones</th>
           </tr>
         </thead>
@@ -35,6 +37,8 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
             <SupplierRow
               key={supplier.id}
               supplier={supplier}
+              trend={trends?.[supplier.id]}
+              trendLoading={trendsLoading}
               onOpenFicha={() => onOpenFicha(supplier.id, supplier.name)}
               onToggleActive={() => onToggleActive(supplier)}
               onEdit={() => onEdit(supplier)}
@@ -51,6 +55,8 @@ export function SupplierTable({ suppliers, onEdit, onDelete, onToggleActive, onO
 
 function SupplierRow({
   supplier,
+  trend,
+  trendLoading,
   onOpenFicha,
   onToggleActive,
   onEdit,
@@ -59,6 +65,8 @@ function SupplierRow({
   isDeleting,
 }: {
   supplier: Supplier;
+  trend: SupplierPriceTrend | undefined;
+  trendLoading: boolean;
   onOpenFicha: () => void;
   onToggleActive: () => void;
   onEdit: () => void;
@@ -85,17 +93,17 @@ function SupplierRow({
               href={supplier.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-[var(--primary)] hover:underline"
+              className="inline-flex min-h-6 items-center text-xs text-[var(--primary)] hover:underline"
             >
               Web ↗
             </a>
           )}
         </td>
-        <td className="px-4 py-3 text-[var(--on-surface-variant)]">
+        <td className="px-4 py-3 text-[var(--on-surface-variant)] max-md:hidden">
           {supplier.contactPerson || '—'}
           {supplier.email && <p className="text-xs text-[var(--on-surface-variant)]">{supplier.email}</p>}
         </td>
-        <td className="px-4 py-3 text-[var(--on-surface-variant)]">{supplier.phone || supplier.whatsapp || '—'}</td>
+        <td className="px-4 py-3 text-[var(--on-surface-variant)] max-md:hidden">{supplier.phone || supplier.whatsapp || '—'}</td>
         <td className="px-4 py-3">
           <button
             onClick={onToggleActive}
@@ -116,8 +124,8 @@ function SupplierRow({
             )}
           </button>
         </td>
-        <td className="px-4 py-3">
-          <SupplierPriceTrendBadge supplierId={supplier.id} />
+        <td className="px-4 py-3 max-md:hidden">
+          <SupplierPriceTrendBadge trend={trend} isLoading={trendLoading} />
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center justify-end gap-1.5">

@@ -108,7 +108,7 @@ function MeasureForm({
           Cancelar
         </Button>
       </div>
-      {error && <p className="text-sm text-red-600 md:col-span-5">{error}</p>}
+      {error && <p className="text-sm text-error md:col-span-5">{error}</p>}
     </form>
   );
 }
@@ -173,8 +173,8 @@ export function CuinerServingMeasuresTab() {
         />
       )}
 
-      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />}
+      {error && <p className="text-sm text-error">{error.message}</p>}
 
       {data && (
         <ul className="divide-y divide-line-soft">

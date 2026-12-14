@@ -185,7 +185,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Top Navigation Shell */}
       <header className="viewport-anchored fixed top-0 w-full z-50 bg-surface-container flex justify-between items-center px-4 2xl:px-margin-desktop h-stack-xl border-b border-border">
         <div className="flex items-center gap-gutter">
-          <h1 className="font-display text-display tracking-tight text-primary uppercase cursor-pointer" onClick={() => router.push('/dashboard')}>CHEFCHEK</h1>
+          {/* Logo como enlace, no como h1: el h1 de cada pantalla es su título. */}
+          <Link href="/dashboard" className="font-display text-display tracking-tight text-primary uppercase">CHEFCHEK</Link>
         </div>
         <div className="hidden md:flex items-center gap-3 2xl:gap-stack-lg ml-3 2xl:ml-gutter">
           {visibleGroups.map((group) => (
@@ -355,9 +356,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main content wrapper with bottom padding on mobile to clear fixed bottom nav */}
       {/* Con el asistente, más hueco abajo en móvil: su botón flotante no tapa lo último de la página. */}
-      <div className={`pt-16 md:pb-8 min-h-screen ${showAssistant ? 'pb-40' : 'pb-28'}`}>
+      <main className={`pt-16 md:pb-8 min-h-screen ${showAssistant ? 'pb-40' : 'pb-28'}`}>
         {children}
-      </div>
+      </main>
 
       {/* Mobile "Más" Menu Overlay & Drawer */}
       {showMobileMenu && (

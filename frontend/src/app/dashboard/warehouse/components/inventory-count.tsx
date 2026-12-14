@@ -11,8 +11,9 @@ import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
 import { MODE_LABEL, useInventory, type InventoryLine } from '@/hooks/use-inventory';
 import ProductCombobox from '@/app/dashboard/recipes/components/product-combobox';
+import { formatQuantity } from '@/lib/utils';
 
-const fmt = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
+const fmt = formatQuantity;
 const parseQty = (raw: string) => {
   const t = raw.trim().replace(',', '.');
   if (t === '') return null;
@@ -217,7 +218,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
                   {savingId === line.productId ? (
                     <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                   ) : line.counted !== null ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
+                    <Check className="h-4 w-4 text-success" />
                   ) : null}
                 </span>
               </div>

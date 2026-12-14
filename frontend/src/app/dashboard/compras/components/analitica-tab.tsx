@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { BarChart3, Download, Loader2 } from 'lucide-react';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatPercent } from '@/lib/utils';
 import { useCompraSupplierOptions } from '@/hooks/use-purchase-lists';
 import { useLocations } from '@/hooks/use-locations';
 import {
@@ -162,7 +162,7 @@ function TopSpendBlock({ filters }: { filters: AnalyticsFilters }) {
               <li key={r.productId} className="flex items-center justify-between py-1.5">
                 <span className="truncate text-[var(--on-surface)]">{r.productName}</span>
                 <span className="shrink-0 text-[var(--on-surface-variant)]">
-                  {formatEuro(r.spend)} · {r.percent.toFixed(1)}% · acum. {r.cumulativePercent.toFixed(1)}%
+                  {formatEuro(r.spend)} · {formatPercent(r.percent)} · acum. {formatPercent(r.cumulativePercent)}
                 </span>
               </li>
             ))}
@@ -235,7 +235,7 @@ function BySupplierBlock({ filters }: { filters: AnalyticsFilters }) {
                     {formatEuro(r.averageTicket)}
                   </td>
                   <td className="py-2 text-right text-[var(--on-surface-variant)]">
-                    {r.averageLeadTimeDays != null ? `${r.averageLeadTimeDays.toFixed(1)} días` : '—'}
+                    {r.averageLeadTimeDays != null ? `${r.averageLeadTimeDays.toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : '—'}
                   </td>
                 </tr>
               ))}
@@ -288,7 +288,7 @@ function DeviationsBlock({ filters }: { filters: AnalyticsFilters }) {
               />
               <Tooltip
                 formatter={(value, name) =>
-                  name === 'averageDeviationPercent' ? [`${Number(value).toFixed(1)}%`, 'Desviación media'] : [value, 'Nº']
+                  name === 'averageDeviationPercent' ? [formatPercent(Number(value)), 'Desviación media'] : [value, 'Nº']
                 }
                 contentStyle={{ fontSize: 12, borderRadius: 8 }}
               />

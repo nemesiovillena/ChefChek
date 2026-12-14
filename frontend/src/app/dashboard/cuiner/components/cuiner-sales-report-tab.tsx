@@ -177,7 +177,7 @@ export function CuinerSalesReportTab({ endpoint }: { endpoint?: string } = {}) {
         </p>
       )}
       {report.data && report.data.missingAmounts > 0 && (
-        <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           {report.data.missingAmounts} líneas de venta aún no tienen importe: cuentan unidades pero no euros hasta que el conector
           las complete.
@@ -211,7 +211,7 @@ export function CuinerSalesReportTab({ endpoint }: { endpoint?: string } = {}) {
       )}
 
       {report.isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-muted-foreground" />}
-      {report.error && <p className="text-sm text-red-600">{report.error.message}</p>}
+      {report.error && <p className="text-sm text-error">{report.error.message}</p>}
       {report.data && shown && (
         <div className={report.isFetching ? 'opacity-60 transition-opacity' : ''}>
           <CuinerSalesReportTable

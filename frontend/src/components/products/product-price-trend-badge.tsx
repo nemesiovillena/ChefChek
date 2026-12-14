@@ -1,7 +1,7 @@
 'use client';
 
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatEuro, formatPercent } from '@/lib/utils';
 import {
   Dialog,
   DialogTrigger,
@@ -98,15 +98,14 @@ export function ProductPriceTrendBadge({
     <Dialog>
       <DialogTrigger
         type="button"
-        title={`${canNormalize ? 'Precio ref. anterior' : 'Precio anterior'}: ${previous.toFixed(2)} € (${dateLabel}). Clic para ver el historial`}
+        title={`${canNormalize ? 'Precio ref. anterior' : 'Precio anterior'}: ${formatEuro(previous)} (${dateLabel}). Clic para ver el historial`}
         className={cn(
           'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          isUp ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700',
+          isUp ? 'bg-error/10 text-error' : 'bg-success/10 text-success',
         )}
       >
         {isUp ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-        {isUp ? '+' : ''}
-        {pct.toFixed(1)}%
+        {formatPercent(pct, 1, true)}
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>

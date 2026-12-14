@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
 import { useWarehouse } from '@/hooks/use-warehouse';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -37,6 +40,7 @@ import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
+import { formatQuantity, formatShortDate } from '@/lib/utils';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
@@ -65,7 +69,10 @@ export default function WarehousePage() {
   const searchParams = useSearchParams();
   const { data: pendingUnitReview = 0 } = useStockUnitReviewCount();
   const tabIndex = TAB_IDS.indexOf(searchParams.get('tab') as (typeof TAB_IDS)[number]);
-  const currentStep = tabIndex === -1 ? 0 : tabIndex;
+  // Con un solo almacén la pestaña Almacenes es casi una tarjeta vacía: sin
+  // pestaña en la URL se abre directamente en Movimientos.
+  const defaultStep = warehouses.length === 1 ? TAB_IDS.indexOf('movimientos') : 0;
+  const currentStep = tabIndex === -1 ? defaultStep : tabIndex;
   const setCurrentStep = (index: number) =>
     router.replace(`/dashboard/warehouse?tab=${TAB_IDS[index]}`, { scroll: false });
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
@@ -97,7 +104,7 @@ export default function WarehousePage() {
     { title: 'Almacenes', icon: Warehouse },
     { title: 'Movimientos', icon: Package },
     { title: 'Inventarios', icon: ClipboardList },
-    { title: 'Revisar', icon: Scale },
+    { title: 'Revisar unidades', icon: Scale },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -150,7 +157,7 @@ export default function WarehousePage() {
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Gestión de Almacenes</h2>
+              <h2 className="text-lg font-semibold text-text-strong">Almacenes</h2>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
@@ -158,7 +165,7 @@ export default function WarehousePage() {
                 </Button>
                 <Button onClick={() => setIsCreateWarehouseModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Nuevo Almacén
+                  Nuevo almacén
                 </Button>
               </div>
             </div>
@@ -166,7 +173,7 @@ export default function WarehousePage() {
             {isCreateWarehouseModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Crear Nuevo Almacén</CardTitle>
+                  <CardTitle>Crear Nuevo almacén</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -191,7 +198,7 @@ export default function WarehousePage() {
                     </Button>
                     <Button onClick={handleCreateWarehouse} disabled={isCreating}>
                       {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      Crear Almacén
+                      Crear almacén
                     </Button>
                   </div>
                 </CardContent>
@@ -222,7 +229,7 @@ export default function WarehousePage() {
                       </p>
                       <Button onClick={() => setIsCreateWarehouseModalOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
-                        Crear Primer Almacén
+                        Crear el primer almacén
                       </Button>
                     </Card>
                   ) : (
@@ -233,8 +240,8 @@ export default function WarehousePage() {
                             <div
                               className={`w-12 h-12 rounded-lg flex items-center justify-center ${
                                 warehouse.isActive
-                                  ? 'bg-green-500/10 text-green-500'
-                                  : 'bg-gray-500/10 text-text-muted'
+                                  ? 'bg-success/10 text-success'
+                                  : 'bg-surface-subtle text-text-muted'
                               }`}
                             >
                               <Warehouse className="h-6 w-6" />
@@ -266,7 +273,7 @@ export default function WarehousePage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <CheckCircle className="h-4 w-4" />
-                                  <span>Creado: {new Date(warehouse.createdAt).toLocaleDateString()}</span>
+                                  <span>Creado: {formatShortDate(warehouse.createdAt)}</span>
                                 </div>
                               </div>
                             </div>
@@ -301,7 +308,7 @@ export default function WarehousePage() {
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Movimientos de Stock</h2>
+              <h2 className="text-lg font-semibold text-text-strong">Movimientos de stock</h2>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => refetch()}>
                   <RefreshCw className="mr-2 h-4 w-4" />
@@ -315,7 +322,7 @@ export default function WarehousePage() {
                 )}
                 <Button onClick={() => setIsMovementModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Nuevo Movimiento
+                  Nuevo movimiento
                 </Button>
               </div>
             </div>
@@ -432,7 +439,7 @@ export default function WarehousePage() {
                     </Button>
                     <Button onClick={handleCreateStockMovement} disabled={isCreating}>
                       {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      Registrar Movimiento
+                      Registrar movimiento
                     </Button>
                   </div>
                 </CardContent>
@@ -456,12 +463,12 @@ export default function WarehousePage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Almacén</TableHead>
+                      <TableHead className="max-md:hidden">Fecha</TableHead>
+                      <TableHead className="max-md:hidden">Almacén</TableHead>
                       <TableHead>Producto</TableHead>
                       <TableHead>Tipo</TableHead>
                       <TableHead>Cantidad</TableHead>
-                      <TableHead>Razón</TableHead>
+                      <TableHead className="max-md:hidden">Razón</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -477,24 +484,28 @@ export default function WarehousePage() {
                     ) : (
                       stockMovements.map((movement) => (
                         <TableRow key={movement.id}>
-                          <TableCell>
-                            {new Date(movement.createdAt).toLocaleString()}
+                          <TableCell className="max-md:hidden">
+                            {new Date(movement.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="max-md:hidden">
                             {movement.warehouse?.name || 'Sin almacén específico'}
                           </TableCell>
-                          <TableCell>
-                            {movement.product?.name || 'Desconocido'}
+                          <TableCell className="max-md:max-w-44">
+                            <span className="block max-md:truncate">{movement.product?.name || 'Desconocido'}</span>
+                            {/* En el móvil la fecha va bajo el producto: no caben las 6 columnas. */}
+                            <span className="block text-xs text-text-muted md:hidden">
+                              {new Date(movement.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
                           </TableCell>
                           <TableCell>
                             <Badge
                               variant={movement.type === 'ENTRANCE' ? 'default' : 'destructive'}
                               className={
                                 movement.type === 'ENTRANCE'
-                                  ? 'bg-green-500'
+                                  ? 'bg-success/10 text-success'
                                   : movement.type === 'EXIT'
-                                    ? 'bg-red-500'
-                                    : 'bg-amber-500'
+                                    ? 'bg-error/10 text-error'
+                                    : 'bg-warning/10 text-warning'
                               }
                             >
                               {movement.type === 'ENTRANCE' ? (
@@ -516,10 +527,13 @@ export default function WarehousePage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            {movement.quantity} {movement.unit}
+                            {formatQuantity(Number(movement.quantity))} {movement.unit}
                             {movement.state === 'CLEAN' && <span className="text-text-muted"> · limpio</span>}
                           </TableCell>
-                          <TableCell>{movement.reason || '-'}</TableCell>
+                          <TableCell className="max-md:hidden">
+                            {/* El servidor añade el id interno del albarán entre paréntesis: no dice nada a quien lo lee. */}
+                            {movement.reason?.replace(/\s*\([a-z0-9]{20,}\)/g, '') || '—'}
+                          </TableCell>
                         </TableRow>
                       ))
                     )}
@@ -542,44 +556,22 @@ export default function WarehousePage() {
   };
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Almacenes e inventario</h1>
-        <p className="text-muted-foreground mt-1">
-          Almacenes, movimientos y traspasos de stock, e inventarios
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader title="Almacenes e inventario" subtitle="Almacenes, movimientos y traspasos de stock, e inventarios." className="mb-6" />
 
-      <div role="tablist" aria-label="Secciones" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line-soft">
-        {steps.map((step, index) => {
-          const active = currentStep === index;
-          return (
-            <button
-              key={step.title}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setCurrentStep(index)}
-              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors ${
-                active
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-text-muted hover:border-line hover:text-text-default'
-              }`}
-            >
-              {/* Sin icono en móvil: así caben las pestañas. */}
-              <step.icon className="hidden sm:block h-4 w-4" />
-              {step.title}
-              {index === 3 && pendingUnitReview > 0 && (
-                <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs text-warning">
-                  {pendingUnitReview}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <SectionTabs
+        label="Secciones de almacenes"
+        tabs={steps.map((step, index) => ({
+          id: TAB_IDS[index],
+          label: step.title,
+          icon: step.icon,
+          count: index === 3 ? pendingUnitReview : undefined,
+        }))}
+        active={TAB_IDS[currentStep]}
+        onChange={(id) => setCurrentStep(TAB_IDS.indexOf(id))}
+      />
 
       <div>{renderStepContent()}</div>
-    </div>
+    </PageContainer>
   );
 }

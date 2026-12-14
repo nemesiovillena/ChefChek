@@ -52,8 +52,8 @@ export function CuinerSalesTab() {
     }
   }
 
-  if (isLoading) return <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />;
-  if (error) return <p className="text-sm text-red-600">{error.message}</p>;
+  if (isLoading) return <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />;
+  if (error) return <p className="text-sm text-error">{error.message}</p>;
   if (!data) return null;
 
   const nothingPending = data.pendingLines === 0;
@@ -88,7 +88,7 @@ export function CuinerSalesTab() {
       </div>
 
       {data.warnings.map((w) => (
-        <p key={w} className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+        <p key={w} className="flex items-start gap-2 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {w}
         </p>
       ))}
@@ -101,7 +101,7 @@ export function CuinerSalesTab() {
             {data.consumption.map((c) => (
               <li key={c.productId} className="flex justify-between gap-3 py-2">
                 <span>{c.name}</span>
-                <span className={`font-mono ${c.formats < 0 ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+                <span className={`font-mono ${c.formats < 0 ? 'text-success' : ''}`}>
                   {c.formats < 0 ? `+${fmtQty(-c.formats)}` : `−${fmtQty(c.formats)}`}
                 </span>
               </li>

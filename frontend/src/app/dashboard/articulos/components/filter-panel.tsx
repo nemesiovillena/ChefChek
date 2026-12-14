@@ -79,9 +79,9 @@ export default function FilterPanel({
           <div className="flex gap-1.5">
             {[
               { value: 'all' as const, label: 'Todos', color: 'bg-surface-subtle text-text-soft', dot: '' },
-              { value: 'ok' as const, label: 'OK', color: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
-              { value: 'low' as const, label: 'Bajo', color: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
-              { value: 'empty' as const, label: 'Agotado', color: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
+              { value: 'ok' as const, label: 'OK', color: 'bg-success/10 text-success', dot: 'bg-success' },
+              { value: 'low' as const, label: 'Bajo', color: 'bg-warning/10 text-warning', dot: 'bg-warning' },
+              { value: 'empty' as const, label: 'Agotado', color: 'bg-error/10 text-error', dot: 'bg-error' },
             ].map((opt) => (
               <button
                 key={opt.value}

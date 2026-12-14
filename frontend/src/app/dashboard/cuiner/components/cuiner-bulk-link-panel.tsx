@@ -57,7 +57,7 @@ function GroupProductPicker({
           <li key={p.id}>
             <button
               type="button"
-              className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60 dark:hover:bg-zinc-800"
+              className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60"
               onClick={() =>
                 onPick({ id: p.id, name: p.name, referenceUnit: p.referenceUnit, categoryName: p.category?.name ?? null, avgUnitWeight: p.avgUnitWeight ?? null })
               }
@@ -67,7 +67,7 @@ function GroupProductPicker({
           </li>
         ))}
       </ul>
-      {products.loading && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
+      {products.loading && <Loader2 className="h-4 w-4 animate-spin text-text-muted" />}
       {!products.loading && search.trim() && products.products.length === 0 && (
         <p className="text-sm text-text-muted">Ningún artículo coincide. Si falta, créalo en Artículos.</p>
       )}
@@ -164,8 +164,8 @@ export function CuinerBulkLinkPanel({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
 
-      {loading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />}
-      {candidates.error && <p className="text-sm text-red-600">{candidates.error.message}</p>}
+      {loading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />}
+      {candidates.error && <p className="text-sm text-error">{candidates.error.message}</p>}
       {!loading && groups.length === 0 && (
         <p className="py-6 text-center text-sm text-text-muted">No quedan platos con medida en el nombre sin enlazar.</p>
       )}
@@ -192,7 +192,7 @@ export function CuinerBulkLinkPanel({ onClose }: { onClose: () => void }) {
                     → <span className="font-medium">{product.name}</span>
                     <span className="text-muted-foreground"> · {product.referenceUnit || 'sin unidad'}</span>
                     {group.suggestedProduct?.id === product.id && !group.exactMatch && (
-                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      <span className="ml-2 rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">
                         revisar
                       </span>
                     )}
@@ -206,7 +206,7 @@ export function CuinerBulkLinkPanel({ onClose }: { onClose: () => void }) {
               </div>
 
               {product && !isMeasurable(product) && (
-                <p className="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
+                <p className="flex items-center gap-1.5 text-sm text-warning">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   «{product.name}» se cuenta en {product.referenceUnit || 'sin unidad'}: cada venta descontaría el artículo entero.
                   Corrige su unidad en Artículos o elige otro.

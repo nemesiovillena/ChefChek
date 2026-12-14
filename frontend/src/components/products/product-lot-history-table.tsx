@@ -18,13 +18,13 @@ export function ProductLotHistoryTable({ productId }: ProductLotHistoryTableProp
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-6">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-red-600">Error al cargar lotes</p>;
+    return <p className="text-sm text-error">Error al cargar lotes</p>;
   }
 
   if (!lots || lots.length === 0) {
@@ -50,13 +50,13 @@ export function ProductLotHistoryTable({ productId }: ProductLotHistoryTableProp
         </thead>
         <tbody>
           {lots.map((entry, i) => (
-            <tr key={`${entry.lotNumber}-${entry.albaranInternalNumber ?? i}`} className="border-b border-gray-100 hover:bg-surface-hover-faint">
+            <tr key={`${entry.lotNumber}-${entry.albaranInternalNumber ?? i}`} className="border-b border-line-soft hover:bg-surface-hover-faint">
               <td className="py-2 px-3 font-medium text-text-strong">
                 <div className="flex items-center gap-1.5">
                   {entry.lotNumber}
                   {entry.source === 'raw_line' && (
                     <span title="Sin registro formal de lote: solo el nº capturado en el albarán">
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-warning" />
                     </span>
                   )}
                 </div>
@@ -73,7 +73,7 @@ export function ProductLotHistoryTable({ productId }: ProductLotHistoryTableProp
                     {entry.albaranNumber || entry.albaranInternalNumber}
                   </span>
                 ) : (
-                  <span className="text-gray-400">—</span>
+                  <span className="text-text-muted">—</span>
                 )}
               </td>
             </tr>

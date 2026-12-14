@@ -4,6 +4,7 @@ import type { ProductStock, WarehouseOption } from '@/hooks/use-products';
 import type { StockLevelDraft } from '@/lib/product-stock';
 import { isCleanStock } from '@/lib/stock-state';
 import type { ProveedorStockFormData } from './tab-proveedor-stock';
+import { formatQuantity } from '@/lib/utils';
 
 interface StockByWarehouseTableProps {
   warehouses: WarehouseOption[];
@@ -15,7 +16,7 @@ interface StockByWarehouseTableProps {
   storedClean?: boolean;
 }
 
-const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
+const formatQty = formatQuantity;
 const EMPTY_LEVEL: StockLevelDraft = { minimumStock: '', maximumStock: '' };
 
 /**
@@ -95,7 +96,7 @@ export default function StockByWarehouseTable({
                 {w.isDefault && <span className="ml-1 text-xs text-text-muted">(predet.)</span>}
                 {showClean && <span className="ml-1 text-xs text-text-muted">· sucio</span>}
               </span>
-              <span className={`text-right text-sm font-mono ${atMin ? 'text-red-600 font-semibold' : ''}`}>
+              <span className={`text-right text-sm font-mono ${atMin ? 'text-error font-semibold' : ''}`}>
                 {formatQty(qty)}
               </span>
               <input
@@ -105,7 +106,7 @@ export default function StockByWarehouseTable({
                 aria-label={`Stock mínimo en ${w.name}`}
                 value={level.minimumStock}
                 onChange={(e) => setLevel(w, 'minimumStock', e.target.value)}
-                className={`${inputClass} ${atMin ? 'border-red-500' : ''}`}
+                className={`${inputClass} ${atMin ? 'border-error' : ''}`}
               />
               <input
                 type="number"

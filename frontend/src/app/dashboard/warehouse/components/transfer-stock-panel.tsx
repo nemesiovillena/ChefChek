@@ -14,6 +14,7 @@ import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/c
 import type { TransferStockData, WarehouseResponse } from '@/hooks/use-warehouse';
 import type { StockState } from '@/lib/stock-state';
 import StockStateChoice from './stock-state-choice';
+import { formatQuantity } from '@/lib/utils';
 
 interface TransferStockPanelProps {
   warehouses: WarehouseResponse[];
@@ -29,7 +30,7 @@ interface StockRow {
   state?: StockState;
 }
 
-const formatQty = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
+const formatQty = formatQuantity;
 
 /**
  * Traspaso de un artículo entre dos almacenes (p. ej. General → Barra). Muestra
@@ -166,7 +167,7 @@ export default function TransferStockPanel({
           <Label>Motivo (opcional)</Label>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reponer barra para el servicio" className="text-base sm:text-sm" />
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-error">{error}</p>}
         <div className="flex gap-2">
           <Button onClick={onClose} variant="outline">
             Cancelar

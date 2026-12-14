@@ -12,6 +12,7 @@ import {
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { LinkExistingAlbaranDialog } from '@/components/albaranes/link-existing-albaran-dialog';
 import { normalizeUnitSymbol } from '@/lib/unit-symbols';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 const euro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
@@ -99,9 +100,9 @@ function arrivalState(line: PurchaseOrderLine, hasAlbaran: boolean): ArrivalStat
 }
 
 const ALBARAN_STATUS_META: Record<string, { label: string; className: string }> = {
-  PENDIENTE: { label: 'Pendiente', className: 'bg-yellow-100 text-yellow-800' },
-  REVISADO: { label: 'Pedido recibido', className: 'bg-blue-100 text-blue-800' },
-  CONFIRMADO: { label: 'Confirmado', className: 'bg-green-100 text-green-800' },
+  PENDIENTE: { label: 'Pendiente', className: 'bg-warning/10 text-warning' },
+  REVISADO: { label: 'Recibido', className: 'bg-surface-variant text-on-surface-variant' },
+  CONFIRMADO: { label: 'Confirmado', className: 'bg-success/10 text-success' },
   ARCHIVADO: { label: 'Archivado', className: 'bg-surface-subtle text-text-default' },
 };
 
@@ -135,12 +136,12 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
           {albaranes.length > 0 ? (
             <Link
               href={`/dashboard/albaranes/${albaranes[0].id}/resumen?returnTo=${encodeURIComponent(`/dashboard/compras/pedidos/${order.id}`)}`}
-              className="flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800 transition hover:bg-green-200"
+              className="flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"
             >
               <CheckCircle2 className="h-3.5 w-3.5" /> Albarán vinculado
             </Link>
           ) : (
-            <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
+            <span className="flex items-center gap-1 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
               <CircleAlert className="h-3.5 w-3.5" /> Sin albarán subido
             </span>
           )}
@@ -181,7 +182,7 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
       {shortfalls.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+          className="flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
         >
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
@@ -271,7 +272,7 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
                         )}
                       </>
                     ) : state.kind === 'missing' ? (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                      <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
                         No ha llegado
                       </span>
                     ) : state.kind === 'pending-confirm' ? (
@@ -336,7 +337,7 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
                     className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-sm text-[var(--on-surface)] transition hover:bg-[var(--surface-container-low)]"
                   >
                     <FileStack className="h-4 w-4 text-[var(--on-surface-variant)]" />
-                    {albaran.albaranNumber || albaran.internalNumber}
+                    {albaranLabel(albaran)}
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusMeta.className}`}>
                       {statusMeta.label}
                     </span>
