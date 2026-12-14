@@ -2432,6 +2432,9 @@ model Inventory {
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   createdBy   String
+  // Valor de lo contado al cerrar (Σ líneas). null en inventarios cerrados
+  // antes de valorarse y en los abiertos.
+  totalValue  Float?
 
   warehouse Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
   tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2454,11 +2457,16 @@ model InventoryItem {
   difference          Float    @default(0)
   condition           String   @default("GOOD") // GOOD, DAMAGED, EXPIRED
   notes               String?
+  // RAW (sucio) o CLEAN (limpio): un artículo puede contarse en los dos.
+  state               String   @default("RAW")
+  // Precio por unidad de referencia y valor, congelados al cerrar.
+  unitCost            Float?
+  value               Float?
   createdAt           DateTime @default(now())
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
-  @@unique([inventoryId, productId])
+  @@unique([inventoryId, productId, state])
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")

@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { PrismaService } from "../../../common/services/prisma.service";
 
 const A4_PORTRAIT: [number, number] = [595.28, 841.89];
@@ -37,20 +37,20 @@ export class SictedMantenimientoPdfService {
       orderBy: { detectedAt: "asc" },
     });
 
-    const doc = new PDFDocument({ size: A4_PORTRAIT, margin: MARGIN });
+    const doc = createPdfDocument({ size: A4_PORTRAIT, margin: MARGIN });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
 
-    doc.font("Helvetica-Bold").fontSize(16).text(`Mantenimiento ${year}`);
+    doc.font(PDF_FONT.bold).fontSize(16).text(`Mantenimiento ${year}`);
     doc
       .moveDown(0.5)
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(12)
       .text("Revisiones realizadas");
     doc.moveDown(0.2);
     for (const r of sictedRecords) {
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .text(
           `${r.performedAt.toISOString().slice(0, 10)} · ${r.plan.title} (${r.asset.name}) · ${r.performedByName}${r.providerName ? ` · ${r.providerName}` : ""}`,
@@ -58,7 +58,7 @@ export class SictedMantenimientoPdfService {
     }
     if (sictedRecords.length === 0) {
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .fillColor("#666")
         .text("Sin revisiones registradas en este periodo.")
@@ -67,7 +67,7 @@ export class SictedMantenimientoPdfService {
 
     doc
       .moveDown(0.8)
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(12)
       .text("Averías y acciones correctivas");
     doc.moveDown(0.2);
@@ -77,7 +77,7 @@ export class SictedMantenimientoPdfService {
           ? `Parte Nº ${inc.partNumber}`
           : "Parte de avería";
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .text(
           `${inc.detectedAt.toISOString().slice(0, 10)} · ${label} (${inc.asset?.name ?? "sin equipo"}) · ${inc.status}${inc.resolvedAt ? ` · resuelta ${inc.resolvedAt.toISOString().slice(0, 10)}` : ""}`,
@@ -85,7 +85,7 @@ export class SictedMantenimientoPdfService {
     }
     if (incidents.length === 0) {
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .fillColor("#666")
         .text("Sin incidencias registradas en este periodo.")
@@ -103,7 +103,7 @@ export class SictedMantenimientoPdfService {
       .digest("hex");
     doc.moveDown(1);
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(7)
       .fillColor("#666")
       .text(

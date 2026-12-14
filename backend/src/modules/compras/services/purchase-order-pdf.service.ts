@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { PurchaseOrderService } from "./purchase-order.service";
 import { PurchaseOrderConfigService } from "./purchase-order-config.service";
@@ -36,7 +36,7 @@ export class PurchaseOrderPdfService {
       },
     });
 
-    const doc = new PDFDocument({
+    const doc = createPdfDocument({
       size: [595.28, 841.89], // A4
       margins: { top: 50, bottom: 50, left: 50, right: 50 },
     });
@@ -47,10 +47,10 @@ export class PurchaseOrderPdfService {
     );
 
     // ── Cabecera ──
-    doc.fontSize(18).font("Helvetica-Bold").text(`Pedido ${order.orderNumber}`);
+    doc.fontSize(18).font(PDF_FONT.bold).text(`Pedido ${order.orderNumber}`);
     doc
       .fontSize(10)
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fillColor("#555555")
       .text(
         `${tenant?.name ?? ""} · ${new Date(order.createdAt).toLocaleDateString("es-ES")}` +
@@ -58,12 +58,8 @@ export class PurchaseOrderPdfService {
       );
     doc.moveDown();
 
-    doc
-      .fillColor("#000000")
-      .fontSize(12)
-      .font("Helvetica-Bold")
-      .text("Proveedor");
-    doc.fontSize(10).font("Helvetica");
+    doc.fillColor("#000000").fontSize(12).font(PDF_FONT.bold).text("Proveedor");
+    doc.fontSize(10).font(PDF_FONT.regular);
     doc.text(supplier?.name ?? "");
     if (supplier?.contactPerson) {
       doc.text(`Att.: ${supplier.contactPerson}`);
@@ -93,7 +89,7 @@ export class PurchaseOrderPdfService {
       },
       bold = false,
     ) => {
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(9);
+      doc.font(bold ? PDF_FONT.bold : PDF_FONT.regular).fontSize(9);
       doc.text(cells.name, cols.name, y, { width: 270 });
       doc.text(cells.qty, cols.qty - 40, y, { width: 60, align: "right" });
       doc.text(cells.unit, cols.unit, y, { width: 60 });
@@ -160,7 +156,7 @@ export class PurchaseOrderPdfService {
       ? toBulletLines(order.additionalItems)
       : [];
     if (additionalItemLines.length) {
-      doc.font("Helvetica").fontSize(9).fillColor("#000000");
+      doc.font(PDF_FONT.regular).fontSize(9).fillColor("#000000");
       for (const line of additionalItemLines) {
         if (y > 770) {
           doc.addPage();
@@ -181,7 +177,7 @@ export class PurchaseOrderPdfService {
       .join("\n\n");
     if (notesText) {
       doc.moveDown(2);
-      doc.font("Helvetica-Oblique").fontSize(9).fillColor("#555555");
+      doc.font(PDF_FONT.italic).fontSize(9).fillColor("#555555");
       doc.text(notesText, left, y + 30, { width: 495 });
     }
 

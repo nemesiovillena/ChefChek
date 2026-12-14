@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { IntegrityResult } from "./integrity.service";
 import { WorkdayReport } from "./report.service";
 
@@ -232,7 +232,11 @@ export class ReportExportService {
 
   /** Un PDF con el registro de cada persona, empezando cada una en página nueva. */
   toPdf(reports: WorkdayReport[], integrity: IntegrityResult): Promise<Buffer> {
-    const doc = new PDFDocument({ size: "A4", margin: 40, bufferPages: true });
+    const doc = createPdfDocument({
+      size: "A4",
+      margin: 40,
+      bufferPages: true,
+    });
     const chunks: Buffer[] = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     const done = new Promise<Buffer>((resolve) =>
@@ -294,11 +298,11 @@ export class ReportExportService {
 
     doc
       .fontSize(14)
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .text("Registro diario de jornada", left, 40);
     doc
       .fontSize(9)
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .text(
         `${report.period.label} · Art. 34.9 del Estatuto de los Trabajadores`,
       );
@@ -306,9 +310,9 @@ export class ReportExportService {
 
     const field = (label: string, value: string | null) =>
       doc
-        .font("Helvetica-Bold")
+        .font(PDF_FONT.bold)
         .text(`${label}: `, { continued: true })
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .text(value || "—");
     field(
       "Empresa",
@@ -356,7 +360,7 @@ export class ReportExportService {
       { title: "Observaciones", width: width - 342 },
     ];
     const drawRow = (cells: string[], bold = false) => {
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8.5);
+      doc.font(bold ? PDF_FONT.bold : PDF_FONT.regular).fontSize(8.5);
       const heights = cells.map((cell, i) =>
         doc.heightOfString(cell, { width: cols[i].width - 6 }),
       );
@@ -426,8 +430,8 @@ export class ReportExportService {
     if (report.corrections.length > 0) {
       doc.moveDown(0.6);
       ensure(40);
-      doc.font("Helvetica-Bold").text(`Correcciones ${report.period.ofThe}`);
-      doc.font("Helvetica").fontSize(8);
+      doc.font(PDF_FONT.bold).text(`Correcciones ${report.period.ofThe}`);
+      doc.font(PDF_FONT.regular).fontSize(8);
       for (const c of report.corrections) {
         const what =
           c.type && c.occurredAt
@@ -446,7 +450,7 @@ export class ReportExportService {
     doc.moveDown(0.8);
     ensure(90);
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(8.5)
       .text(
         report.approval

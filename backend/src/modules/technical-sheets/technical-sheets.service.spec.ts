@@ -44,7 +44,7 @@ describe("TechnicalSheetsService", () => {
     styles: {
       primaryColor: "#1f2937",
       secondaryColor: "#6b7280",
-      fontFamily: "Helvetica",
+      fontFamily: "Geist",
       fontSize: 12,
       headerFontSize: 18,
       lineWidth: 1,

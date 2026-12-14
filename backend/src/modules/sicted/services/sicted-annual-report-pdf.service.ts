@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import {
   SictedAnnualReportService,
   SictedAnnualReport,
@@ -20,17 +20,17 @@ export class SictedAnnualReportPdfService {
   async generate(tenantId: string, year: number): Promise<Buffer> {
     const report = await this.aggregator.aggregate(tenantId, year);
 
-    const doc = new PDFDocument({ size: A4_PORTRAIT, margin: MARGIN });
+    const doc = createPdfDocument({ size: A4_PORTRAIT, margin: MARGIN });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
 
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(16)
       .text(`Informe anual de calidad ${year}`);
     doc
       .moveDown(0.3)
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(8)
       .fillColor("#666")
       .text(
@@ -122,7 +122,7 @@ export class SictedAnnualReportPdfService {
 
     doc
       .moveDown(1)
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(7)
       .fillColor("#666")
       .text(`Generado el ${new Date().toISOString()}`);
@@ -133,18 +133,18 @@ export class SictedAnnualReportPdfService {
   }
 
   private section(doc: PDFKit.PDFDocument, title: string, body: () => void) {
-    doc.moveDown(0.8).font("Helvetica-Bold").fontSize(12).text(title);
+    doc.moveDown(0.8).font(PDF_FONT.bold).fontSize(12).text(title);
     doc.moveDown(0.2);
     body();
   }
 
   private line(doc: PDFKit.PDFDocument, text: string) {
-    doc.font("Helvetica").fontSize(8).text(text);
+    doc.font(PDF_FONT.regular).fontSize(8).text(text);
   }
 
   private empty(doc: PDFKit.PDFDocument, text: string) {
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(8)
       .fillColor("#666")
       .text(text)
