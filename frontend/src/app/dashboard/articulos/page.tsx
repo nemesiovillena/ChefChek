@@ -677,43 +677,10 @@ export default function ArticulosPage() {
           <>
           {/* Chained Filters */}
           <div className="bg-surface-raised border border-line-soft shadow rounded-lg p-4 mb-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-4">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
                 <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  disabled={
-                    !searchTerm &&
-                    !selectedParentCategory &&
-                    !selectedSubcategory &&
-                    !selectedSupplier &&
-                    dateFilterType === 'createdAt' &&
-                    !startDate &&
-                    !endDate
-                  }
-                  onClick={() => {
-                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                    setSearchTerm('');
-                    setDebouncedSearch('');
-                    setSelectedParentCategory('');
-                    setSelectedSubcategory('');
-                    setSelectedSupplier('');
-                    setDateFilterType('createdAt');
-                    setStartDate('');
-                    setEndDate('');
-                    setPage(1);
-                  }}
-                  className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
-                    disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
-                    enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
-                    enabled:cursor-pointer"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Limpiar filtros
-                </button>
               </div>
               <div>
                 <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
@@ -757,6 +724,39 @@ export default function ArticulosPage() {
                     </button>
                   )}
                 </div>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  disabled={
+                    !searchTerm &&
+                    !selectedParentCategory &&
+                    !selectedSubcategory &&
+                    !selectedSupplier &&
+                    dateFilterType === 'createdAt' &&
+                    !startDate &&
+                    !endDate
+                  }
+                  onClick={() => {
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                    setSearchTerm('');
+                    setDebouncedSearch('');
+                    setSelectedParentCategory('');
+                    setSelectedSubcategory('');
+                    setSelectedSupplier('');
+                    setDateFilterType('createdAt');
+                    setStartDate('');
+                    setEndDate('');
+                    setPage(1);
+                  }}
+                  className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
+                    disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
+                    enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
+                    enabled:cursor-pointer"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Limpiar filtros
+                </button>
               </div>
             </div>
           </div>
@@ -825,7 +825,7 @@ export default function ArticulosPage() {
                 <thead className={theadClass}>
                   <tr>
                     {canManageArticles && (
-                      <th className="w-10 px-3 py-3">
+                      <th className="w-8 py-3 pl-3 pr-0">
                         <input
                           type="checkbox"
                           aria-label="Seleccionar todos los artículos de esta página"
@@ -862,7 +862,7 @@ export default function ArticulosPage() {
                       return (
                         <tr key={product.id} className={trHoverClass}>
                           {canManageArticles && (
-                            <td className="px-3 py-2">
+                            <td className="py-2 pl-3 pr-0">
                               <input
                                 type="checkbox"
                                 aria-label={`Seleccionar ${product.name}`}
@@ -879,7 +879,7 @@ export default function ArticulosPage() {
                               />
                             </td>
                           )}
-                          <td className="px-3 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
+                          <td className="px-2 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
                           <td className="px-3 py-3 max-w-[190px]">
                             <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
                           </td>

@@ -40,7 +40,7 @@ import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
-import { formatShortDate } from '@/lib/utils';
+import { formatQuantity, formatShortDate } from '@/lib/utils';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
@@ -498,10 +498,10 @@ export default function WarehousePage() {
                               variant={movement.type === 'ENTRANCE' ? 'default' : 'destructive'}
                               className={
                                 movement.type === 'ENTRANCE'
-                                  ? 'bg-success'
+                                  ? 'bg-success/10 text-success'
                                   : movement.type === 'EXIT'
-                                    ? 'bg-error'
-                                    : 'bg-warning'
+                                    ? 'bg-error/10 text-error'
+                                    : 'bg-warning/10 text-warning'
                               }
                             >
                               {movement.type === 'ENTRANCE' ? (
@@ -523,10 +523,13 @@ export default function WarehousePage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            {movement.quantity} {movement.unit}
+                            {formatQuantity(Number(movement.quantity))} {movement.unit}
                             {movement.state === 'CLEAN' && <span className="text-text-muted"> · limpio</span>}
                           </TableCell>
-                          <TableCell>{movement.reason || '-'}</TableCell>
+                          <TableCell>
+                            {/* El servidor añade el id interno del albarán entre paréntesis: no dice nada a quien lo lee. */}
+                            {movement.reason?.replace(/\s*\([a-z0-9]{20,}\)/g, '') || '—'}
+                          </TableCell>
                         </TableRow>
                       ))
                     )}

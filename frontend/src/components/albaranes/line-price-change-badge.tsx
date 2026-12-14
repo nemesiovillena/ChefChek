@@ -1,7 +1,7 @@
 'use client';
 
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatEuro, formatPercent } from '@/lib/utils';
 import { referencePriceChanged } from '@/hooks/use-products';
 
 interface LinePriceChangeBadgeProps {
@@ -32,15 +32,14 @@ export function LinePriceChangeBadge({
 
   return (
     <span
-      title={`Precio vigente: ${previousPrice.toFixed(2)} €`}
+      title={`Precio vigente: ${formatEuro(previousPrice)}`}
       className={cn(
         'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap',
         isUp ? 'bg-error/10 text-error' : 'bg-success/10 text-success',
       )}
     >
       {isUp ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-      {isUp ? '+' : ''}
-      {pct.toFixed(1)}%
+      {formatPercent(pct, 1, true)}
     </span>
   );
 }

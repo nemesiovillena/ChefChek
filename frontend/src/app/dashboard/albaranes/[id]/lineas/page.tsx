@@ -13,6 +13,7 @@ import { confirmLine, rejectLine, updateStatus, updateAlbaran, matchLine as assi
 import { AlbaranReturnsPanel, returnLineIds } from '@/components/albaranes/returns/albaran-returns-panel';
 import { useAlbaranReturns } from '@/hooks/use-albaran-returns';
 import { LineMatchBadge } from '@/components/albaranes/line-match-badge';
+import { formatQuantity } from '@/lib/utils';
 import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
 import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
 import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
@@ -850,7 +851,7 @@ export default function AlbaranLineasPage() {
                             </div>
                           ) : (
                             <>
-                              <span className="font-medium">{line.quantity}</span>
+                              <span className="font-medium">{formatQuantity(Number(line.quantity))}</span>
                               <span className="text-text-muted ml-1">{line.unit}</span>
                             </>
                           )}

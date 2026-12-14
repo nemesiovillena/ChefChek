@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { updateLine } from '@/lib/api-albaran';
 import { Loader2, Pencil } from 'lucide-react';
+import { formatQuantity } from '@/lib/utils';
 
 interface EditableLineCellProps {
   albaranId: string;
@@ -107,7 +108,13 @@ export function EditableLineCell({
           <Loader2 className="h-3 w-3 animate-spin text-text-muted" />
         ) : (
           <>
-            <span>{format ? format(value) : (value ?? '—')}</span>
+            <span>
+              {format
+                ? format(value)
+                : type === 'number' && value != null && value !== ''
+                  ? formatQuantity(Number(value))
+                  : (value ?? '—')}
+            </span>
             {suffix && <span className="text-text-muted">{suffix}</span>}
             <Pencil
               className={`h-3 w-3 transition-opacity group-hover:opacity-100 ${
