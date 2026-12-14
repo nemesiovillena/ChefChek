@@ -1454,8 +1454,8 @@ export class AlbaranesService {
             // La confianza solo es una medida real cuando leyó EasyOCR; la IA
             // no devuelve ninguna, así que no se muestra un porcentaje inventado
             ((document as any).extraction_method === "ai"
-              ? "Importado desde OCR (leído con IA)"
-              : `Importado desde OCR (confianza: ${((document.confidence || 0) * 100).toFixed(0)}%)`) +
+              ? "Leído de la foto"
+              : `Leído de la foto con la lectura básica: revisa las líneas (seguridad ${((document.confidence || 0) * 100).toFixed(0)} %)`) +
             (failedFiles.length > 0
               ? ` Aviso: ${failedFiles.length} de ${files.length} archivo(s) no se pudieron procesar (${failedFiles.map((f) => `${f.filename}: ${f.reason}`).join("; ")}). Revisa si faltan líneas.`
               : ""),

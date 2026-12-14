@@ -2,7 +2,7 @@
 
 import { TrendingUp, TrendingDown, Minus, Loader2 } from 'lucide-react';
 import { useSupplierPriceHistory } from '@/hooks/use-suppliers';
-import { cn, formatEuro } from '@/lib/utils';
+import { cn, formatEuro, formatPercent } from '@/lib/utils';
 
 interface Props {
   supplierId: string;
@@ -39,7 +39,7 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
   const first = sorted[0].averagePrice;
   const last = sorted[sorted.length - 1].averagePrice;
   const diff = last - first;
-  const pct = first > 0 ? ((diff / first) * 100).toFixed(1) : '0';
+  const pct = first > 0 ? (diff / first) * 100 : 0;
   const trendUp = diff > 0;
   const trendDown = diff < 0;
 
@@ -77,17 +77,17 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           {trendUp ? (
-            <TrendingUp className="h-4 w-4 text-red-600" />
+            <TrendingUp className="h-4 w-4 text-error" />
           ) : trendDown ? (
-            <TrendingDown className="h-4 w-4 text-green-600" />
+            <TrendingDown className="h-4 w-4 text-success" />
           ) : (
             <Minus className="h-4 w-4 text-text-soft" />
           )}
           <span className={cn(
             'text-sm font-semibold',
-            trendUp ? 'text-red-700' : trendDown ? 'text-green-700' : 'text-text-default',
+            trendUp ? 'text-error' : trendDown ? 'text-success' : 'text-text-default',
           )}>
-            {trendUp ? '+' : ''}{pct}% en el período
+            {formatPercent(pct, 1, true)} en el período
           </span>
         </div>
         <div className="text-xs text-text-soft font-medium">
@@ -151,11 +151,11 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
                   </td>
                   <td className={cn(
                     'px-3 py-1.5 text-right font-semibold',
-                    change !== null && change > 0 && 'text-red-700',
-                    change !== null && change < 0 && 'text-green-700',
+                    change !== null && change > 0 && 'text-error',
+                    change !== null && change < 0 && 'text-success',
                     (change === null || change === 0) && 'text-text-muted',
                   )}>
-                    {change !== null ? `${change > 0 ? '+' : ''}${change.toFixed(2)}` : '—'}
+                    {change !== null ? `${change > 0 ? '+' : ''}${formatEuro(change)}` : '—'}
                   </td>
                 </tr>
               );

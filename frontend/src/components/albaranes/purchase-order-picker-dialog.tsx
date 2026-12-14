@@ -77,7 +77,7 @@ export function PurchaseOrderPickerDialog({
         </DialogHeader>
 
         {updateError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <div className="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
             {updateError}
           </div>
         )}
@@ -90,10 +90,10 @@ export function PurchaseOrderPickerDialog({
           <ScrollArea className="h-64">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                <Loader2 className="h-6 w-6 animate-spin text-text-muted" />
               </div>
             ) : error ? (
-              <div className="py-8 text-center text-red-600">{error.message}</div>
+              <div className="py-8 text-center text-error">{error.message}</div>
             ) : !orders || orders.length === 0 ? (
               <div className="py-8 text-center text-text-muted">
                 No hay pedidos enviados recientes de este proveedor.

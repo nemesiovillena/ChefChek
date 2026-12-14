@@ -19,7 +19,7 @@ export function SupplierMatchBadge({ hasSupplier, hasOcrData, ocrSupplierName }:
   if (hasSupplier) {
     return (
       <span
-        className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-emerald-700"
+        className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-success"
         title="El sistema reconoció el proveedor automáticamente al escanear el albarán"
       >
         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -30,7 +30,7 @@ export function SupplierMatchBadge({ hasSupplier, hasOcrData, ocrSupplierName }:
 
   return (
     <span
-      className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-amber-700"
+      className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-warning"
       title={
         ocrSupplierName
           ? `El OCR leyó "${ocrSupplierName}" pero no coincide con ningún proveedor guardado.`

@@ -242,7 +242,7 @@ export function CreateProductInline({
           className="h-8 text-sm"
         />
         {duplicateNameMatches.length > 0 && (
-          <div role="status" className="mt-1 flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+          <div role="status" className="mt-1 flex items-start gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1.5 text-xs text-warning">
             <svg className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
             </svg>
@@ -254,7 +254,7 @@ export function CreateProductInline({
                     type="button"
                     onClick={() => handleLinkExisting(m.id)}
                     disabled={linkingId !== null}
-                    className="font-semibold underline decoration-dotted underline-offset-2 hover:text-amber-950 disabled:opacity-50 dark:hover:text-amber-100"
+                    className="font-semibold underline decoration-dotted underline-offset-2 hover:text-warning disabled:opacity-50"
                   >
                     «{m.name}»
                   </button>
@@ -269,7 +269,7 @@ export function CreateProductInline({
             </span>
           </div>
         )}
-        {linkError && <p className="mt-1 text-xs text-red-600">{linkError}</p>}
+        {linkError && <p className="mt-1 text-xs text-error">{linkError}</p>}
       </div>
 
       {/* Campos core idénticos a la pestaña "Formato y Precio" de Artículos,
@@ -284,7 +284,7 @@ export function CreateProductInline({
       />
 
       {lineSubtotal !== null && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs dark:border-blue-900 dark:bg-blue-950/30">
+        <div className="rounded-lg border border-outline-variant bg-surface-variant px-3 py-2 text-xs">
           <div className="text-text-soft">
             Subtotal línea:{' '}
             <span className="font-semibold text-text-strong">
@@ -296,8 +296,8 @@ export function CreateProductInline({
             <div
               className={
                 subtotalMatches
-                  ? 'mt-1 font-medium text-green-700 dark:text-green-400'
-                  : 'mt-1 font-medium text-amber-700 dark:text-amber-400'
+                  ? 'mt-1 font-medium text-success'
+                  : 'mt-1 font-medium text-warning'
               }
             >
               {subtotalMatches
@@ -311,7 +311,7 @@ export function CreateProductInline({
       )}
 
       {error && (
-        <p className="text-xs text-red-600">{error}</p>
+        <p className="text-xs text-error">{error}</p>
       )}
 
       <div className="flex gap-2 pt-1">
@@ -319,7 +319,7 @@ export function CreateProductInline({
           type="submit"
           size="lg"
           disabled={loading}
-          className="flex-1 bg-green-600 text-white hover:bg-green-700"
+          className="flex-1 bg-success text-on-success hover:bg-success/90"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />

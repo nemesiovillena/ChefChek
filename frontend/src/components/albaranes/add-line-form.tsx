@@ -85,7 +85,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
       <p className="text-xs font-medium text-primary">Añadir línea manual</p>
 
       {isConfirmed && (
-        <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+        <div role="status" className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
           El albarán ya está confirmado: la línea nacerá confirmada y se asentará al momento
           (stock si el artículo lo controla y precio del artículo). Si el total se leyó del papel,
           no cambia: ya incluía esta línea.
@@ -111,7 +111,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
           ) : (
             <>
               <div className="relative mt-1">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -123,7 +123,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
                 <div className="mt-1 max-h-40 overflow-y-auto rounded-md border bg-surface-raised shadow-sm">
                   {searching ? (
                     <div className="flex items-center justify-center py-3">
-                      <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                      <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                     </div>
                   ) : products.length === 0 ? (
                     <p className="px-3 py-2 text-xs text-text-muted">
@@ -179,7 +179,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
             </div>
           )}
           {!selectedProduct && duplicateNameMatches.length > 0 && (
-            <div role="status" className="mt-1 flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+            <div role="status" className="mt-1 flex items-start gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1.5 text-xs text-warning">
               <svg className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
@@ -191,7 +191,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
                       key={m.id}
                       type="button"
                       onClick={() => handleSelectProduct({ id: m.id, name: m.name })}
-                      className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-surface-raised px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100 dark:text-amber-200"
+                      className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-surface-raised px-2.5 py-1 font-semibold text-warning hover:bg-warning/10"
                     >
                       <Package className="h-3 w-3 shrink-0" />
                       {m.name}
@@ -271,7 +271,7 @@ export function AddLineForm({ albaranId, albaranStatus, onSuccess, onCancel }: A
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-error">{error}</p>}
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={loading || !description.trim() || (isConfirmed && !selectedProduct)}>

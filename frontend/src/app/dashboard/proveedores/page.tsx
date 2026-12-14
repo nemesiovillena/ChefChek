@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
-import { Truck, Plus, Loader2, Search, X } from 'lucide-react';
+import { Plus, Loader2, Search, X } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
@@ -215,24 +217,20 @@ export default function ProveedoresPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold text-[var(--on-surface)]">
-            <Truck className="h-7 w-7 text-[var(--primary)]" />
-            Proveedores
-          </h1>
-          <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
-            {stats ? `${stats.count} activos de ${list.length} totales` : `${list.length} proveedores`}
-          </p>
-        </div>
-        {canManage && (
-          <Button onClick={handleCreate} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Nuevo proveedor
-          </Button>
-        )}
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Proveedores"
+        className="mb-6"
+        subtitle={stats ? `${stats.count} activos de ${list.length} en total` : `${list.length} proveedores`}
+        actions={
+          canManage && (
+            <Button onClick={handleCreate} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Nuevo proveedor
+            </Button>
+          )
+        }
+      />
 
       <div className="relative mb-6 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--on-surface-variant)]" />
@@ -240,7 +238,8 @@ export default function ProveedoresPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nombre, razón social, CIF, teléfono..."
+          placeholder="Buscar por nombre, razón social, CIF, teléfono…"
+          aria-label="Buscar proveedores"
           className="w-full rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-2 pl-9 pr-9 text-sm text-[var(--on-surface)] outline-none focus:border-[var(--primary)]"
         />
         {search && (
@@ -332,6 +331,6 @@ export default function ProveedoresPage() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
-    </div>
+    </PageContainer>
   );
 }

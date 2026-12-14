@@ -53,6 +53,10 @@ import { RolesGuard } from "../../guards/roles.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
 import { ModuleGuard, RequireModule } from "../../guards/module.guard";
 import {
+  madridDayEnd,
+  madridDayStart,
+} from "../../common/utils/madrid-day.util";
+import {
   SectionAccessGuard,
   RequireSection,
 } from "../../guards/section-access.guard";
@@ -305,13 +309,22 @@ export class ProductsController {
     @Query("limit") limit: string | undefined,
     @Query("productId") productId: string | undefined,
     @Query("supplierId") supplierId: string | undefined,
+    @Query("search") search: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("onlyIncreases") onlyIncreases: string | undefined,
     @Req() req: any,
   ) {
+    // Fechas YYYY-MM-DD en hora de Madrid; «hasta» incluye el día entero.
     return this.productsService.getAllPriceHistory(req.tenantId, {
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 25,
       productId,
       supplierId,
+      search,
+      from: from ? madridDayStart(from) : undefined,
+      to: to ? madridDayEnd(to) : undefined,
+      onlyIncreases: onlyIncreases === "true",
     });
   }
 
@@ -586,6 +599,18 @@ export class ProductsController {
   async getSuppliersStats(@Req() req: any) {
     const tenantId = req.tenantId;
     return this.productsService.getSuppliersStats(tenantId);
+  }
+
+  // Antes de "suppliers/:id": si no, ":id" se quedaría con «price-trends».
+  @Get("suppliers/price-trends")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @RequireSection("proveedores")
+  @ApiOperation({
+    summary: "Tendencia de precio de todos los proveedores (por id)",
+  })
+  @ApiResponse({ status: 200, description: "Mapa proveedor → tendencia" })
+  async getSuppliersPriceTrends(@Req() req: any) {
+    return this.productsService.getSuppliersPriceTrends(req.tenantId);
   }
 
   @Get("suppliers/:id")

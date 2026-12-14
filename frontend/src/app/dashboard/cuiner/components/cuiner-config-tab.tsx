@@ -134,7 +134,7 @@ export function CuinerConfigTab({ status }: { status: CuinerStatus }) {
           </select>
         </label>
         {draft.mode === 'LIVE' && (
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+          <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             En modo real los albaranes enviados se escriben en Cuiner. Revisa antes varios envíos en simulación.
           </p>
@@ -181,7 +181,7 @@ export function CuinerConfigTab({ status }: { status: CuinerStatus }) {
         </div>
         )}
         {token && (
-          <div className="space-y-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950">
+          <div className="space-y-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm">
             <p>Copia este token en el servidor de Cuiner. No se volverá a mostrar.</p>
             <div className="flex gap-2">
               <code className="flex-1 break-all rounded bg-surface-raised p-2 font-mono text-xs">{token}</code>
@@ -203,14 +203,14 @@ function CuinerExportsList() {
   return (
     <section>
       <h3 className="mb-3 font-semibold">Últimos envíos de albaranes</h3>
-      {isLoading && <Loader2 className="h-5 w-5 animate-spin text-gray-400" />}
+      {isLoading && <Loader2 className="h-5 w-5 animate-spin text-text-muted" />}
       <ul className="divide-y divide-line-soft text-sm">
         {(data ?? []).slice(0, 30).map((e) => (
           <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <Link href={`/dashboard/albaranes/${e.albaranId}/resumen`} className="text-primary hover:underline">
               {e.payload?.numdoc || 'Sin número'} · {e.payload?.total?.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
             </Link>
-            <span className={e.status === 'ERROR' ? 'text-red-600' : e.status === 'ENVIADO' ? 'text-emerald-700' : 'text-text-soft'}>
+            <span className={e.status === 'ERROR' ? 'text-error' : e.status === 'ENVIADO' ? 'text-success' : 'text-text-soft'}>
               {CUINER_EXPORT_STATUS_LABELS[e.status]}
               {e.cuinerIdDocsCab ? ` · doc ${e.cuinerIdDocsCab}` : ''}
               {/* Procesado: hora en que el conector lo escribió; pendiente: desde cuándo espera en cola */}
@@ -218,7 +218,7 @@ function CuinerExportsList() {
                 {e.processedAt ? formatDateTime(e.processedAt) : `En cola desde ${formatDateTime(e.requestedAt)}`}
               </span>
             </span>
-            {e.error && <p className="w-full text-xs text-red-600">{e.error}</p>}
+            {e.error && <p className="w-full text-xs text-error">{e.error}</p>}
           </li>
         ))}
         {data?.length === 0 && <li className="py-4 text-text-muted">Todavía no se ha enviado ningún albarán.</li>}

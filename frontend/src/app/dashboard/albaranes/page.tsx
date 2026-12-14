@@ -14,6 +14,9 @@ import { AlbaranCard } from '@/components/albaranes/albaran-card';
 import ManualAlbaranForm from '@/components/albaranes/manual-albaran-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { Input } from '@/components/ui/input';
 import { Loader2, Plus, Search, ChevronLeft, ChevronRight, FileUp, FileText, Archive, X } from 'lucide-react';
 
@@ -108,35 +111,36 @@ export default function AlbaranesPage() {
   if (authLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-on-surface-variant" />
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
-      <div className="mb-6">
-        {/* En móvil el título y los dos botones no caben en una fila: se apilan
-            y los botones se reparten el ancho */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-2">
-          <h1 className="text-3xl font-bold text-text-strong">Albaranes</h1>
-          <div className="flex gap-2">
+    <PageContainer>
+      {/* En móvil el título y los dos botones no caben en una fila: se apilan
+          y los botones se reparten el ancho */}
+      <PageHeader
+        title="Albaranes"
+        subtitle="Albaranes de proveedores: subir, revisar y confirmar la mercancía."
+        className="mb-6"
+        actions={
+          <div className="flex w-full gap-2 sm:w-auto">
             <Button
               variant="outline"
               className="flex-1 sm:flex-none"
               onClick={() => router.push('/dashboard/albaranes/subir')}
             >
               <FileUp className="mr-2 h-4 w-4" />
-              Subir Albarán
+              Subir albarán
             </Button>
             <Button className="flex-1 sm:flex-none" onClick={() => setShowManualModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Nuevo Albarán
+              Nuevo albarán
             </Button>
           </div>
-        </div>
-        <p className="text-text-soft">Gestión de albaranes de proveedores</p>
-      </div>
+        }
+      />
 
       {/* Alta manual de albarán */}
       <Dialog open={showManualModal} onOpenChange={setShowManualModal}>
@@ -156,29 +160,16 @@ export default function AlbaranesPage() {
       </Dialog>
 
       {/* Pestañas: activos vs archivados */}
-      <div role="tablist" className="flex gap-2 border-b border-line-soft mb-2">
-        {(
-          [
-            { key: 'activos', label: 'Activos', icon: FileText },
-            { key: 'archivados', label: 'Archivados', icon: Archive },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            role="tab"
-            aria-selected={activeTab === tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
-              activeTab === tab.key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-text-muted hover:text-text-default hover:border-line'
-            }`}
-          >
-            <tab.icon className="h-4 w-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        label="Albaranes activos o archivados"
+        className="mb-2"
+        tabs={[
+          { id: 'activos', label: 'Activos', icon: FileText },
+          { id: 'archivados', label: 'Archivados', icon: Archive },
+        ]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* Botones de estado: un clic para ver lo que falta por confirmar */}
       {activeTab === 'activos' && (
@@ -208,7 +199,7 @@ export default function AlbaranesPage() {
                     statusView === view.key
                       ? 'bg-primary-foreground/20'
                       : view.key === 'pendientes' && view.count > 0
-                        ? 'bg-amber-500 text-white'
+                        ? 'bg-warning text-on-warning'
                         : 'bg-muted'
                   }`}
                 >
@@ -235,21 +226,21 @@ export default function AlbaranesPage() {
       <div className="bg-surface-raised rounded-xl border border-line-soft shadow-sm p-4 mb-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+            <Input aria-label="Buscar albaranes"
               placeholder="Buscar por nº, proveedor o nota..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
             />
           </div>
-          <Input
+          <Input aria-label="Fecha desde"
             type="date"
             placeholder="Desde"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
           />
-          <Input
+          <Input aria-label="Fecha hasta"
             type="date"
             placeholder="Hasta"
             value={dateTo}
@@ -268,8 +259,9 @@ export default function AlbaranesPage() {
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-          <p className="text-red-800">{error}</p>
+        <div className="bg-error/10 border border-error/30 rounded-lg p-4 mb-6">
+          <p className="text-error">No se pudieron cargar los albaranes. Comprueba la conexión y vuelve a intentarlo.</p>
+          <p className="mt-1 text-xs text-text-muted">Detalle: {error}</p>
           <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
             Reintentar
           </Button>
@@ -279,7 +271,7 @@ export default function AlbaranesPage() {
       {/* Loading State */}
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+          <Loader2 className="h-8 w-8 animate-spin text-on-surface-variant" />
         </div>
       )}
 
@@ -288,9 +280,9 @@ export default function AlbaranesPage() {
         <div className="bg-surface-raised rounded-xl border border-line-soft shadow-sm p-12 text-center">
           <div className="w-16 h-16 rounded-full bg-surface-subtle flex items-center justify-center mx-auto mb-4">
             {activeTab === 'archivados' ? (
-              <Archive className="h-8 w-8 text-gray-400" />
+              <Archive className="h-8 w-8 text-text-muted" />
             ) : (
-              <FileUp className="h-8 w-8 text-gray-400" />
+              <FileUp className="h-8 w-8 text-text-muted" />
             )}
           </div>
           {activeTab === 'archivados' ? (
@@ -304,7 +296,7 @@ export default function AlbaranesPage() {
               <p className="text-text-soft mb-4">Sube tu primer albarán para empezar a gestionarlos</p>
               <Button onClick={() => router.push('/dashboard/albaranes/subir')}>
                 <FileUp className="mr-2 h-4 w-4" />
-                Subir Albarán
+                Subir albarán
               </Button>
             </>
           )}
@@ -348,6 +340,6 @@ export default function AlbaranesPage() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

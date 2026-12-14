@@ -84,11 +84,11 @@ export function CuinerSendCard({ albaranId, confirmed }: { albaranId: string; co
         <CardTitle className="text-lg">Cuiner</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {isLoading && <Loader2 className="h-5 w-5 animate-spin text-gray-400" />}
-        {error && <p className="text-red-600">{error.message}</p>}
+        {isLoading && <Loader2 className="h-5 w-5 animate-spin text-text-muted" />}
+        {error && <p className="text-error">{error.message}</p>}
 
         {existing && (
-          <p className={existing.status === 'ERROR' ? 'text-red-600' : alreadySent ? 'text-emerald-700' : 'text-text-default'}>
+          <p className={existing.status === 'ERROR' ? 'text-error' : alreadySent ? 'text-success' : 'text-text-default'}>
             {CUINER_EXPORT_STATUS_LABELS[existing.status]}
             {existing.cuinerIdDocsCab ? ` (documento ${existing.cuinerIdDocsCab})` : ''}
             {existing.error ? `: ${existing.error}` : ''}
@@ -100,7 +100,7 @@ export function CuinerSendCard({ albaranId, confirmed }: { albaranId: string; co
             <p className="mb-1 font-medium">Falta para poder enviarlo:</p>
             <ul className="space-y-1">
               {preview.problems.map((p) => (
-                <li key={p} className="flex items-start gap-1.5 text-red-700 dark:text-red-400">
+                <li key={p} className="flex items-start gap-1.5 text-error">
                   <XCircle className="mt-0.5 h-4 w-4 shrink-0" /> {p}
                 </li>
               ))}
@@ -115,12 +115,12 @@ export function CuinerSendCard({ albaranId, confirmed }: { albaranId: string; co
 
         {preview?.payload && !alreadySent && (
           <>
-            <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+            <p className="flex items-center gap-1.5 text-success">
               <CheckCircle2 className="h-4 w-4" /> Listo: {preview.payload.lineas.length} líneas ·{' '}
               {eur(preview.payload.total)} · {fechaEs(preview.payload.fecha)}
             </p>
             {fechaWarning && (
-              <p className="flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
+              <p className="flex items-start gap-1.5 text-warning">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {fechaWarning}
               </p>
             )}
