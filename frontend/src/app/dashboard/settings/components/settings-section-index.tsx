@@ -26,6 +26,7 @@ export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'idioma', label: 'Idioma' },
   { id: 'moneda', label: 'Moneda' },
   { id: 'costeo', label: 'Costeo de recetas' },
+  { id: 'avisos-precio', label: 'Avisos de precio' },
   { id: 'etiquetas', label: 'Etiquetas', moduleId: 'etiquetado' },
   { id: 'conservacion', label: 'Conservación' },
   { id: 'sicted', label: 'SICTED', moduleId: 'sicted' },

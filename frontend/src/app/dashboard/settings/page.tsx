@@ -28,6 +28,7 @@ import { ConservationDefaultsSection } from './components/conservation-defaults-
 import { SictedConfigSection } from './components/sicted-config-section';
 import { RacionesConfigSection } from './components/raciones-config-section';
 import { LocationsConfigSection } from './components/locations-config-section';
+import { PriceAlertConfigSection } from './components/price-alert-config-section';
 import { SettingsSectionIndex } from './components/settings-section-index';
 import { UserLabelSettings } from './components/user-label-settings';
 
@@ -407,6 +408,10 @@ function FullSettingsPage() {
             initialTargetCostPercentage={costingConfig?.targetCostPercentage ?? 30}
             initialTheoreticalPriceMultiplier={costingConfig?.theoreticalPriceMultiplier ?? 4}
           />
+        </div>
+
+        <div id="avisos-precio" className="scroll-mt-40">
+          <PriceAlertConfigSection />
         </div>
 
         <div id="etiquetas" className="scroll-mt-40">

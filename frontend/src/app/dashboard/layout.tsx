@@ -183,7 +183,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className={`${isDark ? 'dark' : ''} min-h-screen bg-background text-foreground`}>
       {/* Top Navigation Shell */}
-      <header className="fixed top-0 w-full z-50 bg-surface-container flex justify-between items-center px-4 2xl:px-margin-desktop h-stack-xl border-b border-border">
+      <header className="viewport-anchored fixed top-0 w-full z-50 bg-surface-container flex justify-between items-center px-4 2xl:px-margin-desktop h-stack-xl border-b border-border">
         <div className="flex items-center gap-gutter">
           {/* Logo como enlace, no como h1: el h1 de cada pantalla es su título. */}
           <Link href="/dashboard" className="font-display text-display tracking-tight text-primary uppercase">CHEFCHEK</Link>
@@ -374,7 +374,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             aria-modal="true"
             aria-label="Menú principal"
             onKeyDown={(e) => { if (e.key === 'Escape') closeMobileMenu(); }}
-            className="focus:outline-none fixed bottom-16 left-3 right-3 z-50 max-h-[70vh] bg-surface-container-high border border-border rounded-2xl p-4 shadow-2xl overflow-y-auto md:hidden animate-in fade-in slide-in-from-bottom-3 duration-200">
+            className="focus:outline-none viewport-anchored fixed bottom-16 left-3 right-3 z-50 max-h-[70vh] bg-surface-container-high border border-border rounded-2xl p-4 shadow-2xl overflow-y-auto md:hidden animate-in fade-in slide-in-from-bottom-3 duration-200">
             <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-border">
               <span className="text-xs font-bold text-primary uppercase tracking-wider">Menú Principal</span>
               <button
@@ -426,7 +426,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       {/* Sleek, Compact Bottom Nav Shell for Mobile */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center h-16 px-2 pb-safe bg-surface-container-high/95 backdrop-blur-md border-t border-border/80 shadow-lg md:hidden">
+      <nav className="viewport-anchored fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center h-16 px-2 pb-safe bg-surface-container-high/95 backdrop-blur-md border-t border-border/80 shadow-lg md:hidden">
         {MOBILE_NAV.filter(
           (item) => isEnabled(item.moduleId) && canEnter(sectionKeyForItem(item)),
         ).map((item) => (

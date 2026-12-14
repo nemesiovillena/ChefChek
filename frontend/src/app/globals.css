@@ -163,6 +163,8 @@
   /* Estado correcto (confirmado, en stock): verde, solo para estados reales. */
   --success: #1e6b3a;
   --on-success: #ffffff;
+  /* Ahorro (p. ej. otro proveedor más barato): azul, no compite con el aviso. */
+  --saving: #00538f;
 
   /* Menú engineering: clases de plato (paleta categórica, orden fijo). */
   --me-estrella: #2a78d6;
@@ -246,6 +248,7 @@
   --on-warning: #3d2800;
   --success: #8fd6a0;
   --on-success: #00391a;
+  --saving: #a4c9ff;
 
   --me-estrella: #3987e5;
   --me-caballo: #d95926;
@@ -333,6 +336,11 @@
 
   html {
     @apply font-sans;
+  }
+
+  /* Barras fijas que iOS puede dejar desplazadas; ver ios-fixed-layer-guard.tsx. */
+  .viewport-anchored {
+    translate: 0 var(--viewport-drift, 0px);
   }
 
   /* Resaltado de selección de texto; los tokens cambian bajo .dark */

@@ -45,7 +45,7 @@ const DEVIATION_INCLUDE = {
  * Precio pactado por oferta y desviaciones frente a lo realmente recibido
  * (albarán o, en el futuro, catálogo importado). Es aditivo: una oferta sin
  * `agreedPrice` no genera nunca una desviación (comportamiento actual
- * intacto, incluido el aviso genérico >10% de albaran-stock.service.ts).
+ * intacto, incluido el aviso genérico de albaran-stock.service.ts).
  */
 @Injectable()
 export class PriceAgreementService {

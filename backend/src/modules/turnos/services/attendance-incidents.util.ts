@@ -4,6 +4,7 @@ import {
   calculateWorkdays,
   localDate,
 } from "../../check-in/services/workday-calculator";
+import { LONG_SESSION_HOURS } from "../../check-in/services/punch-state.util";
 import { localMinutesFrom, minutesToClock } from "./plan-vs-actual.util";
 import { shiftInterval } from "./shift-time.util";
 
@@ -12,8 +13,6 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 /** Minutos desde el inicio de un tramo hasta avisar de que falta la entrada. */
 export const ENTRY_ALERT_MINUTES = 15;
-/** Sin turno que diga otra cosa, una jornada más larga es sospechosa. */
-export const LONG_SESSION_HOURS = 14;
 /** Con cuánta antelación puede ficharse la entrada de un tramo. */
 const EARLY_ENTRY_MS = 3 * HOUR_MS;
 /** Coincidencia mínima entre lo fichado y un tramo para darlo por trabajado. */

@@ -44,6 +44,7 @@ import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
 import { OfferResolutionService } from "./services/offer-resolution.service";
 import { CatalogImportService } from "./services/catalog-import.service";
+import { CheaperSupplierService } from "./services/cheaper-supplier.service";
 import { CatalogComparisonService } from "./services/catalog-comparison.service";
 import { PurchaseScheduleService } from "./services/purchase-schedule.service";
 import { PurchaseAnalyticsService } from "./services/purchase-analytics.service";
@@ -134,6 +135,7 @@ export class ComprasController {
     private readonly invoiceService: InvoiceService,
     private readonly priceAgreementService: PriceAgreementService,
     private readonly offerResolutionService: OfferResolutionService,
+    private readonly cheaperSupplierService: CheaperSupplierService,
     private readonly catalogImportService: CatalogImportService,
     private readonly catalogComparisonService: CatalogComparisonService,
     private readonly purchaseScheduleService: PurchaseScheduleService,
@@ -289,6 +291,25 @@ export class ComprasController {
   async findOneList(@Req() req: any, @Param("id") id: string) {
     this.purchaseListScope.assertList(await this.scopeOf(req), id);
     const data = await this.purchaseListService.findOne(req.tenantId, id);
+    return { success: true, data };
+  }
+
+  @Get("listas/:id/mas-baratos")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @RequireSectionAny(...PEDIDOS_SECTIONS)
+  @ApiOperation({
+    summary:
+      "Artículos del proveedor de la lista que otro proveedor tiene más baratos",
+  })
+  async findCheaperForList(@Req() req: any, @Param("id") id: string) {
+    const scope = await this.scopeOf(req);
+    this.purchaseListScope.assertList(scope, id);
+    const list = await this.purchaseListService.findOne(req.tenantId, id);
+    const data = await this.cheaperSupplierService.findCheaper(
+      req.tenantId,
+      list.supplierId,
+      scope?.supplierIds,
+    );
     return { success: true, data };
   }
 

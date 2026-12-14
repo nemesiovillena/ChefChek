@@ -12,6 +12,8 @@ import { OrderReconciliationService } from "./services/order-reconciliation.serv
 import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
 import { OfferResolutionService } from "./services/offer-resolution.service";
+import { CheaperSupplierService } from "./services/cheaper-supplier.service";
+import { DoubtfulOfferFormatAlertService } from "./services/doubtful-offer-format-alert.service";
 import { CatalogImportService } from "./services/catalog-import.service";
 import { CatalogComparisonService } from "./services/catalog-comparison.service";
 import { PurchaseScheduleService } from "./services/purchase-schedule.service";
@@ -56,6 +58,8 @@ import { OcrModule } from "../ocr/ocr.module";
     InvoiceService,
     PriceAgreementService,
     OfferResolutionService,
+    CheaperSupplierService,
+    DoubtfulOfferFormatAlertService,
     // Reutilizada de AlbaranesModule (mismo algoritmo de matching, sin
     // importar el módulo entero: AlbaranesModule ya importa ComprasModule y
     // eso crearía un ciclo).
