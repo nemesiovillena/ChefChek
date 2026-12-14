@@ -53,6 +53,10 @@ import { RolesGuard } from "../../guards/roles.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
 import { ModuleGuard, RequireModule } from "../../guards/module.guard";
 import {
+  madridDayEnd,
+  madridDayStart,
+} from "../../common/utils/madrid-day.util";
+import {
   SectionAccessGuard,
   RequireSection,
 } from "../../guards/section-access.guard";
@@ -311,23 +315,15 @@ export class ProductsController {
     @Query("onlyIncreases") onlyIncreases: string | undefined,
     @Req() req: any,
   ) {
-    // Fechas YYYY-MM-DD; «hasta» incluye el día entero.
-    const parseDay = (value: string | undefined, endOfDay: boolean) => {
-      if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        return undefined;
-      }
-      return new Date(
-        `${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`,
-      );
-    };
+    // Fechas YYYY-MM-DD en hora de Madrid; «hasta» incluye el día entero.
     return this.productsService.getAllPriceHistory(req.tenantId, {
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 25,
       productId,
       supplierId,
       search,
-      from: parseDay(from, false),
-      to: parseDay(to, true),
+      from: from ? madridDayStart(from) : undefined,
+      to: to ? madridDayEnd(to) : undefined,
       onlyIncreases: onlyIncreases === "true",
     });
   }
