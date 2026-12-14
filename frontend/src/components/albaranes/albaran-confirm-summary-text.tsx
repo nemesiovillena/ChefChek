@@ -20,6 +20,15 @@ export function AlbaranConfirmSummaryLine({
   summary: AlbaranConfirmSummary;
   warehouseName: string | null;
 }) {
+  // Sin líneas confirmadas, confirmar no mete nada en el almacén ni toca precios.
+  if (summary.stockLines === 0) {
+    return (
+      <p className="text-sm text-warning">
+        Ninguna línea está confirmada: al confirmar no entrará nada en {warehouseName ?? 'el almacén'} ni cambiará ningún
+        precio. Revisa las líneas antes.
+      </p>
+    );
+  }
   const parts = [
     summary.priceChanges.length === 0
       ? 'ningún precio cambia'
