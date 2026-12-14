@@ -211,7 +211,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           )}
         </div>
         <div>
-          <label className="block text-sm font-medium text-text-default mb-1">% Descuento <span className="text-gray-400">(opcional)</span></label>
+          <label className="block text-sm font-medium text-text-default mb-1">% Descuento <span className="text-text-muted">(opcional)</span></label>
           <input
             type="number"
             step="any"
@@ -278,7 +278,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-text-default mb-1">Marca <span className="text-gray-400">(opcional)</span></label>
+          <label className="block text-sm font-medium text-text-default mb-1">Marca <span className="text-text-muted">(opcional)</span></label>
           <input
             type="text"
             value={formData.brand}

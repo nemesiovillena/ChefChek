@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Pencil, ShieldCheck } from 'lucide-react';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 interface CorrectPriceDialogProps {
   open: boolean;
@@ -130,14 +131,14 @@ export function CorrectPriceDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-warning/10 text-warning">
               <Pencil className="h-4 w-4" />
             </span>
             Corregir precio asentado
           </DialogTitle>
           <DialogDescription>
             {line.matchedProduct?.name ?? line.description} · Albarán{' '}
-            {albaran.albaranNumber || albaran.internalNumber}
+            {albaranLabel(albaran)}
             {albaran.supplier ? ` · ${albaran.supplier.name}` : ''}
           </DialogDescription>
         </DialogHeader>
@@ -189,7 +190,7 @@ export function CorrectPriceDialog({
 
         <div className="space-y-1.5 rounded-lg border border-line-soft p-3 text-xs text-text-soft">
           <p className="flex items-center gap-1.5 font-medium text-text-default">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            <ShieldCheck className="h-3.5 w-3.5 text-success" />
             Al guardar se actualizará:
           </p>
           {isReturn ? (
@@ -214,7 +215,7 @@ export function CorrectPriceDialog({
         </div>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+          <div className="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
             {error}
           </div>
         )}

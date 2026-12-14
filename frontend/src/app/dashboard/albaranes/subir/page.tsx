@@ -16,7 +16,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatPercent } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -195,14 +195,14 @@ function SubirAlbaranContent() {
             {needsApiKey && (
               <div>
                 {hasApiKeyConfigured ? (
-                  <p className="text-xs text-green-600 flex items-center gap-1">
+                  <p className="text-xs text-success flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3" />
                     API Key configurada
                   </p>
                 ) : (
                   <Link
                     href="/dashboard/settings"
-                    className="text-xs text-amber-600 hover:text-amber-700 flex items-center gap-1"
+                    className="text-xs text-warning hover:text-warning flex items-center gap-1"
                   >
                     <Settings className="h-3 w-3" />
                     Configura la API Key en Ajustes
@@ -312,7 +312,7 @@ function SubirAlbaranContent() {
               un albarán confirmado ya no admite líneas nuevas. */}
           {!isUploading && files.length > 0 && !results && (
             <>
-              <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   ¿El albarán tiene más hojas? Haz una foto de cada una <strong>antes</strong> de
@@ -332,13 +332,13 @@ function SubirAlbaranContent() {
                   .filter((n): n is string => !!n)}
               />
               {returnsValidation && (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-error">
                   {returnsValidation}
                 </p>
               )}
               <Button className="w-full h-12" onClick={handleProcess}>
                 <Upload className="mr-2 h-4 w-4" />
-                Procesar Albarán
+                Procesar albarán
               </Button>
             </>
           )}
@@ -350,7 +350,7 @@ function SubirAlbaranContent() {
         <Card className="mt-5">
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Productos Detectados</CardTitle>
+              <CardTitle>Productos detectados</CardTitle>
               <Badge variant="default">{results.products.length} productos</Badge>
             </div>
             <CardDescription>
@@ -360,7 +360,7 @@ function SubirAlbaranContent() {
           </CardHeader>
           <CardContent className="space-y-3">
             {returnsSaved > 0 && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   {returnsSaved === 1 ? 'Devolución anotada' : `${returnsSaved} devoluciones anotadas`} junto al
@@ -392,13 +392,13 @@ function SubirAlbaranContent() {
                     <span
                       className={
                         product.confidence >= 0.7
-                          ? 'text-green-600'
+                          ? 'text-success'
                           : product.confidence >= 0.5
-                            ? 'text-yellow-600'
-                            : 'text-red-600'
+                            ? 'text-warning'
+                            : 'text-error'
                       }
                     >
-                      {(product.confidence * 100).toFixed(0)}% confianza
+                      {formatPercent(product.confidence * 100, 0)} de confianza
                     </span>
                   </div>
                 </div>
@@ -418,7 +418,7 @@ function SubirAlbaranContent() {
               >
                 <Button className="w-full">
                   <ExternalLink className="mr-2 h-4 w-4" />
-                  {getAlbaranId(results) ? 'Revisar Albarán' : 'Ver en Albaranes'}
+                  {getAlbaranId(results) ? 'Revisar albarán' : 'Ver en albaranes'}
                 </Button>
               </Link>
               <Button variant="ghost" onClick={handleReset}>

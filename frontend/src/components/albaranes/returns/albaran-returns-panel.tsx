@@ -21,6 +21,7 @@ import {
   usePendingCreditNoteReturns,
 } from '@/hooks/use-albaran-returns';
 import { ApplyReturnDialog } from './apply-return-dialog';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 const fmtDateTime = (iso: string) =>
   new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(
@@ -110,8 +111,8 @@ export function AlbaranReturnsPanel({ albaran, onChanged }: AlbaranReturnsPanelP
   return (
     <div className="space-y-3">
       {pending.length > 0 && (
-        <div className="space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/40">
-          <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
+        <div className="space-y-2 rounded-xl border-2 border-warning/30 bg-warning/10 p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold text-warning">
             <Undo2 className="h-4 w-4" />
             {pending.length === 1 ? 'Devolución anotada en recepción' : `${pending.length} devoluciones anotadas en recepción`}
             <span className="font-normal">· aplícala o descártala para poder confirmar</span>
@@ -189,7 +190,7 @@ export function AlbaranReturnsPanel({ albaran, onChanged }: AlbaranReturnsPanelP
           {settled.map((ret) => (
             <div key={ret.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
               <div className="min-w-0 text-sm">
-                <p className={ret.status === 'DESCARTADA' ? 'text-muted-foreground line-through' : 'text-red-700 dark:text-red-400'}>
+                <p className={ret.status === 'DESCARTADA' ? 'text-muted-foreground line-through' : 'text-error'}>
                   ↩ {ret.quantity !== null && `${formatReturnQuantity(ret.quantity, ret.unit)} · `}
                   {ret.description}
                 </p>
@@ -235,7 +236,7 @@ export function AlbaranReturnsPanel({ albaran, onChanged }: AlbaranReturnsPanelP
                 <span className="flex-1 text-sm">
                   {formatReturnQuantity(ret.quantity, ret.unit)} · {ret.description}
                   <span className="block text-xs text-muted-foreground">
-                    Albarán {ret.albaran.albaranNumber || ret.albaran.internalNumber} · {ret.reason}
+                    Albarán {albaranLabel(ret.albaran)} · {ret.reason}
                   </span>
                 </span>
                 <select
@@ -270,7 +271,7 @@ export function AlbaranReturnsPanel({ albaran, onChanged }: AlbaranReturnsPanelP
           variant="outline"
           size="sm"
           onClick={() => setApplying('new')}
-          className="border-amber-400 text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40"
+          className="border-warning/30 text-warning hover:bg-warning/10"
         >
           <Undo2 className="mr-1 h-4 w-4" />
           Devolver un artículo

@@ -3,6 +3,7 @@
 import { useProductPriceHistory } from '@/hooks/use-product-price-history';
 import { normalizePrice, referencePriceChanged, formatRefPrice } from '@/hooks/use-products';
 import { Loader2, TrendingUp, TrendingDown, Minus, FileText } from 'lucide-react';
+import { albaranLabel } from '@/lib/albaran-display-number';
 
 interface ProductPriceHistoryTableProps {
   productId: string;
@@ -27,13 +28,13 @@ export function ProductPriceHistoryTable({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-6">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-red-600">Error al cargar historial</p>;
+    return <p className="text-sm text-error">Error al cargar historial</p>;
   }
 
   if (!history || history.length === 0) {
@@ -84,7 +85,7 @@ export function ProductPriceHistoryTable({
             const isDown = isRealChange && change < 0;
 
             return (
-              <tr key={entry.id} className="border-b border-gray-100 hover:bg-surface-hover-faint">
+              <tr key={entry.id} className="border-b border-line-soft hover:bg-surface-hover-faint">
                 <td className="py-2 px-3 text-text-default">{formatDate(entry.recordedAt)}</td>
                 <td className="py-2 px-3 text-text-default">
                   {entry.supplier?.name || '—'}
@@ -92,7 +93,7 @@ export function ProductPriceHistoryTable({
                 <td className="py-2 px-3 text-right text-text-muted">
                   {formatPrice(entry.previousPrice)}
                   {canNormalize && referenceUnit && (
-                    <div className="text-xs text-gray-400">
+                    <div className="text-xs text-text-muted">
                       {formatRefPrice(previousRef, referenceUnit)}
                     </div>
                   )}
@@ -100,7 +101,7 @@ export function ProductPriceHistoryTable({
                 <td className="py-2 px-3 text-right font-medium">
                   {formatPrice(entry.newPrice)}
                   {canNormalize && referenceUnit && (
-                    <div className="text-xs font-normal text-gray-400">
+                    <div className="text-xs font-normal text-text-muted">
                       {formatRefPrice(newRef, referenceUnit)}
                     </div>
                   )}
@@ -110,7 +111,7 @@ export function ProductPriceHistoryTable({
                       (product-price-trend-badge.tsx) — consistencia visual entre
                       ambos puntos donde se muestra la variación de precio. */}
                   <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${
-                    isUp ? 'bg-red-100 text-red-700' : isDown ? 'bg-green-100 text-green-700' : 'bg-surface-subtle text-text-muted'
+                    isUp ? 'bg-error/10 text-error' : isDown ? 'bg-success/10 text-success' : 'bg-surface-subtle text-text-muted'
                   }`}>
                     {isUp ? <TrendingUp className="h-3 w-3" /> : isDown ? <TrendingDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
                     {isUp ? '+' : ''}{pctChange}%
@@ -123,10 +124,10 @@ export function ProductPriceHistoryTable({
                       className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
                     >
                       <FileText className="h-3 w-3" />
-                      {entry.albaran.albaranNumber || entry.albaran.internalNumber}
+                      {albaranLabel(entry.albaran)}
                     </a>
                   ) : (
-                    <span className="text-gray-400">—</span>
+                    <span className="text-text-muted">—</span>
                   )}
                 </td>
               </tr>

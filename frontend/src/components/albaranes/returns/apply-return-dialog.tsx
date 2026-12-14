@@ -180,7 +180,7 @@ export function ApplyReturnDialog({
             <span className="text-muted-foreground">Cantidad devuelta{line ? ` (${line.unit})` : ''}</span>
             <Input inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="text-base" />
             {line && parsedQuantity !== null && parsedQuantity > line.quantity && (
-              <span className="text-xs text-red-600">No puede ser más que lo recibido ({formatReturnQuantity(line.quantity, line.unit)}).</span>
+              <span className="text-xs text-error">No puede ser más que lo recibido ({formatReturnQuantity(line.quantity, line.unit)}).</span>
             )}
           </label>
 
@@ -245,7 +245,7 @@ export function ApplyReturnDialog({
           )}
 
           {error && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-error">
               {error}
             </p>
           )}

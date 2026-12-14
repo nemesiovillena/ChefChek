@@ -25,7 +25,7 @@ interface BackupAccountReturnProps {
 export function BackupAccountReturn(props: BackupAccountReturnProps) {
   const { isLoading, isAuthenticated } = useAuth();
   return (
-    <main className="mx-auto max-w-lg p-6">
+    <div className="mx-auto max-w-lg p-6">
       {isLoading || !isAuthenticated ? (
         <Waiting name={props.name} />
       ) : (
@@ -33,7 +33,7 @@ export function BackupAccountReturn(props: BackupAccountReturnProps) {
           <CompleteConnection {...props} />
         </Suspense>
       )}
-    </main>
+    </div>
   );
 }
 

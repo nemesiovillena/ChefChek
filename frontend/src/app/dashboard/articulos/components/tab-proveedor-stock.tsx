@@ -235,7 +235,7 @@ export default function TabProveedorStock({
         <label htmlFor="tracksInventory" className="text-sm text-text-default">
           No genera stock (servicio)
         </label>
-        <span className="text-xs text-gray-400 ml-2">Ej: portes, gastos de logística. Al confirmar un albarán no crea lote ni movimiento de stock.</span>
+        <span className="text-xs text-text-muted ml-2">Ej: portes, gastos de logística. Al confirmar un albarán no crea lote ni movimiento de stock.</span>
       </div>
 
       {/* Stock limits */}
@@ -258,9 +258,9 @@ export default function TabProveedorStock({
             min="0"
             value={formData.minimumStock}
             onChange={(e) => update('minimumStock', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAtMin ? 'border-red-500 bg-red-50' : 'border-line'}`}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAtMin ? 'border-error bg-error/10' : 'border-line'}`}
           />
-          {isAtMin && <p className="text-xs text-red-600 mt-1">Stock en mínimo</p>}
+          {isAtMin && <p className="text-xs text-error mt-1">Stock en mínimo</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-text-default mb-1">Stock máximo</label>
@@ -270,9 +270,9 @@ export default function TabProveedorStock({
             min="0"
             value={formData.maximumStock}
             onChange={(e) => update('maximumStock', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAboveMax ? 'border-red-500 bg-red-50' : 'border-line'}`}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAboveMax ? 'border-error bg-error/10' : 'border-line'}`}
           />
-          {isAboveMax && <p className="text-xs text-red-600 mt-1">Stock por encima del máximo</p>}
+          {isAboveMax && <p className="text-xs text-error mt-1">Stock por encima del máximo</p>}
         </div>
       </div>
       )}
@@ -440,7 +440,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                 onClick={() => handleSetPreferred(offer.id)}
                 disabled={offer.isPreferred || setPreferred.isPending}
                 title={offer.isPreferred ? 'Proveedor preferente' : 'Marcar como preferente'}
-                className={`shrink-0 ${offer.isPreferred ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'}`}
+                className={`shrink-0 ${offer.isPreferred ? 'text-warning' : 'text-text-muted hover:text-warning'}`}
               >
                 <Star className="h-4 w-4" fill={offer.isPreferred ? 'currentColor' : 'none'} />
               </button>
@@ -456,7 +456,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
               <button
                 type="button"
                 onClick={() => onOfferEditChange(offerEdit?.offerId === offer.id ? null : startOfferEdit(offer, baseReferenceUnit))}
-                className="shrink-0 text-gray-400 hover:text-primary"
+                className="shrink-0 text-text-muted hover:text-primary"
                 title="Editar formato/precio"
               >
                 <Pencil className="h-4 w-4" />
@@ -465,7 +465,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                 type="button"
                 onClick={() => handleDelete(offer.id)}
                 disabled={deleteOffer.isPending}
-                className="shrink-0 text-gray-400 hover:text-red-600"
+                className="shrink-0 text-text-muted hover:text-error"
                 title="Eliminar oferta"
               >
                 <Trash2 className="h-4 w-4" />

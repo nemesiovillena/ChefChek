@@ -66,7 +66,7 @@ export function CuinerCatalogSearch({
             <li key={hit.codigo}>
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-secondary-container/60 dark:hover:bg-zinc-800"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-secondary-container/60"
                 onClick={() => onPick(hit)}
               >
                 <span>
@@ -124,13 +124,13 @@ export function CuinerLinkCell({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {mapped ? (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm text-success">
           <Link2 className="h-3.5 w-3.5" />
           {mapped.nombre}
           <span className="font-mono text-xs opacity-70">{mapped.codigo}</span>
         </span>
       ) : suggestion ? (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-amber-400 px-3 py-1 text-sm text-amber-800 dark:text-amber-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-warning/30 px-3 py-1 text-sm text-warning">
           ¿{suggestion.nombre}?
           <span className="font-mono text-xs opacity-70">{suggestion.codigo}</span>
           <span className="text-xs opacity-70">({suggestion.reason === 'cif' ? 'mismo CIF' : 'nombre parecido'})</span>
@@ -139,7 +139,7 @@ export function CuinerLinkCell({
         <span className="text-sm text-text-muted">Sin enlazar</span>
       )}
 
-      {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
+      {busy && <Loader2 className="h-4 w-4 animate-spin text-text-muted" />}
       {!mapped && suggestion && (
         <Button type="button" size="sm" disabled={busy} onClick={() => onLink(suggestion.codigo)}>
           <Check className="h-3.5 w-3.5" /> Aceptar

@@ -7,6 +7,9 @@ import { useCuinerStatus } from '@/hooks/use-cuiner';
 import { CUINER_ROLES } from '@/lib/cuiner-types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { CuinerConfigTab } from './components/cuiner-config-tab';
 import { CuinerDishesTab } from './components/cuiner-dishes-tab';
@@ -60,43 +63,38 @@ function CuinerPageContent() {
   const activeTab: TabId = status && !status.config ? 'conector' : tab;
 
   return (
-    <div className="container mx-auto p-4 md:p-6">
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold">Cuiner</h1>
-        <p className="text-sm text-text-soft">
-          Enlaza proveedores, artículos y platos con Cuiner para enviar albaranes y descontar del stock las ventas del TPV.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Cuiner"
+        className="mb-6"
+        subtitle="Enlaza proveedores, artículos y platos con Cuiner para enviar albaranes y descontar del stock las ventas del TPV."
+      />
 
-      {isLoading && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-gray-400" />}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-on-surface-variant" />}
+      {error && (
+        <p className="rounded-lg bg-error/10 p-3 text-sm text-error">
+          No se pudo cargar el estado de Cuiner. Recarga la página; si sigue fallando, revisa el conector.
+        </p>
+      )}
 
       {status && (
         <>
           {status.config && !hasCatalog && (
-            <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+            <p className="mb-4 rounded-lg bg-warning/10 p-3 text-sm text-warning">
               Aún no se ha recibido el catálogo de Cuiner: los enlaces estarán disponibles cuando el conector lo sincronice.
             </p>
           )}
-          <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-line-soft">
-            {TABS.filter((t) => !('reportsOnly' in t) || canSeeReports).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === t.id}
-                disabled={!status.config && t.id !== 'conector'}
-                onClick={() => setTab(t.id)}
-                className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium disabled:opacity-40 ${
-                  activeTab === t.id
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-text-muted hover:text-text-default'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <SectionTabs
+            label="Secciones de Cuiner"
+            className="mb-4"
+            tabs={TABS.filter((t) => !('reportsOnly' in t) || canSeeReports).map((t) => ({
+              id: t.id,
+              label: t.label,
+              disabled: !status.config && t.id !== 'conector',
+            }))}
+            active={activeTab}
+            onChange={setTab}
+          />
 
           <div className="rounded-lg bg-surface-raised p-4 shadow md:p-6">
             {activeTab === 'proveedores' && <CuinerSuppliersTab />}
@@ -122,6 +120,6 @@ function CuinerPageContent() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

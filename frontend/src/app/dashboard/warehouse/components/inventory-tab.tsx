@@ -109,7 +109,7 @@ export default function InventoryTab({ warehouses }: { warehouses: WarehouseResp
               </p>
             )}
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-error">{error}</p>}
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowNew(false)}>
               Cancelar

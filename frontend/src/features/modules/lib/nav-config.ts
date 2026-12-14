@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TrendingUp, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 
 /**
  * Navigation configuration driven by the module system.
@@ -97,8 +97,6 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Artículos', href: '/dashboard/articulos', moduleId: 'articulos', icon: Package },
       { label: 'Proveedores', href: '/dashboard/proveedores', moduleId: 'proveedores', icon: Truck },
       { label: 'Almacenes e inventario', href: '/dashboard/warehouse', moduleId: 'almacenes', icon: Warehouse },
-      { label: 'Histórico de precios', href: '/dashboard/historico-precios', sectionKey: 'historico-precios', icon: TrendingUp },
-      { label: 'Cuiner', href: '/dashboard/cuiner', moduleId: 'cuiner', icon: ArrowLeftRight, managerOnly: true, extraRoles: ['USER_CUINER'] },
     ],
   },
   {
@@ -161,6 +159,8 @@ export const NAV_GROUPS: NavSection[] = [
     title: 'Herramientas',
     items: [
       { label: 'Asistente IA', href: '/dashboard/asistente', moduleId: 'asistente-ia', icon: MessagesSquare },
+      // Integración con el TPV: no es un almacén, es una herramienta conectada.
+      { label: 'Cuiner (TPV)', href: '/dashboard/cuiner', moduleId: 'cuiner', icon: ArrowLeftRight, managerOnly: true, extraRoles: ['USER_CUINER'] },
       // Buzón del restaurante (leer y enviar): gerencia y personas autorizadas en su ficha.
       { label: 'Correo', href: '/dashboard/correo', moduleId: 'correo', icon: Mail, hiddenForRoles: ['SUPERADMIN'] },
       { label: 'Notas', href: '/dashboard/notas', moduleId: 'notas', icon: StickyNote },

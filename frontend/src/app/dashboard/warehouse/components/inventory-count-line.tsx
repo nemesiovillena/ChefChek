@@ -3,11 +3,9 @@
 import { useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
 import type { InventoryCount, InventoryLine } from '@/hooks/use-inventory';
-
-export const fmtQty = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 3 });
 
 /** Texto del campo → cantidad; null si está vacío, undefined si no es válido. */
 const parseQty = (raw: string) => {
@@ -19,7 +17,7 @@ const parseQty = (raw: string) => {
 
 const STATE_DOT: Record<StockState, string> = {
   RAW: 'bg-warning',
-  CLEAN: 'bg-emerald-500',
+  CLEAN: 'bg-success',
 };
 
 function StateTag({ state }: { state: StockState }) {
@@ -61,13 +59,13 @@ export default function InventoryCountLine({
 
   const amounts = (pick: (c: InventoryCount) => number) =>
     line.counts
-      .map((c) => `${fmtQty(pick(c))} ${unit}${split ? ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}` : ''}`)
+      .map((c) => `${formatQuantity(pick(c))} ${unit}${split ? ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}` : ''}`)
       .join(' · ');
   const differences = line.counts
     .filter((c) => c.difference !== null && c.difference !== 0)
     .map(
       (c) =>
-        `${split ? `${STOCK_STATE_LABEL[c.state]} ` : ''}${c.difference! > 0 ? '+' : ''}${fmtQty(c.difference!)} ${unit}`,
+        `${split ? `${STOCK_STATE_LABEL[c.state]} ` : ''}${c.difference! > 0 ? '+' : ''}${formatQuantity(c.difference!)} ${unit}`,
     );
 
   return (
@@ -77,7 +75,7 @@ export default function InventoryCountLine({
           {line.productName}
         </p>
         {split && line.wastePercentage > 0 && (
-          <span className="shrink-0 text-xs text-text-muted">merma de la ficha {fmtQty(line.wastePercentage)} %</span>
+          <span className="shrink-0 text-xs text-text-muted">merma de la ficha {formatQuantity(line.wastePercentage)} %</span>
         )}
       </div>
 
@@ -127,13 +125,13 @@ export default function InventoryCountLine({
                   {savingKey === key ? (
                     <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                   ) : c.counted !== null ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
+                    <Check className="h-4 w-4 text-success" />
                   ) : null}
                 </span>
               </div>
             ) : (
               <span className="text-right text-sm font-mono">
-                {c.counted === null ? '—' : `${fmtQty(c.counted)} ${unit}`}
+                {c.counted === null ? '—' : `${formatQuantity(c.counted)} ${unit}`}
               </span>
             )}
 
@@ -152,7 +150,7 @@ export default function InventoryCountLine({
               </p>
               {inFormat && c.counted !== null && (
                 <p className="text-xs text-text-muted">
-                  = {fmtQty(c.counted)} {unit}
+                  = {formatQuantity(c.counted)} {unit}
                 </p>
               )}
             </div>

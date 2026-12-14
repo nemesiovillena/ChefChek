@@ -21,6 +21,7 @@ describe("ProductsService", () => {
       update: jest.fn(),
       delete: jest.fn(),
       count: jest.fn(),
+      groupBy: jest.fn(),
     },
     category: {
       findMany: jest.fn(),
@@ -28,6 +29,13 @@ describe("ProductsService", () => {
     },
     supplier: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    supplierPriceHistory: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      createMany: jest.fn(),
     },
     stock: {
       create: jest.fn(),
@@ -53,6 +61,9 @@ describe("ProductsService", () => {
     productPriceHistory: {
       create: jest.fn(),
       updateMany: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
+      fields: { previousPrice: "previousPriceRef" },
     },
     productSupplierOffer: {
       findFirst: jest.fn(),
@@ -2198,6 +2209,120 @@ describe("ProductsService", () => {
       const result = await service.getStockAlertsCount(tenantId);
 
       expect(result).toEqual({ total: 3, low: 1, empty: 1 });
+    });
+  });
+
+  describe("getSupplierPriceTrend", () => {
+    const setup = (currentAvg: number, lastAvg: number) => {
+      prismaService.supplier.findFirst.mockResolvedValue({ id: "s1" });
+      prismaService.product.findMany.mockResolvedValue([
+        { purchasePrice: currentAvg },
+      ]);
+      prismaService.supplierPriceHistory.findFirst.mockResolvedValue({
+        averagePrice: lastAvg,
+        recordDate: new Date(),
+      });
+    };
+
+    it("counts a change below 0.05 % as stable, so the badge never says «Subió (0,0 %)»", async () => {
+      setup(100.04, 100);
+      const result = await service.getSupplierPriceTrend("s1", tenantId);
+      expect(result.status).toBe("stable");
+    });
+
+    it("reports increased and decreased once the change passes 0.05 %", async () => {
+      setup(100.06, 100);
+      expect((await service.getSupplierPriceTrend("s1", tenantId)).status).toBe(
+        "increased",
+      );
+      setup(99.9, 100);
+      expect((await service.getSupplierPriceTrend("s1", tenantId)).status).toBe(
+        "decreased",
+      );
+    });
+
+    it("does not divide by zero when the previous average was 0", async () => {
+      setup(4.55, 0);
+      const result = await service.getSupplierPriceTrend("s1", tenantId);
+      expect(result).toMatchObject({ status: "stable", percentage: 0 });
+    });
+  });
+
+  describe("getAllPriceHistory", () => {
+    beforeEach(() => {
+      prismaService.productPriceHistory.findMany.mockResolvedValue([]);
+      prismaService.productPriceHistory.count.mockResolvedValue(0);
+    });
+
+    it("leaves out non-inventory charges (portes, logística) from the general history", async () => {
+      await service.getAllPriceHistory(tenantId, { page: 1, limit: 25 });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({ tenantId, product: { tracksInventory: true } });
+    });
+
+    it("filters by product name, dates and only price increases", async () => {
+      const from = new Date("2026-12-01T00:00:00.000Z");
+      const to = new Date("2026-12-10T23:59:59.999Z");
+      await service.getAllPriceHistory(tenantId, {
+        page: 1,
+        limit: 25,
+        search: " huevos ",
+        from,
+        to,
+        onlyIncreases: true,
+      });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({
+        tenantId,
+        product: {
+          tracksInventory: true,
+          name: { contains: "huevos", mode: "insensitive" },
+        },
+        recordedAt: { gte: from, lte: to },
+        newPrice: { gt: "previousPriceRef" },
+      });
+    });
+
+    it("still shows a specific product's history even if it is not inventory", async () => {
+      await service.getAllPriceHistory(tenantId, {
+        page: 1,
+        limit: 25,
+        productId: "p1",
+      });
+      expect(
+        prismaService.productPriceHistory.findMany.mock.calls.at(-1)[0].where,
+      ).toEqual({ tenantId, productId: "p1" });
+    });
+  });
+
+  describe("getSuppliersPriceTrends", () => {
+    it("returns every supplier's trend from one query and records only what is due", async () => {
+      const recent = new Date();
+      const old = new Date(Date.now() - 2 * 86400000);
+      prismaService.product.groupBy.mockResolvedValue([
+        { supplierId: "up", _avg: { purchasePrice: 110 } },
+        { supplierId: "same", _avg: { purchasePrice: 50 } },
+        { supplierId: "new", _avg: { purchasePrice: 7 } },
+      ]);
+      prismaService.supplierPriceHistory.findMany.mockResolvedValue([
+        { supplierId: "up", averagePrice: 100, recordDate: recent },
+        { supplierId: "same", averagePrice: 50, recordDate: old },
+      ]);
+      prismaService.supplierPriceHistory.createMany.mockClear();
+
+      const result = await service.getSuppliersPriceTrends(tenantId);
+
+      expect(result.up).toMatchObject({ status: "increased", percentage: 10 });
+      expect(result.same).toMatchObject({ status: "stable" });
+      expect(result.new).toMatchObject({ status: "stable", percentage: 0 });
+      // «up» cambió más de un 5 %, «same» lleva más de 24 h y «new» no tenía registro.
+      expect(
+        prismaService.supplierPriceHistory.createMany.mock.calls[0][0].data.map(
+          (d: any) => d.supplierId,
+        ),
+      ).toEqual(["up", "same", "new"]);
     });
   });
 });
