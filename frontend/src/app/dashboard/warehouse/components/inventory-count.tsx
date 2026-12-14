@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Check, Loader2, Search } from 'lucide-react';
+import { ArrowLeft, Loader2, Search } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,20 +10,18 @@ import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
 import { MODE_LABEL, useInventory, type InventoryLine } from '@/hooks/use-inventory';
+import { formatEuro } from '@/lib/utils';
+import type { StockState } from '@/lib/stock-state';
 import ProductCombobox from '@/app/dashboard/recipes/components/product-combobox';
+import InventoryCountLine from './inventory-count-line';
 
-const fmt = (n: number) => n.toFixed(n % 1 === 0 ? 0 : 2);
-const parseQty = (raw: string) => {
-  const t = raw.trim().replace(',', '.');
-  if (t === '') return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : undefined; // undefined = no válido
-};
+const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
 
 /**
- * Recuento de un inventario: una fila por artículo con lo que figura y un
- * campo para lo contado, que se guarda al salir del campo. Al cerrar se aplica
- * todo de una vez (ajuste o reparto desde General).
+ * Recuento de un inventario: una fila por artículo con lo que figura, un
+ * campo para lo contado (sucio y limpio por separado) y su valor. Se guarda
+ * al salir del campo. Al cerrar se aplica todo de una vez (ajuste o reparto
+ * desde General) y el valor queda fijo.
  */
 export default function InventoryCount({ inventoryId, onBack }: { inventoryId: string; onBack: () => void }) {
   const { inventory, isLoading, setCount, complete, discard } = useInventory(inventoryId);
@@ -32,7 +30,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [extra, setExtra] = useState<InventoryLine[]>([]);
-  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
 
   if (isLoading || !inventory) {
     return (
@@ -51,19 +49,22 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const lines = allLines.filter(
     (l) =>
       (!term || l.productName.toLowerCase().includes(term)) &&
-      (open ? !onlyPending || l.counted === null : l.counted !== null),
+      (open ? !onlyPending || !isCounted(l) : isCounted(l)),
   );
 
-  const save = async (line: InventoryLine, raw: string) => {
-    const value = parseQty(raw);
-    if (value === undefined || value === line.counted) return;
-    setSavingId(line.productId);
+  const save = async (line: InventoryLine, state: StockState, quantity: number | null) => {
+    setSavingKey(`${line.productId}:${state}`);
     try {
-      await setCount.mutateAsync({ productId: line.productId, countedQuantity: value, unit: line.unit || undefined });
+      await setCount.mutateAsync({
+        productId: line.productId,
+        state,
+        countedQuantity: quantity,
+        unit: line.unit || undefined,
+      });
     } catch (err) {
       addNotification({ type: 'error', title: 'No se guardó el recuento', message: resolveErrorMessage(err, '') });
     } finally {
-      setSavingId(null);
+      setSavingKey(null);
     }
   };
 
@@ -83,7 +84,10 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
         type: 'success',
         title: 'Inventario cerrado',
         message:
-          `${result.changed} artículos actualizados.` +
+          `Valor: ${formatEuro(result.totalValue)}. ${result.changed} cantidades actualizadas.` +
+          (result.cleanFromRaw.length > 0
+            ? ` ${result.cleanFromRaw.length} artículos contados limpios se han descontado del sucio de ${sourceName}, porque allí no figuraba limpio.`
+            : '') +
           (result.sourceBelowZero.length > 0
             ? ` ${result.sourceBelowZero.length} han quedado en negativo en ${sourceName}: se contó más de lo que figuraba. Corrígelo con un inventario de ${sourceName}.`
             : ''),
@@ -122,12 +126,31 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       </div>
 
       {/* Arriba y no fijo abajo: en móvil el pie lo tapan el menú y el asistente. */}
-      {open && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
-          <span className="text-sm">
-            <span className="font-semibold">{inventory.countedCount}</span> contados de {allLines.length}
-          </span>
-          <div className="flex gap-2">
+      <div className="space-y-3 rounded-lg border border-line p-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs text-text-muted">{open ? 'Valor de lo contado' : 'Valor del inventario'}</p>
+            <p className="text-2xl font-bold">
+              {open
+                ? formatEuro(inventory.countedValue)
+                : inventory.totalValue !== null
+                  ? formatEuro(inventory.totalValue)
+                  : 'Sin valorar'}
+            </p>
+            {!open && inventory.totalValue === null && (
+              <p className="text-xs text-text-muted">Se cerró antes de que los inventarios guardaran precios.</p>
+            )}
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-text-muted">Contados</p>
+            <p className="text-sm font-semibold">
+              {inventory.countedCount}
+              {open && ` de ${allLines.length}`}
+            </p>
+          </div>
+        </div>
+        {open && (
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={handleDiscard} disabled={discard.isPending}>
               Descartar
             </Button>
@@ -136,8 +159,8 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
               Cerrar inventario
             </Button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-48">
@@ -168,10 +191,19 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
                   productId: p.id,
                   productName: p.name,
                   unit: p.referenceUnit ?? '',
-                  systemQuantity: 0,
-                  sourceQuantity: 0,
-                  counted: null,
-                  difference: null,
+                  purchaseFormat: '',
+                  formatSize: 1,
+                  wastePercentage: 0,
+                  // El precio llega del servidor al guardar lo contado.
+                  counts: (p.storedClean ? (['RAW', 'CLEAN'] as const) : (['RAW'] as const)).map((state) => ({
+                    state,
+                    unitCost: null,
+                    systemQuantity: 0,
+                    sourceQuantity: 0,
+                    counted: null,
+                    difference: null,
+                    value: null,
+                  })),
                 },
                 ...prev,
               ])
@@ -183,50 +215,15 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       <Card className="divide-y divide-line">
         {lines.length === 0 && <p className="p-6 text-center text-sm text-text-muted">Nada que mostrar.</p>}
         {lines.map((line) => (
-          <div key={line.productId} className="flex items-center gap-3 p-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium" title={line.productName}>
-                {line.productName}
-              </p>
-              <p className="text-xs text-text-muted">
-                {open
-                  ? distribute
-                    ? `En ${sourceName}: ${fmt(line.sourceQuantity)} · aquí: ${fmt(line.systemQuantity)}`
-                    : `Figura: ${fmt(line.systemQuantity)}`
-                  : line.difference !== null && line.difference !== 0
-                    ? `Diferencia ${line.difference > 0 ? '+' : ''}${fmt(line.difference)}`
-                    : 'Sin diferencia'}
-              </p>
-            </div>
-            {open ? (
-              <div className="flex items-center gap-1">
-                <Input
-                  // key: si cambia lo guardado, el campo se reinicia con ese valor.
-                  key={`${line.productId}-${line.counted ?? ''}`}
-                  defaultValue={line.counted ?? ''}
-                  inputMode="decimal"
-                  aria-label={`Contado de ${line.productName}`}
-                  onBlur={(e) => save(line, e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                  }}
-                  className="w-20 text-right text-base sm:text-sm"
-                />
-                <span className="w-10 truncate text-xs text-text-muted">{line.unit}</span>
-                <span className="w-4">
-                  {savingId === line.productId ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
-                  ) : line.counted !== null ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
-                  ) : null}
-                </span>
-              </div>
-            ) : (
-              <span className="text-sm font-mono">
-                {fmt(line.counted ?? 0)} {line.unit}
-              </span>
-            )}
-          </div>
+          <InventoryCountLine
+            key={line.productId}
+            line={line}
+            open={open}
+            distribute={distribute}
+            sourceName={sourceName}
+            savingKey={savingKey}
+            onSave={save}
+          />
         ))}
       </Card>
 

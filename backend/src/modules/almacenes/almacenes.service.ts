@@ -20,24 +20,9 @@ import {
 import {
   STOCK_CLEAN,
   STOCK_RAW,
+  stockStateFor,
   type StockState,
 } from "../../common/utils/stock-state.util";
-
-/**
- * El stock limpio solo existe en artículos marcados «Puede guardarse limpio».
- * Devuelve el estado pedido (sucio si no se indica).
- */
-function stockStateFor(
-  product: { name: string; storedClean: boolean },
-  state: StockState | undefined,
-): StockState {
-  if (state === STOCK_CLEAN && !product.storedClean) {
-    throw new BadRequestException(
-      `${product.name} no está marcado «Puede guardarse limpio»: su stock es solo sucio`,
-    );
-  }
-  return state ?? STOCK_RAW;
-}
 
 @Injectable()
 export class WarehousesService {
