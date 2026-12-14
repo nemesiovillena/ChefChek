@@ -61,11 +61,11 @@ export function AlbaranConfirmSummaryLine({
 export function AlbaranConfirmReviewDetails({ summary }: { summary: AlbaranConfirmSummary }) {
   return (
     <div className="space-y-3 text-sm">
-      {summary.bigRises.length > 0 && (
+      {summary.bigChanges.length > 0 && (
         <div>
-          <p className="font-medium text-text-strong">Precios que suben mucho</p>
+          <p className="font-medium text-text-strong">Precios que cambian mucho</p>
           <ul className="mt-1 list-disc pl-5 text-text-soft">
-            {summary.bigRises.map((c) => (
+            {summary.bigChanges.map((c) => (
               <PriceChangeItem key={c.name} change={c} />
             ))}
           </ul>

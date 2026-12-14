@@ -2,8 +2,12 @@ import type { Albaran, AlbaranLine } from '@/lib/api-albaran';
 import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
 import { referencePriceChanged } from '@/hooks/use-products';
 
-/** Subida a partir de la cual confirmar pide una segunda mirada. */
-export const BIG_PRICE_RISE_PERCENT = 20;
+/**
+ * Cambio de precio (subida o bajada) a partir del cual confirmar pide una
+ * segunda mirada: un salto así suele ser una lectura mala de la foto o un
+ * cambio de formato.
+ */
+export const BIG_PRICE_CHANGE_PERCENT = 20;
 
 export interface PriceChange {
   name: string;
@@ -17,8 +21,8 @@ export interface AlbaranConfirmSummary {
   /** Líneas confirmadas: son las que entran en stock y actualizan precios. */
   stockLines: number;
   priceChanges: PriceChange[];
-  /** Subidas por encima de BIG_PRICE_RISE_PERCENT. */
-  bigRises: PriceChange[];
+  /** Cambios, en cualquier sentido, por encima de BIG_PRICE_CHANGE_PERCENT. */
+  bigChanges: PriceChange[];
   /** Líneas sin artículo: al confirmar se crea uno nuevo por cada una. */
   newProducts: string[];
   /** Hay algo que merece la ventana de confirmación. */
@@ -60,13 +64,13 @@ export function buildAlbaranConfirmSummary(albaran: Albaran, lines: AlbaranLine[
 
   // Las subidas más grandes primero: son las que hay que ver.
   priceChanges.sort((a, b) => b.percent - a.percent);
-  const bigRises = priceChanges.filter((c) => c.percent > BIG_PRICE_RISE_PERCENT);
+  const bigChanges = priceChanges.filter((c) => Math.abs(c.percent) > BIG_PRICE_CHANGE_PERCENT);
 
   return {
     stockLines: confirmed.length,
     priceChanges,
-    bigRises,
+    bigChanges,
     newProducts,
-    needsReview: bigRises.length > 0 || newProducts.length > 0,
+    needsReview: bigChanges.length > 0 || newProducts.length > 0,
   };
 }

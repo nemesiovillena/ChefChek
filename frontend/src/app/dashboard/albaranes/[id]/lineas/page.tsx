@@ -512,6 +512,7 @@ export default function AlbaranLineasPage() {
     if (confirmSummary.needsReview) {
       const ok = await confirm({
         title: 'Revisa antes de confirmar',
+        variant: 'warning',
         description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
         confirmText: 'Confirmar igualmente',
         cancelText: 'Revisar líneas',
