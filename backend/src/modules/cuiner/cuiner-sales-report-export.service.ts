@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../common/pdf/pdf-document";
 import { DISH_LEVEL, dayLabel } from "./cuiner-sales-report-grouping";
 import { SalesReport, SalesReportAmounts } from "./cuiner-sales-report.service";
 
@@ -180,7 +180,7 @@ export class CuinerSalesReportExportService {
   }
 
   toPdf(report: SalesReport): Promise<Buffer> {
-    const doc = new PDFDocument({
+    const doc = createPdfDocument({
       size: "A4",
       layout: "landscape",
       margin: 36,
@@ -191,7 +191,7 @@ export class CuinerSalesReportExportService {
       doc.on("end", () => resolve(Buffer.concat(chunks))),
     );
 
-    doc.fontSize(14).font("Helvetica-Bold").text(title(report));
+    doc.fontSize(14).font(PDF_FONT.bold).text(title(report));
     doc.moveDown(0.5);
 
     const dish = isDishLevel(report);
@@ -206,7 +206,7 @@ export class CuinerSalesReportExportService {
       }
       const y = doc.y;
       let x = left;
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8);
+      doc.font(bold ? PDF_FONT.bold : PDF_FONT.regular).fontSize(8);
       cells.forEach((cell, i) => {
         doc.text(cell, x, y, {
           width: widths[i] - 4,
@@ -249,7 +249,7 @@ export class CuinerSalesReportExportService {
     if (report.missingAmounts > 0) {
       doc.moveDown();
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .fillColor("#a15c00")
         .text(
