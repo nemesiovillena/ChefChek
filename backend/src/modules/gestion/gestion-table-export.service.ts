@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../common/pdf/pdf-document";
 import type {
   GestionCell,
   GestionColumn,
@@ -108,7 +108,7 @@ export class GestionTableExportService {
   }
 
   toPdf(table: GestionTable): Promise<Buffer> {
-    const doc = new PDFDocument({
+    const doc = createPdfDocument({
       size: "A4",
       layout: "landscape",
       margin: 36,
@@ -119,10 +119,10 @@ export class GestionTableExportService {
       doc.on("end", () => resolve(Buffer.concat(chunks))),
     );
 
-    doc.fontSize(14).font("Helvetica-Bold").text(table.title);
+    doc.fontSize(14).font(PDF_FONT.bold).text(table.title);
     doc
       .fontSize(9)
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fillColor("#555555")
       .text(table.subtitle)
       .fillColor("#000000");
@@ -139,7 +139,7 @@ export class GestionTableExportService {
       }
       const y = doc.y;
       let x = left;
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8);
+      doc.font(bold ? PDF_FONT.bold : PDF_FONT.regular).fontSize(8);
       cells.forEach((text, i) => {
         doc.text(text, x, y, {
           width: widths[i] - 4,
@@ -172,7 +172,7 @@ export class GestionTableExportService {
     for (const note of table.notes) {
       doc
         .moveDown(0.5)
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(8)
         .fillColor("#555555")
         .text(note, left)

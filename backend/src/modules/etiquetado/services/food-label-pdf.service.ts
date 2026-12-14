@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import * as QRCode from "qrcode";
 import { A4_SIZE_PT, LabelSpec, mm } from "../constants/label-presets";
 import type { FoodLabelForPrint } from "../types/food-label-for-print.type";
@@ -39,7 +39,7 @@ export class FoodLabelPdfService {
       width: 240,
     });
 
-    const doc = new PDFDocument({ size: A4_SIZE_PT, margin: 0 });
+    const doc = createPdfDocument({ size: A4_SIZE_PT, margin: 0 });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
 
@@ -94,20 +94,20 @@ export class FoodLabelPdfService {
     doc.fillColor("#000");
 
     // Nombre del producto (completo: admite varias líneas)
-    doc.font("Helvetica-Bold").fontSize(7);
+    doc.font(PDF_FONT.bold).fontSize(7);
     y = this.wrappedLine(doc, label.itemName, box.x, y, w(), 8, 4);
 
     // Nº de lote (destacado) — nunca debe truncarse.
-    doc.font("Helvetica-Bold").fontSize(8.5);
+    doc.font(PDF_FONT.bold).fontSize(8.5);
     y = this.line(doc, lotLine(label), box.x, y + 0.5, w(), 10);
 
     // Fechas
-    doc.font("Helvetica").fontSize(6);
+    doc.font(PDF_FONT.regular).fontSize(6);
     y = this.line(doc, prepLine(label), box.x, y + 0.5, w(), 7);
-    doc.font("Helvetica-Bold").fontSize(6.5);
+    doc.font(PDF_FONT.bold).fontSize(6.5);
     y = this.line(doc, consumeLine(label), box.x, y, w(), 7.5);
 
-    doc.font("Helvetica").fontSize(6);
+    doc.font(PDF_FONT.regular).fontSize(6);
     y = this.line(doc, conservationLine(label), box.x, y + 0.5, w(), 7);
 
     const handledExtra = handledExtraLine(label);
@@ -123,7 +123,7 @@ export class FoodLabelPdfService {
     // Con nombres (no números) la lista es más larga: se deja envolver.
     const allergens = allergensLine(label);
     if (allergens) {
-      doc.font("Helvetica-Bold").fontSize(5.5);
+      doc.font(PDF_FONT.bold).fontSize(5.5);
       y = this.wrappedLine(doc, allergens, box.x, y, w(), 6.5, 2);
     }
 
@@ -132,14 +132,14 @@ export class FoodLabelPdfService {
     // quepan hasta la línea de responsable.
     const ingredients = preset.showIngredients ? ingredientsLine(label) : null;
     if (ingredients) {
-      doc.font("Helvetica").fontSize(5);
+      doc.font(PDF_FONT.regular).fontSize(5);
       const maxLines = Math.max(1, Math.floor((bottomLimit - y) / 6));
       y = this.wrappedLine(doc, ingredients, box.x, y, w(), 6, maxLines);
     }
 
     // Responsable justo tras la última línea (como mucho, al pie).
     y = Math.min(y + 0.5, box.y + box.h - 6.5);
-    doc.font("Helvetica").fontSize(5.5);
+    doc.font(PDF_FONT.regular).fontSize(5.5);
     doc.text(responsableLine(label), box.x, y, {
       width: w(),
       height: 6.5,
@@ -148,7 +148,7 @@ export class FoodLabelPdfService {
     });
 
     if (label.voidedAt) {
-      doc.font("Helvetica-Bold").fontSize(9).fillColor("#b8232c");
+      doc.font(PDF_FONT.bold).fontSize(9).fillColor("#b8232c");
       doc.text("ANULADA", box.x, box.y + box.h / 2 - 5, {
         width: box.w,
         height: 11,
