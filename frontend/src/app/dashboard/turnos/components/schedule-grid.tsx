@@ -26,8 +26,9 @@ const cellId = (rowId: string, date: string) => `${rowId}|${date}`;
 
 interface Props {
   schedule: WeekSchedule;
-  selectedShiftId: string | null;
-  onSelectShift: (shift: Shift) => void;
+  selectedShiftIds: ReadonlySet<string>;
+  /** `additive`: con Ctrl, ⌘ o Mayús pulsado, para elegir varios. */
+  onSelectShift: (shift: Shift, additive: boolean) => void;
   onDeleteShift: (shift: Shift) => void;
   onAddShift: (employeeId: string | null, date: string) => void;
   /** Soltar un turno en otra celda: mover (o duplicar si `duplicate`). */
@@ -45,7 +46,7 @@ function ShiftCard({
   selected: boolean;
   /** Avisos legales que afectan a este turno. */
   warning?: string;
-  onSelect: () => void;
+  onSelect: (additive: boolean) => void;
   onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: shift.id, data: { shift } });
@@ -53,7 +54,7 @@ function ShiftCard({
     <button
       ref={setNodeRef}
       type="button"
-      onClick={onSelect}
+      onClick={(e) => onSelect(e.metaKey || e.ctrlKey || e.shiftKey)}
       {...listeners}
       {...attributes}
       // Después de `listeners` para no pisar el arrastre con teclado: lo que no es borrar se le pasa.
@@ -124,7 +125,7 @@ function Cell({
  * turnos abiertos, y una columna por día. Los turnos se arrastran entre
  * celdas; un toque corto los abre para editarlos.
  */
-export function ScheduleGrid({ schedule, selectedShiftId, onSelectShift, onDeleteShift, onAddShift, onDropShift }: Props) {
+export function ScheduleGrid({ schedule, selectedShiftIds, onSelectShift, onDeleteShift, onAddShift, onDropShift }: Props) {
   const [dragging, setDragging] = useState<Shift | null>(null);
   // La distancia y el retardo dejan que un clic o un toque sigan siendo un clic.
   const sensors = useSensors(
@@ -174,9 +175,9 @@ export function ScheduleGrid({ schedule, selectedShiftId, onSelectShift, onDelet
       <ShiftCard
         key={shift.id}
         shift={shift}
-        selected={shift.id === selectedShiftId}
+        selected={selectedShiftIds.has(shift.id)}
         warning={shiftWarning(shift.id)}
-        onSelect={() => onSelectShift(shift)}
+        onSelect={(additive) => onSelectShift(shift, additive)}
         onDelete={() => onDeleteShift(shift)}
       />
     ));
