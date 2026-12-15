@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Plus } from 'lucide-react';
 import type { Shift, WeekSchedule } from '@/lib/turnos-types';
-import { formatEuros, formatHours, timeToMinutes } from './week-utils';
+import { formatEuros, formatHours, isDeleteKey, timeToMinutes } from './week-utils';
 
 const DEFAULT_COLOR = '#2563eb';
 const HOUR = 60;
@@ -12,6 +12,7 @@ interface Props {
   date: string;
   selectedShiftId: string | null;
   onSelectShift: (shift: Shift) => void;
+  onDeleteShift: (shift: Shift) => void;
   onAddShift: (employeeId: string | null, date: string) => void;
 }
 
@@ -28,7 +29,7 @@ function shiftSpan(shift: Shift) {
  * barras, para ver de un vistazo quién está y cuándo se solapan. Un toque
  * abre el turno; el + añade otro. Para mover turnos entre días, la semana.
  */
-export function ScheduleDayView({ schedule, date, selectedShiftId, onSelectShift, onAddShift }: Props) {
+export function ScheduleDayView({ schedule, date, selectedShiftId, onSelectShift, onDeleteShift, onAddShift }: Props) {
   const dayShifts = schedule.shifts.filter((s) => s.date === date);
   const dayIndex = schedule.days.indexOf(date);
   const holiday = schedule.holidays.find((h) => h.date === date);
@@ -119,6 +120,11 @@ export function ScheduleDayView({ schedule, date, selectedShiftId, onSelectShift
                         key={shift.id}
                         type="button"
                         onClick={() => onSelectShift(shift)}
+                        onKeyDown={(e) => {
+                          if (!isDeleteKey(e)) return;
+                          e.preventDefault();
+                          onDeleteShift(shift);
+                        }}
                         title={[warning, shift.note].filter(Boolean).join('\n') || undefined}
                         className={`absolute inset-y-1.5 flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-white ${
                           shift.status === 'DRAFT' ? 'border-2 border-dashed border-white/80' : 'border-2 border-transparent'

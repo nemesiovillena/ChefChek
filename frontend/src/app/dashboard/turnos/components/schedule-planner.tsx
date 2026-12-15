@@ -9,6 +9,7 @@ import { useWorkCenters } from '@/hooks/use-check-in';
 import {
   useCopyWeek,
   useCreateShift,
+  useDeleteShift,
   usePublishWeek,
   useSaveShiftTemplate,
   useSchedule,
@@ -181,6 +182,7 @@ export function SchedulePlanner() {
   const { data: schedule, isLoading } = useSchedule(locationId, weekStart);
   const update = useUpdateShift(locationId, weekStart);
   const create = useCreateShift();
+  const removeShift = useDeleteShift();
   const copyWeek = useCopyWeek();
   const publish = usePublishWeek();
 
@@ -218,6 +220,18 @@ export function SchedulePlanner() {
       }
     } catch (err) {
       notify({ type: 'error', title: duplicate ? 'No se pudo duplicar' : 'No se pudo mover', message: errorMessage(err) });
+    }
+  }
+
+  // Sin confirmación a propósito: borrar tiene que ser rápido (Supr o el botón del editor).
+  async function handleDeleteShift(shift: Shift) {
+    if (removeShift.isPending) return;
+    if (editing && 'shift' in editing && editing.shift.id === shift.id) setEditing(null);
+    try {
+      await removeShift.mutateAsync(shift.id);
+      notify({ type: 'success', title: 'Turno borrado', message: `${shift.startTime}–${shift.endTime}` });
+    } catch (err) {
+      notify({ type: 'error', title: 'No se pudo borrar el turno', message: errorMessage(err) });
     }
   }
 
@@ -386,6 +400,7 @@ export function SchedulePlanner() {
               date={day}
               selectedShiftId={editing && 'shift' in editing ? editing.shift.id : null}
               onSelectShift={(shift) => setEditing({ shift })}
+              onDeleteShift={handleDeleteShift}
               onAddShift={(employeeId, date) => setEditing({ employeeId, date })}
             />
           ) : (
@@ -393,21 +408,22 @@ export function SchedulePlanner() {
               schedule={schedule}
               selectedShiftId={editing && 'shift' in editing ? editing.shift.id : null}
               onSelectShift={(shift) => setEditing({ shift })}
+              onDeleteShift={handleDeleteShift}
               onAddShift={(employeeId, date) => setEditing({ employeeId, date })}
               onDropShift={handleDrop}
             />
           )}
+          {editing && <ShiftEditor key={editorKey} schedule={schedule} target={editing} onDone={() => setEditing(null)} />}
           <p className="text-sm text-[var(--on-surface-variant)]">
             {span === 'day'
               ? 'Toca un turno para cambiarlo. Para moverlo a otro día, usa la vista de semana.'
               : 'Arrastra un turno a otro día o a otra persona.'}{' '}
-            Borde discontinuo = borrador, todavía no lo ve su persona. Los cambios sobre un turno ya publicado se ven al
+            Para borrar un turno, selecciónalo y pulsa Supr. Borde discontinuo = borrador, todavía no lo ve su persona. Los cambios sobre un turno ya publicado se ven al
             momento.
           </p>
 
           <ScheduleAlertsCard alerts={schedule.alerts} />
 
-          {editing && <ShiftEditor key={editorKey} schedule={schedule} target={editing} onDone={() => setEditing(null)} />}
 
           <TemplatesCard schedule={schedule} />
         </>
