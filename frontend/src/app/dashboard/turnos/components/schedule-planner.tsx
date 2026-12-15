@@ -483,10 +483,10 @@ export function SchedulePlanner() {
             momento.
           </p>
 
-          <ScheduleAlertsCard alerts={schedule.alerts} />
-
-
           <TemplatesCard schedule={schedule} />
+
+          {/* Al final: con muchos avisos no tapan el editor ni las plantillas. */}
+          <ScheduleAlertsCard alerts={schedule.alerts} />
         </>
       )}
     </div>
