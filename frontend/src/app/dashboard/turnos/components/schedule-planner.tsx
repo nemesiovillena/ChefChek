@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Copy, Loader2, Plus, Send } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useWorkCenters } from '@/hooks/use-check-in';
@@ -170,6 +170,9 @@ export function SchedulePlanner() {
   const [chosenCenter, setChosenCenter] = useState<string | null>(() => searchParams.get('centro'));
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [duplicate, setDuplicate] = useState(false);
+  // Turnos elegidos para borrar de una vez (Ctrl/⌘/Mayús + clic, o «Elegir varios» en móvil).
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [pickMany, setPickMany] = useState(false);
   const [view, setView] = useState<PlannerView>('plan');
   // Plan frente a real solo existe por semanas.
   const span: Span = view === 'actual' ? 'week' : chosenSpan;
@@ -186,8 +189,12 @@ export function SchedulePlanner() {
   const copyWeek = useCopyWeek();
   const publish = usePublishWeek();
 
+  const editingId = editing && 'shift' in editing ? editing.shift.id : null;
+  const selectedIds: ReadonlySet<string> = picked.size > 0 ? picked : new Set(editingId ? [editingId] : []);
+
   function goTo(next: string) {
     setEditing(null);
+    setPicked(new Set());
     setDay(next);
   }
 
@@ -223,10 +230,38 @@ export function SchedulePlanner() {
     }
   }
 
-  // Sin confirmación a propósito: borrar tiene que ser rápido (Supr o el botón del editor).
+  function handleSelectShift(shift: Shift, additive: boolean) {
+    if (!pickMany && !additive) {
+      setPicked(new Set());
+      setEditing({ shift });
+      return;
+    }
+    // El turno abierto en el editor cuenta como ya elegido.
+    const next = new Set(picked.size > 0 ? picked : editingId ? [editingId] : []);
+    if (next.has(shift.id)) next.delete(shift.id);
+    else next.add(shift.id);
+    setPicked(next);
+    setEditing(null);
+  }
+
+  // Sin confirmación a propósito: borrar tiene que ser rápido (Supr, el botón del editor o la barra de elegidos).
+  async function handleDeletePicked() {
+    if (removeShift.isPending || picked.size === 0) return;
+    const ids = [...picked];
+    setPicked(new Set());
+    setEditing(null);
+    const results = await Promise.allSettled(ids.map((id) => removeShift.mutateAsync(id)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    const done = ids.length - failed;
+    if (done > 0) notify({ type: 'success', title: done === 1 ? 'Turno borrado' : `${done} turnos borrados`, message: '' });
+    if (failed > 0) notify({ type: 'error', title: `No se pudieron borrar ${failed} turnos`, message: 'Vuelve a intentarlo.' });
+  }
+
   async function handleDeleteShift(shift: Shift) {
+    if (picked.has(shift.id) && picked.size > 1) return handleDeletePicked();
     if (removeShift.isPending) return;
-    if (editing && 'shift' in editing && editing.shift.id === shift.id) setEditing(null);
+    if (editingId === shift.id) setEditing(null);
+    if (picked.has(shift.id)) setPicked(new Set());
     try {
       await removeShift.mutateAsync(shift.id);
       notify({ type: 'success', title: 'Turno borrado', message: `${shift.startTime}–${shift.endTime}` });
@@ -385,6 +420,18 @@ export function SchedulePlanner() {
               <input type="checkbox" checked={duplicate} onChange={(e) => setDuplicate(e.target.checked)} className="h-5 w-5" />
               Duplicar al arrastrar
             </label>
+            <label className="flex min-h-[44px] items-center gap-2 px-2 text-sm">
+              <input
+                type="checkbox"
+                checked={pickMany}
+                onChange={(e) => {
+                  setPickMany(e.target.checked);
+                  if (!e.target.checked) setPicked(new Set());
+                }}
+                className="h-5 w-5"
+              />
+              Elegir varios
+            </label>
             <span className="ml-auto text-sm text-[var(--on-surface-variant)]">
               {formatHours(totalMinutes)} planificadas en la semana · {formatEuros(schedule.laborCost.total)} estimados
               {schedule.laborCost.employeesWithoutCost > 0 &&
@@ -398,27 +445,41 @@ export function SchedulePlanner() {
             <ScheduleDayView
               schedule={schedule}
               date={day}
-              selectedShiftId={editing && 'shift' in editing ? editing.shift.id : null}
-              onSelectShift={(shift) => setEditing({ shift })}
+              selectedShiftIds={selectedIds}
+              onSelectShift={handleSelectShift}
               onDeleteShift={handleDeleteShift}
               onAddShift={(employeeId, date) => setEditing({ employeeId, date })}
             />
           ) : (
             <ScheduleGrid
               schedule={schedule}
-              selectedShiftId={editing && 'shift' in editing ? editing.shift.id : null}
-              onSelectShift={(shift) => setEditing({ shift })}
+              selectedShiftIds={selectedIds}
+              onSelectShift={handleSelectShift}
               onDeleteShift={handleDeleteShift}
               onAddShift={(employeeId, date) => setEditing({ employeeId, date })}
               onDropShift={handleDrop}
             />
+          )}
+          {picked.size > 0 && (
+            <div className={`${cardCls} flex flex-wrap items-center gap-2`}>
+              <span className="font-semibold">
+                {picked.size} {picked.size === 1 ? 'turno elegido' : 'turnos elegidos'}
+              </span>
+              <button type="button" onClick={handleDeletePicked} disabled={removeShift.isPending} className={secondaryBtnCls}>
+                {removeShift.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Borrar
+              </button>
+              <button type="button" onClick={() => setPicked(new Set())} className="min-h-[44px] px-2 text-sm underline">
+                Quitar selección
+              </button>
+            </div>
           )}
           {editing && <ShiftEditor key={editorKey} schedule={schedule} target={editing} onDone={() => setEditing(null)} />}
           <p className="text-sm text-[var(--on-surface-variant)]">
             {span === 'day'
               ? 'Toca un turno para cambiarlo. Para moverlo a otro día, usa la vista de semana.'
               : 'Arrastra un turno a otro día o a otra persona.'}{' '}
-            Para borrar un turno, selecciónalo y pulsa Supr. Borde discontinuo = borrador, todavía no lo ve su persona. Los cambios sobre un turno ya publicado se ven al
+            Para borrar un turno, selecciónalo y pulsa Supr. Para elegir varios, mantén Ctrl (⌘ en Mac) al pinchar o marca
+            «Elegir varios». Borde discontinuo = borrador, todavía no lo ve su persona. Los cambios sobre un turno ya publicado se ven al
             momento.
           </p>
 
