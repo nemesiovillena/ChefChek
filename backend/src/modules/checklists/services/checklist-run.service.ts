@@ -360,6 +360,12 @@ export class ChecklistRunService {
           itemsById.get(entry.itemId)!,
         ),
         correctiveAction: entry.correctiveAction,
+        // Solo en mediciones. Sin dato del cliente (una pestaña con la versión
+        // anterior) queda null: «no consta», no «lo escribió a mano».
+        keptDefaultValue:
+          entry.value !== undefined && entry.value !== null
+            ? (entry.keptDefaultValue ?? null)
+            : null,
         note: entry.note,
         correctsEntryId: entry.correctsEntryId,
         performedByUserId: performer.id,

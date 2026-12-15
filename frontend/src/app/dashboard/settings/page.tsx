@@ -236,16 +236,6 @@ function FullSettingsPage() {
     }
   };
 
-  const handleLanguageChange = async (language: string) => {
-    // In production, save language preference to user/tenant config
-    console.log('Language changed to:', language);
-  };
-
-  const handleCurrencyChange = async (currency: string) => {
-    // In production, save currency preference to tenant config
-    console.log('Currency changed to:', currency);
-  };
-
   if (isLoading || pageLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
@@ -352,46 +342,6 @@ function FullSettingsPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Idioma */}
-        <div id="idioma" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Idioma</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Idioma por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              defaultValue="es"
-            >
-              <option value="es">Español</option>
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Moneda */}
-        <div id="moneda" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Moneda</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Moneda por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleCurrencyChange(e.target.value)}
-              defaultValue="EUR"
-            >
-              <option value="EUR">EUR (€)</option>
-              <option value="USD">USD ($)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CHF">CHF (Fr)</option>
-            </select>
-          </div>
         </div>
 
         {/* Costeo de Recetas */}

@@ -36,6 +36,8 @@ export class SictedAuditCsvService {
       "motivo_observacion",
       "quien",
       "es_correccion",
+      // Al final para no mover las columnas que ya existían.
+      "valor_habitual_sin_cambiar",
     ];
     const rows = entries.map((e) =>
       [
@@ -49,6 +51,7 @@ export class SictedAuditCsvService {
         e.reason ?? e.observation ?? "",
         e.performedByName,
         e.correctsEntryId ? "si" : "no",
+        e.keptDefaultValue === null ? "" : e.keptDefaultValue ? "si" : "no",
       ]
         .map(this.csvEscape)
         .join(","),

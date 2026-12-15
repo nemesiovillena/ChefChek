@@ -39,6 +39,10 @@ import RecipeCostModal from './components/recipe-cost-modal';
 import RecipeVisualView from './components/recipe-visual-view';
 import RecipeCaptureNotes from './components/recipe-capture-notes';
 import RecipeDuplicateDialog from './components/recipe-duplicate-dialog';
+import RecipeArticleWasteNotice, {
+  ArticleWasteChangeList,
+  findArticleWasteChanges,
+} from './components/recipe-article-waste-notice';
 import RecipeRemovedAllergensNotice, {
   findRemovedIngredientAllergens,
   type KnownIngredientAllergens,
@@ -656,6 +660,21 @@ export default function RecipesPage() {
     if (!formData.name.trim()) {
       setActiveTab('general');
       return;
+    }
+
+    // Cambiar aquí la merma la cambia en el artículo y mueve el coste de todas
+    // sus recetas: se pide confirmarlo con la lista delante.
+    const wasteChanges = findArticleWasteChanges(ingredients);
+    if (wasteChanges.length > 0) {
+      const ok = await confirm({
+        title: wasteChanges.length === 1 ? 'Cambiar la merma del artículo' : 'Cambiar la merma de los artículos',
+        variant: 'warning',
+        description: 'La merma es del artículo: el cambio vale para todas las recetas que lo usan y recalcula su coste.',
+        confirmText: 'Guardar y cambiar la merma',
+        cancelText: 'Volver a la receta',
+        children: <ArticleWasteChangeList changes={wasteChanges} />,
+      });
+      if (!ok) return;
     }
 
     const filledSteps = elaborationSteps.filter((s) => s.description.trim());
@@ -1693,6 +1712,8 @@ export default function RecipesPage() {
                           </div>
                         </div>
                       </div>
+
+                      <RecipeArticleWasteNotice changes={findArticleWasteChanges(ingredients)} />
 
                       <RecipeRemovedAllergensNotice
                         items={findRemovedIngredientAllergens(
