@@ -33,7 +33,7 @@ export interface MailSummary {
   hasAttachments: boolean;
   size: number;
   /** Alguien del equipo lo abrió en ChefChek (no cambia su estado en Outlook). */
-  openedInChefchek?: boolean;
+  openedInChefChek?: boolean;
 }
 
 export interface MailListPage {
@@ -162,7 +162,7 @@ export function useMarkOpenedInList() {
         ...data,
         pages: data.pages.map((page) => ({
           ...page,
-          messages: page.messages.map((m) => (m.uid === uid ? { ...m, openedInChefchek: true } : m)),
+          messages: page.messages.map((m) => (m.uid === uid ? { ...m, openedInChefChek: true } : m)),
         })),
       },
     );

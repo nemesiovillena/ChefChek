@@ -8,7 +8,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 type Usage = { href: string; count: number }[];
 
-async function openDashboard(page: Page, user: object, usage: Usage, recorded: string[] = [], path = "/dashboard") {
+async function openDashboard(page: Page, user: { tenantId: string }, usage: Usage, recorded: string[] = [], path = "/dashboard") {
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const url = new URL(request.url()).pathname;

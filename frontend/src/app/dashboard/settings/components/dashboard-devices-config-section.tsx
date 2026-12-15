@@ -27,7 +27,7 @@ const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 const TITLE_MAX_LENGTH = 40;
 
 const VIEW_OPTIONS: { view: DashboardView; label: string; hint: string }[] = [
-  { view: 'cards', label: 'Tarjetas', hint: 'Las cards que elijas, con su tamaño.' },
+  { view: 'cards', label: 'Tarjetas', hint: 'Las tarjetas que elijas, con su tamaño.' },
   {
     view: 'kitchen-list',
     label: 'Lista de cocina',
@@ -72,7 +72,7 @@ function AccountRow({ device, onEdit }: { device: SharedDeviceLayout; onEdit: ()
             ? 'Inicio completo (sin configurar)'
             : device.layout.view && LIST_VIEW_LABELS[device.layout.view]
               ? `«${device.layout.title}» · ${LIST_VIEW_LABELS[device.layout.view]}`
-              : `«${device.layout.title}» · ${device.layout.widgets.length} cards`}
+              : `«${device.layout.title}» · ${device.layout.widgets.length} tarjetas`}
         </span>
       </span>
       <button

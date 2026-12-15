@@ -146,9 +146,9 @@ export default function SictedHubPage() {
       </div>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
           Progreso de hoy por área
-        </h3>
+        </h2>
         {Object.keys(byArea).length === 0 ? (
           <p className="text-sm text-[var(--on-surface-variant)]">Sin hojas generadas para hoy.</p>
         ) : (

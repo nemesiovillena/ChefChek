@@ -98,9 +98,10 @@ test("menu navigation keeps the session", async ({ page }) => {
   // The menu links are <Link> (client-side nav). Navigating to a module
   // must not bounce back to /login. On desktop, module links live inside
   // category dropdowns ("Cocina", "Almacén"...): the link only renders
-  // after opening its group, so open "Cocina" first.
+  // after opening its group, so open "Cocina" first. The open menu is modal,
+  // so the click goes to its own entry, not to the home card with the same link.
   await page.getByRole("button", { name: "Cocina" }).click();
-  await page.click('a[href="/dashboard/recipes"]:visible');
+  await page.getByRole("menuitem", { name: "Recetas" }).click();
 
   await expect(page).toHaveURL(/\/dashboard\/recipes/);
   await expect(page).not.toHaveURL(/\/login/);

@@ -1,19 +1,21 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth.context';
-import { humanizePeriodKeys } from '@/lib/sicted-types';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, ChevronDown, ChevronUp, LoaderCircle, LogOut, User, X } from 'lucide-react';
+import { LoaderCircle, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
 import { useWebSocketNotifications } from '@/hooks/use-websocket';
-import { resolveNotificationRoute } from '@/lib/notification-routes';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { AssistantFloatingWidget } from '@/components/assistant/assistant-floating-widget';
 import { TeamIncidentsBadge } from '@/components/team-incidents-badge';
-import { usageAudience } from '@/features/modules/lib/mobile-nav';
+import { sectionHrefFor, usageAudience } from '@/features/modules/lib/mobile-nav';
+import { roleLabel } from '@/lib/role-labels';
+import { HeaderNavMenus } from './header-nav-menus';
+import { HeaderNotifications } from './header-notifications';
+import { MainMenuPanel } from './main-menu-panel';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import {
   SETTINGS_LINK,
@@ -52,19 +54,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return savedTheme ? savedTheme === 'dark' : true;
   });
   const { unreadCount, markAsRead, markAllAsRead, notifications } = useWebSocketNotifications();
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [showAllNotifications, setShowAllNotifications] = useState(false);
-  /** Which desktop category dropdown (Cocina/Almacén/...) is open, if any. */
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
-  /** Mobile-only "Más" drawer, grouping every category in one sheet. */
+  /** Menú completo: «Más» de la barra inferior y «Menú» de la cabecera hasta xl. */
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-  // El menú «Más» se cierra con Escape y devuelve el foco al botón que lo abrió.
+  // Al cerrarlo, el foco vuelve al botón que lo abrió.
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const focusOnMount = useCallback((el: HTMLDivElement | null) => el?.focus(), []);
-  const closeMobileMenu = () => {
-    setShowMobileMenu(false);
-    moreButtonRef.current?.focus();
+  const menuOpenerRef = useRef<HTMLElement | null>(null);
+  const toggleMenu = () => {
+    if (!showMobileMenu) menuOpenerRef.current = document.activeElement as HTMLElement | null;
+    setShowMobileMenu(!showMobileMenu);
   };
+  const closeMenu = () => {
+    setShowMobileMenu(false);
+    menuOpenerRef.current?.focus();
+  };
+
 
   // Load module activation states + per-role section access for the current
   // tenant once authenticated. `refetchSections` ensures a fresh map after a
@@ -137,13 +140,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [isAuthenticated, isLoading, router]);
 
-  useEffect(() => {
-    if (!openGroup) return;
-    const close = () => setOpenGroup(null);
-    document.addEventListener('click', close, { capture: true });
-    return () => document.removeEventListener('click', close, { capture: true });
-  }, [openGroup]);
-
   // Filter nav groups: hide items whose module is disabled for the tenant OR
   // whose section is hidden for the user's role; drop groups left empty.
   const visibleGroups = useMemo(
@@ -158,13 +154,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               NAV_MANAGER_ROLES.includes(user?.role ?? '') ||
               (item.extraRoles?.includes(user?.role ?? '') ?? false)) &&
             (!item.personalAccountOnly || user?.isSharedAccount !== true) &&
-            !item.hiddenForRoles?.includes(user?.role ?? ''),
+            !item.hiddenForRoles?.includes(user?.role ?? '') &&
+            (!item.onlyRoles || item.onlyRoles.includes(user?.role ?? '')),
         ),
       })).filter((group) => group.items.length > 0),
     [isEnabled, canEnter, user?.role, user?.isSharedAccount],
   );
 
   const showSettings = !SETTINGS_LINK.hiddenForRoles?.includes(user?.role ?? '');
+  const menuItems = [...visibleGroups.flatMap((group) => group.items), ...(showSettings ? [SETTINGS_LINK] : [])];
+  const currentSectionHref = sectionHrefFor(pathname, menuItems);
 
   if (isLoading) {
     return (
@@ -183,174 +182,74 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={`${isDark ? 'dark' : ''} min-h-screen bg-background text-foreground`}>
-      {/* Top Navigation Shell */}
-      <header className="viewport-anchored fixed top-0 w-full z-50 bg-surface-container flex justify-between items-center px-4 2xl:px-margin-desktop h-stack-xl border-b border-border">
-        <div className="flex items-center gap-gutter">
+      <header className="viewport-anchored fixed top-0 z-50 flex h-stack-xl w-full items-center justify-between border-b border-border bg-surface-container px-4 2xl:px-margin-desktop">
+        <div className="flex min-w-0 items-center">
           {/* Logo como enlace, no como h1: el h1 de cada pantalla es su título. */}
-          <Link href="/dashboard" className="font-display text-display tracking-tight text-primary uppercase">CHEFCHEK</Link>
+          <Link href="/dashboard" aria-label="ChefChek, ir al inicio" className="font-display text-xl font-extrabold uppercase tracking-tight text-primary">
+            CHEFCHEK
+          </Link>
+          <HeaderNavMenus
+            groups={visibleGroups}
+            settings={showSettings ? SETTINGS_LINK : null}
+            currentHref={currentSectionHref}
+            incidentsHref={INCIDENTS_HREF}
+          />
         </div>
-        <div className="hidden md:flex items-center gap-3 2xl:gap-stack-lg ml-3 2xl:ml-gutter">
-          {visibleGroups.map((group) => (
-            <div key={group.title} className="relative shrink-0">
-              <button
-                onClick={() => setOpenGroup(openGroup === group.title ? null : (group.title ?? null))}
-                className="font-label-md text-label-md text-on-surface-variant cursor-pointer hover:text-primary transition-colors pb-1 flex items-center gap-1 uppercase whitespace-nowrap"
-              >
-                {group.title}
-                {group.items.some((item) => item.href === INCIDENTS_HREF) && <TeamIncidentsBadge />}
-                {openGroup === group.title ? <ChevronUp aria-hidden className="h-4 w-4 max-lg:hidden!" /> : <ChevronDown aria-hidden className="h-4 w-4 max-lg:hidden!" />}
-              </button>
-              {openGroup === group.title && (
-                <div className="absolute top-8 left-0 w-56 bg-surface-container-high border border-border rounded-lg shadow-xl z-50 overflow-hidden p-2">
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setOpenGroup(null)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm text-on-surface-variant hover:bg-surface-variant hover:text-primary rounded-md transition-colors"
-                    >
-                      {item.icon && <item.icon aria-hidden className="h-[18px] w-[18px]" />}
-                      {item.label}
-                      {item.href === INCIDENTS_HREF && <TeamIncidentsBadge className="ml-auto" />}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {showSettings && <Link
-            href={SETTINGS_LINK.href}
-            className="font-label-md text-label-md text-on-surface-variant cursor-pointer hover:text-primary transition-colors pb-1 whitespace-nowrap shrink-0 hidden lg:block"
-          >
-            {SETTINGS_LINK.label.toUpperCase()}
-          </Link>}
-        </div>
-        <div className="flex items-center gap-stack-md shrink-0">
-          {/* Nombre/rol solo desde xl y truncado: por debajo el menú ocupa el ancho y empujaba fuera el botón de cerrar sesión */}
-          <div className="text-right hidden sm:block md:hidden xl:block max-w-44">
-            {/* Sin usuario cargado no se muestra nada: antes salía un nombre y un rol de ejemplo. */}
-            {user?.role && (
-              <p className="font-label-sm text-label-sm text-on-surface-variant truncate">{user.role.replace('_', ' ').toUpperCase()}</p>
-            )}
-            {user?.name && <p className="font-body-md text-body-md text-primary truncate">{user.name}</p>}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {/* Nombre y rol solo en pantallas anchas: por debajo no caben junto al menú. */}
+          <div className="mr-1 hidden max-w-44 text-right 2xl:block">
+            {user?.name && <p className="truncate font-body-md text-body-md text-on-surface">{user.name}</p>}
+            {user?.role && <p className="truncate text-xs text-on-surface-variant">{roleLabel(user.role)}</p>}
           </div>
           {(() => {
             const avatarClass =
               'w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center overflow-hidden border border-outline-variant text-sm font-medium text-on-surface-variant';
             const avatarContent = user?.avatarUrl ? (
-              <Image
-                alt=""
-                width={40}
-                height={40}
-                className="object-cover w-full h-full"
-                src={user.avatarUrl}
-              />
+              <Image alt="" width={40} height={40} className="h-full w-full object-cover" src={user.avatarUrl} />
             ) : (
               getInitials(user?.name) || <User aria-hidden className="h-5 w-5" />
             );
             // Solo es un control cuando lleva a Ajustes; si no, es una imagen de identidad.
             return showSettings ? (
-              <Link
-                href={SETTINGS_LINK.href}
-                aria-label="Ajustes"
-                className={`${avatarClass} hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
-              >
+              <Link href={SETTINGS_LINK.href} aria-label={`Ajustes de ${user?.name ?? 'la cuenta'}`} className={`${avatarClass} hover:border-secondary`}>
                 {avatarContent}
               </Link>
             ) : (
               <div className={avatarClass}>{avatarContent}</div>
             );
           })()}
+          <HeaderNotifications
+            notifications={notifications}
+            unreadCount={unreadCount}
+            markAsRead={markAsRead}
+            markAllAsRead={markAllAsRead}
+          />
           <button
             type="button"
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="hidden lg:flex relative text-on-surface-variant hover:text-primary cursor-pointer active:scale-95 duration-200 p-1 items-center justify-center"
-            title="Notificaciones"
-            aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : 'Notificaciones'}
-            aria-expanded={showNotifications}
-          >
-            <Bell aria-hidden className="h-[22px] w-[22px]" />
-            {unreadCount > 0 && (
-              <span aria-hidden className="absolute -top-1 -right-1 bg-error text-on-error text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
-                {unreadCount > 9 ? '9+' : unreadCount}
-              </span>
-            )}
-          </button>
-          {showNotifications && (
-            <div className="hidden lg:block absolute right-4 sm:right-16 top-14 w-72 sm:w-80 bg-surface-container-high rounded-lg shadow-xl border border-border z-50">
-              <div className="p-3 border-b border-border flex justify-between items-center">
-                <h3 className="text-xs font-semibold text-primary uppercase tracking-wider">Notificaciones</h3>
-                <button
-                  onClick={markAllAsRead}
-                  className="text-secondary text-[11px] hover:underline cursor-pointer"
-                >
-                  Marcar Todas
-                </button>
-              </div>
-              <div className="max-h-64 overflow-y-auto">
-                {(() => {
-                  const visibleNotifications = showAllNotifications
-                    ? notifications
-                    : notifications.filter((notif) => !notif.read);
-                  return visibleNotifications.length === 0 ? (
-                    <p className="p-4 text-center text-on-surface-variant text-xs">
-                      {showAllNotifications ? 'No hay notificaciones' : 'No hay notificaciones sin leer'}
-                    </p>
-                  ) : (
-                    visibleNotifications.slice(0, showAllNotifications ? 20 : 5).map((notif) => (
-                      <div
-                        key={notif.id}
-                        onClick={() => {
-                          markAsRead(notif.id);
-                          const route = resolveNotificationRoute(notif.entityType, notif.entityId);
-                          if (route) {
-                            setShowNotifications(false);
-                            router.push(route);
-                          }
-                        }}
-                        className={`p-2.5 border-b border-border hover:bg-surface-variant transition-colors cursor-pointer ${!notif.read ? 'bg-surface-container-low' : ''}`}
-                      >
-                        <p className="text-xs text-primary font-medium">{notif.title}</p>
-                        <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">{notif.entityType === 'CHECKLIST_RUN' ? humanizePeriodKeys(notif.message) : notif.message}</p>
-                        <p className="text-[11px] text-on-surface-variant opacity-75 mt-0.5">
-                          {new Date(notif.createdAt).toLocaleTimeString()}
-                        </p>
-                      </div>
-                    ))
-                  );
-                })()}
-              </div>
-              <button
-                onClick={() => setShowAllNotifications((prev) => !prev)}
-                className="w-full p-2 text-center text-secondary text-[11px] hover:underline cursor-pointer border-t border-border"
-              >
-                {showAllNotifications ? 'Ver no leídas' : 'Ver Todas'}
-              </button>
-            </div>
-          )}
-          <button
             onClick={toggleTheme}
-            className="text-on-surface-variant hover:text-primary cursor-pointer active:scale-95 duration-200 ml-1 p-1 flex items-center justify-center"
-            title={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            className="flex h-11 w-11 items-center justify-center rounded-md text-on-surface-variant hover:bg-on-surface/10 hover:text-on-surface"
           >
-            {isDark ? (
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-5 h-5 hover:rotate-90 transition-transform duration-500">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m0 13.5V21M4.95 4.95l1.59 1.59m10.91 10.91l1.59 1.59M3 12h2.25m13.5 0H21M5.97 18.03l1.59-1.59m10.91-10.91l1.59-1.59M12 8.25a3.75 3.75 0 100 7.5 3.75 3.75 0 000-7.5z" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-5 h-5 hover:-rotate-12 transition-transform duration-300">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
-              </svg>
-            )}
+            {isDark ? <Sun aria-hidden className="h-5 w-5" /> : <Moon aria-hidden className="h-5 w-5" />}
           </button>
           <button
             type="button"
             onClick={logout}
-            className="text-on-surface-variant hover:text-error cursor-pointer active:scale-95 duration-200 ml-2 p-1 flex items-center justify-center"
-            title="Cerrar sesión"
             aria-label="Cerrar sesión"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-on-surface-variant hover:bg-error/10 hover:text-error"
           >
             <LogOut aria-hidden className="h-[22px] w-[22px]" />
+          </button>
+          {/* Hasta xl los desplegables no caben: un único «Menú» con todas las secciones. */}
+          <button
+            type="button"
+            onClick={toggleMenu}
+            aria-expanded={showMobileMenu}
+            className="ml-1 hidden min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-on-surface hover:bg-on-surface/10 md:flex xl:hidden"
+          >
+            <Menu aria-hidden className="h-5 w-5" />
+            Menú
+            <TeamIncidentsBadge />
           </button>
         </div>
       </header>
@@ -361,81 +260,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {children}
       </main>
 
-      {/* Mobile "Más" Menu Overlay & Drawer */}
       {showMobileMenu && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/60 z-40 md:hidden"
-            onClick={() => setShowMobileMenu(false)}
-          />
-          <div
-            ref={focusOnMount}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menú principal"
-            onKeyDown={(e) => { if (e.key === 'Escape') closeMobileMenu(); }}
-            className="focus:outline-none viewport-anchored fixed bottom-16 left-3 right-3 z-50 max-h-[70vh] bg-surface-container-high border border-border rounded-2xl p-4 shadow-2xl overflow-y-auto md:hidden animate-in fade-in slide-in-from-bottom-3 duration-200">
-            <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-border">
-              <span className="text-xs font-bold text-primary uppercase tracking-wider">Menú Principal</span>
-              <button
-                type="button"
-                onClick={closeMobileMenu}
-                aria-label="Cerrar menú"
-                className="text-on-surface-variant hover:text-primary p-1 flex items-center justify-center cursor-pointer"
-              >
-                <X aria-hidden className="h-[18px] w-[18px]" />
-              </button>
-            </div>
-            <div className="space-y-3.5">
-              {visibleGroups.map((group) => (
-                <div key={group.title} className="space-y-1">
-                  {group.title && (
-                    <p className="text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold px-2 py-0.5">
-                      {group.title}
-                    </p>
-                  )}
-                  <div className="grid grid-cols-1 gap-0.5">
-                    {group.items.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setShowMobileMenu(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-xs text-on-surface-variant hover:bg-surface-variant hover:text-primary rounded-lg transition-colors active:bg-surface-variant"
-                      >
-                        {item.icon && <item.icon aria-hidden className="h-[18px] w-[18px] text-secondary" />}
-                        <span className="font-medium">{item.label}</span>
-                        {item.href === INCIDENTS_HREF && <TeamIncidentsBadge className="ml-auto" />}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {showSettings && <div className="border-t border-border pt-1.5">
-                <Link
-                  href={SETTINGS_LINK.href}
-                  onClick={() => setShowMobileMenu(false)}
-                  className="flex items-center gap-3 px-3 py-2 text-xs text-on-surface-variant hover:bg-surface-variant hover:text-primary rounded-lg transition-colors active:bg-surface-variant"
-                >
-                  {SETTINGS_LINK.icon && <SETTINGS_LINK.icon aria-hidden className="h-[18px] w-[18px] text-secondary" />}
-                  <span className="font-medium">{SETTINGS_LINK.label}</span>
-                </Link>
-              </div>}
-            </div>
-          </div>
-        </>
+        <MainMenuPanel
+          groups={visibleGroups}
+          settings={showSettings ? SETTINGS_LINK : null}
+          currentHref={currentSectionHref}
+          incidentsHref={INCIDENTS_HREF}
+          onClose={closeMenu}
+        />
       )}
 
       <MobileBottomNav
         pathname={pathname}
-        candidates={[...visibleGroups.flatMap((group) => group.items), ...(showSettings ? [SETTINGS_LINK] : [])]}
+        candidates={menuItems}
         audience={usageAudience(user)}
         moreOpen={showMobileMenu}
-        onToggleMore={() => setShowMobileMenu(!showMobileMenu)}
+        onToggleMore={toggleMenu}
         moreButtonRef={moreButtonRef}
       />
 
-      {showAssistant && <AssistantFloatingWidget />}
+      {showAssistant && !pathname.startsWith('/dashboard/asistente') && <AssistantFloatingWidget />}
     </div>
   );
 }

@@ -490,7 +490,7 @@ function FullSettingsPage() {
           <MailInboxConfigSection />
         </div>
 
-        {/* Asistente IA "Chefchek" */}
+        {/* Asistente IA "ChefChek" */}
         <div id="asistente" className="scroll-mt-40 mb-6">
           <AiAssistantConfigSection />
         </div>
@@ -523,7 +523,7 @@ function FullSettingsPage() {
           </div>
           <p className="text-sm text-text-muted mb-6">
             Configura las claves API de los proveedores de IA para la extracción de datos de albaranes
-            y el asistente Chefchek. La clave del motor de extracción seleccionado se guarda en el
+            y el asistente ChefChek. La clave del motor de extracción seleccionado se guarda en el
             servidor (cifrada) y se comparte entre todos tus dispositivos; el resto quedan solo en
             este navegador.
           </p>
