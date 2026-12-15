@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 
 /**
  * Navigation configuration driven by the module system.
@@ -169,15 +169,6 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Copias de Seguridad', href: '/dashboard/backups', sectionKey: 'backups', icon: DatabaseBackup },
     ],
   },
-];
-
-/** Bottom navigation for mobile: curated quick-access subset, not the full tree. */
-export const MOBILE_NAV: NavItem[] = [
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Recetas', href: '/dashboard/recipes', moduleId: 'recipes', icon: BookOpen },
-  { label: 'Compras', href: '/dashboard/compras', moduleId: 'compras', icon: ShoppingCart },
-  { label: 'Albaranes', href: '/dashboard/albaranes', moduleId: 'albaranes', icon: FileText },
-  { label: 'Caducidades', href: '/dashboard/appcc/caducidades', moduleId: 'etiquetado', icon: Clock },
 ];
 
 /**

@@ -6,17 +6,18 @@ import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, ChevronDown, ChevronUp, LayoutGrid, LoaderCircle, LogOut, User, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronUp, LoaderCircle, LogOut, User, X } from 'lucide-react';
 import { useWebSocketNotifications } from '@/hooks/use-websocket';
 import { resolveNotificationRoute } from '@/lib/notification-routes';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { AssistantFloatingWidget } from '@/components/assistant/assistant-floating-widget';
 import { TeamIncidentsBadge } from '@/components/team-incidents-badge';
+import { usageAudience } from '@/features/modules/lib/mobile-nav';
+import { MobileBottomNav } from './mobile-bottom-nav';
 import {
   SETTINGS_LINK,
   NAV_GROUPS,
-  MOBILE_NAV,
   moduleForPath,
   sectionForPath,
   isPathHiddenForRole,
@@ -425,32 +426,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </>
       )}
 
-      {/* Sleek, Compact Bottom Nav Shell for Mobile */}
-      <nav className="viewport-anchored fixed bottom-0 left-0 right-0 z-50 flex justify-around items-center h-16 px-2 pb-safe bg-surface-container-high/95 backdrop-blur-md border-t border-border/80 shadow-lg md:hidden">
-        {MOBILE_NAV.filter(
-          (item) => isEnabled(item.moduleId) && canEnter(sectionKeyForItem(item)),
-        ).map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all duration-200 py-1.5 px-2"
-          >
-            {item.icon && <item.icon aria-hidden className="h-[22px] w-[22px]" />}
-            <span className="text-[11px] font-medium tracking-tight mt-0.5">{item.label}</span>
-          </Link>
-        ))}
-        <button
-          ref={moreButtonRef}
-          type="button"
-          onClick={() => setShowMobileMenu(!showMobileMenu)}
-          aria-expanded={showMobileMenu}
-          className="relative flex flex-col items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all duration-200 py-1.5 px-2 cursor-pointer"
-        >
-          <LayoutGrid aria-hidden className="h-[22px] w-[22px]" />
-          <TeamIncidentsBadge className="absolute -top-0.5 right-0" />
-          <span className="text-[11px] font-medium tracking-tight mt-0.5">Más</span>
-        </button>
-      </nav>
+      <MobileBottomNav
+        pathname={pathname}
+        candidates={[...visibleGroups.flatMap((group) => group.items), ...(showSettings ? [SETTINGS_LINK] : [])]}
+        audience={usageAudience(user)}
+        moreOpen={showMobileMenu}
+        onToggleMore={() => setShowMobileMenu(!showMobileMenu)}
+        moreButtonRef={moreButtonRef}
+      />
 
       {showAssistant && <AssistantFloatingWidget />}
     </div>
