@@ -137,7 +137,7 @@ export function SupplierPriceHistory({ supplierId, supplierName }: Props) {
               <th className="px-3 py-2 text-right text-xs font-semibold text-text-default">Var.</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-border">
             {sorted.map((entry, i) => {
               const prev = i > 0 ? sorted[i - 1].averagePrice : null;
               const change = prev !== null ? entry.averagePrice - prev : null;

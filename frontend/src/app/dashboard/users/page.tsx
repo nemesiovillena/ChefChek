@@ -317,7 +317,7 @@ function EmployeesContent() {
                   <div className="truncate text-sm text-[var(--on-surface)]" title={targetUser.email}>{targetUser.email}</div>
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
-                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary/10 text-primary">
                     {targetUser.role.replace('_', ' ')}
                   </span>
                 </td>

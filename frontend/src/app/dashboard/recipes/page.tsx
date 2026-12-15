@@ -879,7 +879,7 @@ export default function RecipesPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
           )}
         </div>
       </th>
@@ -979,7 +979,7 @@ export default function RecipesPage() {
                 setPage(1);
               }}
               className="px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] mt-1 md:mt-0 font-medium text-sm select-none
-                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-gray-400 disabled:border-line-soft
+                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
                 dark:disabled:bg-zinc-800/40 dark:disabled:text-zinc-600 dark:disabled:border-zinc-800/50
                 enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
                 dark:enabled:bg-zinc-900 dark:enabled:hover:bg-zinc-800 dark:enabled:text-gray-300 dark:enabled:border-zinc-700
