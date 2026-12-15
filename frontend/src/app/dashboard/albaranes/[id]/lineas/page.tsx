@@ -18,7 +18,6 @@ import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
 import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
 import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
-import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
 import { ProductPickerDialog } from '@/components/albaranes/product-picker-dialog';
 import { SupplierPickerDialog } from '@/components/albaranes/supplier-picker-dialog';
@@ -31,9 +30,8 @@ import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, ArrowLeft, CheckCircle, CheckCircle2, XCircle, Package, Search, Plus, Check, X, Clock, Pencil, Undo2, ArrowLeftRight } from 'lucide-react';
+import { Loader2, CheckCircle, CheckCircle2, XCircle, Package, Search, Plus, Check, X, Clock, Pencil, Undo2, ArrowLeftRight } from 'lucide-react';
 import type { AlbaranLine, AlbaranStatus, LineStatus } from '@/lib/api-albaran';
-import { albaranLabel } from '@/lib/albaran-display-number';
 
 // Móvil: la tabla de 10 columnas no cabe (quedaba recortada tras un scroll
 // horizontal), así que por debajo de md cada fila se apila como una tarjeta
@@ -60,7 +58,6 @@ export default function AlbaranLineasPage() {
   // deben regresar allí en vez de al listado de Albaranes por defecto.
   const returnTo = searchParams.get('returnTo');
   const backHref = returnTo || '/dashboard/albaranes';
-  const backLabel = returnTo ? 'Volver al Pedido' : 'Volver a Albaranes';
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { albaran, loading, error, refetch } = useAlbaranDetail(id);
   const { data: albaranReturns } = useAlbaranReturns(id);
@@ -86,7 +83,7 @@ export default function AlbaranLineasPage() {
   // el key-reset (remonta el diálogo y rehidrata los drafts en cada apertura).
   const [correction, setCorrection] = useState<{ line: AlbaranLine; seq: number } | null>(null);
 
-  // Albaran status transition (Marcar como recibido / Confirmar desde esta pestaña)
+  // Cambio de estado (marcar mercancía recibida o confirmar) desde esta pestaña
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
 
@@ -135,7 +132,7 @@ export default function AlbaranLineasPage() {
       invalidateOrders();
       addNotification({
         type: 'success',
-        title: nextStatus === 'CONFIRMADO' ? 'Albarán confirmado' : 'Albarán revisado',
+        title: nextStatus === 'CONFIRMADO' ? 'Albarán confirmado' : 'Mercancía recibida',
         message:
           nextStatus === 'CONFIRMADO'
             ? 'Stock actualizado y productos nuevos creados en el catálogo'
@@ -567,25 +564,20 @@ export default function AlbaranLineasPage() {
 
   return (
     <div>
-      <Button variant="ghost" onClick={() => router.push(backHref)} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {backLabel}
-      </Button>
 
       <Card className="mb-6">
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <CardTitle className="text-xl break-words">Líneas del albarán {albaranLabel(albaran)}</CardTitle>
+              <CardTitle className="text-lg">Líneas</CardTitle>
               <p className="text-sm text-text-muted mt-1">
-                {albaran.supplier?.name} - {lines.length} líneas totales
+                {lines.length} líneas
               </p>
               <div className="mt-2">
                 <AlbaranWarehouseSelect albaran={albaran} onChanged={refetch} />
               </div>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-2 whitespace-nowrap">
-              <AlbaranStatusBadge status={albaran.status} />
               <OcrMethodBadge
                 extractionMethod={albaran.ocrRawData?.extraction_method}
                 extractionModel={albaran.ocrRawData?.extraction_model}
@@ -1110,7 +1102,7 @@ export default function AlbaranLineasPage() {
                     ) : (
                       <CheckCircle className="mr-2 h-4 w-4" />
                     )}
-                    {albaran.status === 'PENDIENTE' ? 'Marcar como recibido' : 'Confirmar albarán'}
+                    {albaran.status === 'PENDIENTE' ? 'Marcar mercancía recibida' : 'Confirmar albarán'}
                   </Button>
                 </div>
               </div>

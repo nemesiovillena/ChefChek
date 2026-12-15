@@ -456,7 +456,7 @@ export default function RecipesPage() {
   const handleDelete = async (id: string, name: string) => {
     const ok = await confirm({
       title: 'Eliminar receta',
-      description: `¿Estás seguro de eliminar "${name}"? Esta acción no se puede deshacer.`,
+      description: `«${name}» irá a la Papelera, desde donde se puede recuperar.`,
       confirmText: 'Eliminar',
       variant: 'destructive',
     });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   getAlbaranStatusCounts,
   listAlbaranes,
@@ -26,6 +26,9 @@ export function useAlbaranes(initialFilters: AlbaranFilters = {}): UseAlbaranesR
   const { data, isLoading, error, refetch } = useQuery<AlbaranListResponse, Error>({
     queryKey: ['albaranes', filters],
     queryFn: async () => listAlbaranes(filters),
+    // Al filtrar, ordenar o paginar se sigue viendo la lista anterior hasta
+    // que llega la nueva: sin esto la tabla se vaciaba y cerraba sus menús.
+    placeholderData: keepPreviousData,
   });
 
   // Identidad estable: la página las usa como dependencia de efectos con debounce

@@ -92,7 +92,7 @@ export function LinkExistingAlbaranDialog({ open, onOpenChange, purchaseOrderId,
                       {a.albaranNumber && ` · nº ${a.albaranNumber}`}
                     </span>
                     <span className="block text-xs text-[var(--on-surface-variant)]">
-                      {formatDate(a.date)} · {a.status === 'REVISADO' ? 'Recibido' : 'Pendiente'}
+                      {formatDate(a.date)} · {a.status === 'REVISADO' ? 'Mercancía recibida' : 'Pendiente'}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm tabular-nums text-[var(--on-surface)]">{formatEuros(a.total)}</span>
