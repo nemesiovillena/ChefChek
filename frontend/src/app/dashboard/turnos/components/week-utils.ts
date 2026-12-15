@@ -94,3 +94,6 @@ export const formatEuros = (amount: number) =>
 /** 450 -> "7,5 h". */
 export const formatHours = (minutes: number) =>
   `${(Math.round((minutes / 60) * 10) / 10).toString().replace('.', ',')} h`;
+
+/** Supr, o la tecla «delete» del Mac (que envía Backspace): borra el turno que tiene el foco. */
+export const isDeleteKey = (e: { key: string }) => e.key === 'Delete' || e.key === 'Backspace';
