@@ -67,7 +67,7 @@ export function HeaderNotifications({ notifications, unreadCount, markAsRead, ma
         {unreadCount > 0 && (
           <span
             aria-hidden
-            className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-0.5 text-[10px] font-bold text-on-error"
+            className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-error px-1 text-[11px] font-bold text-on-error"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
