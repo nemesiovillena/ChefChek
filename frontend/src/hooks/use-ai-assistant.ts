@@ -41,7 +41,7 @@ const conversationKey = (id: string) => ['ai-assistant-conversation', id];
 // varias vueltas, así que esta petición usa uno propio más holgado.
 const ASK_TIMEOUT_MS = 90000;
 
-/** Envía una pregunta al asistente Chefchek (síncrono, sin streaming). */
+/** Envía una pregunta al asistente ChefChek (síncrono, sin streaming). */
 export function useAskAssistant() {
   const invalidateQueries = useInvalidateQueries();
   return useApiMutation<AskAssistantResult, { conversationId?: string; message: string }>(

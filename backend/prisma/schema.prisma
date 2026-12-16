@@ -105,6 +105,7 @@ model Tenant {
   foodLabels                 FoodLabel[]
   labelPrintLogs             LabelPrintLog[]
   recipeCaptures             RecipeCapture[]
+  navigationUsage            NavigationUsage[]
 
   @@map("tenants")
 }
@@ -5148,4 +5149,22 @@ model WebSite {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("web_sites")
+}
+
+// Cuántas veces se abre cada sección del panel, por tipo de cuenta y día.
+// Agregado: no guarda quién la abrió. Ordena la barra inferior del móvil con
+// lo que más usa cada rol. audience = rol, o SHARED para cuentas compartidas.
+model NavigationUsage {
+  id       String   @id @default(cuid())
+  tenantId String
+  audience String
+  href     String
+  day      DateTime @db.Date
+  count    Int      @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, audience, href, day])
+  @@index([tenantId, audience, day])
+  @@map("navigation_usage")
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { relativeTime } from '@/lib/relative-time';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -48,21 +49,6 @@ const TYPES: TypeConfig[] = [
   { id: 'warehouse', label: 'Almacenes', icon: WarehouseIcon },
   { id: 'note', label: 'Notas', icon: StickyNote },
 ];
-
-/** "hace 3 días", "hace 2 h", "ahora mismo" — relativo y en español. */
-function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  const diffMs = Date.now() - then;
-  const min = Math.floor(diffMs / 60000);
-  if (min < 1) return 'ahora mismo';
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `hace ${h} h`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `hace ${d} día${d > 1 ? 's' : ''}`;
-  const mo = Math.floor(d / 30);
-  return `hace ${mo} mes${mo > 1 ? 'es' : ''}`;
-}
 
 export default function PapeleraPage() {
   const { isLoading, isAuthenticated } = useAuth();

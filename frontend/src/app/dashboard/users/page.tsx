@@ -1,5 +1,6 @@
 'use client';
 
+import { roleLabel } from '@/lib/role-labels';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -318,7 +319,7 @@ function EmployeesContent() {
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
                   <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-primary/10 text-primary">
-                    {targetUser.role.replace('_', ' ')}
+                    {roleLabel(targetUser.role)}
                   </span>
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">

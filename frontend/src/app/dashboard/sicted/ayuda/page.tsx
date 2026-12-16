@@ -16,21 +16,21 @@ interface GuideSection {
 const linkCls = 'font-medium text-[var(--primary)] underline';
 
 /**
- * Guía de uso del módulo SICTED en Chefchek (metodología SICTED 2026). Página
+ * Guía de uso del módulo SICTED en ChefChek (metodología SICTED 2026). Página
  * estática: si cambia una pantalla del módulo, actualizar aquí el paso afectado.
  */
 const SECTIONS: GuideSection[] = [
   {
     id: 'que-es',
-    title: '1. Qué hace Chefchek y qué no',
+    title: '1. Qué hace ChefChek y qué no',
     steps: [
       <>
         SICTED (Sostenibilidad, Inteligencia y Calidad Turística en el Ecosistema del Destino) concede el distintivo{' '}
-        <strong>Compromiso de Turismo Responsable</strong>. Lo otorga el Comité de distinción tras una evaluación externa; Chefchek no
+        <strong>Compromiso de Turismo Responsable</strong>. Lo otorga el Comité de distinción tras una evaluación externa; ChefChek no
         lo concede.
       </>,
       <>
-        Chefchek genera las <strong>evidencias</strong> que pide el evaluador (registros con fecha, hora, quién lo hizo y quién lo
+        ChefChek genera las <strong>evidencias</strong> que pide el evaluador (registros con fecha, hora, quién lo hizo y quién lo
         validó) y te ayuda a preparar la autoevaluación. Regla del evaluador: <em>lo que no está registrado, no se ha hecho</em>.
       </>,
       <>
@@ -38,7 +38,7 @@ const SECTIONS: GuideSection[] = [
         <a href="https://www.sicted.es" target="_blank" rel="noreferrer" className={linkCls}>
           sicted.es
         </a>
-        . Chefchek no se conecta con ella: lo que registres aquí sirve de respaldo documental.
+        . ChefChek no se conecta con ella: lo que registres aquí sirve de respaldo documental.
       </>,
     ],
   },
@@ -101,7 +101,7 @@ const SECTIONS: GuideSection[] = [
       <>
         <strong>Autoevaluación</strong>: crea un ciclo y valora cada buena práctica como <em>Cumple</em>, <em>No cumple</em> o{' '}
         <em>No aplica</em>. Usa «Ver detalle» para leer la descripción oficial, la documentación requerida y, cuando exista, el enlace a
-        la evidencia que ya tienes en Chefchek. El filtro «Obligatorias pendientes» muestra lo que bloquea el distintivo.
+        la evidencia que ya tienes en ChefChek. El filtro «Obligatorias pendientes» muestra lo que bloquea el distintivo.
       </>,
       <>
         Las prácticas marcadas <strong>Esencial</strong> se revisan también en las evaluaciones parciales de los años de seguimiento.
@@ -113,7 +113,7 @@ const SECTIONS: GuideSection[] = [
       <>
         <strong>Eventos</strong>: registra los grupos de mejora, las asesorías individuales (ATI) y colectivas (ATC), la formación del
         destino y la evaluación externa.{' '}
-        <strong>Legal</strong>: documentos con caducidad (extintores, OCA, declaración responsable…); Chefchek avisa antes de que caduquen.
+        <strong>Legal</strong>: documentos con caducidad (extintores, OCA, declaración responsable…); ChefChek avisa antes de que caduquen.
       </>,
       <>
         <strong>Personas</strong>: puestos, plan de formación con asistencia y protocolos con acuse de lectura.

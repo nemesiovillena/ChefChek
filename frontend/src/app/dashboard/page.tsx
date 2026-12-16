@@ -867,7 +867,7 @@ export default function DashboardPage() {
             <Eye aria-hidden className="h-[18px] w-[18px] mr-1 align-middle" />
             {isListView
               ? `Vista previa de la ${isKitchenList ? 'lista de cocina' : 'lista de gerencia'}, con los permisos del dispositivo.`
-              : 'Vista previa: arrastra las cards para ordenarlas y cambia su tamaño (ancho × alto).'}
+              : 'Vista previa: arrastra las tarjetas para ordenarlas y cambia su tamaño (ancho × alto).'}
             {previewEdits && <span className="ml-1 text-error">Cambios sin guardar.</span>}
           </p>
           <div className="flex items-center gap-stack-md">
