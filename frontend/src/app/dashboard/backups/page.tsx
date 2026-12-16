@@ -44,7 +44,7 @@ export default function BackupsPage() {
   if (!isAuthenticated || isLoading || !canManage) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando copias de seguridad...
+        Cargando copias de seguridad…
       </div>
     );
   }

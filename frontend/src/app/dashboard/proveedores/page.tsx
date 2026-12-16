@@ -88,7 +88,7 @@ export default function ProveedoresPage() {
   if (authLoading || !isAuthenticated) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando proveedores...
+        Cargando proveedores…
       </div>
     );
   }
@@ -256,7 +256,7 @@ export default function ProveedoresPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando proveedores...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando proveedores…
         </div>
       ) : list.length === 0 ? (
         <div className="rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-10 text-center text-[var(--on-surface-variant)]">

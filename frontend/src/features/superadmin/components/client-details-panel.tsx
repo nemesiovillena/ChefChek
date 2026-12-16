@@ -223,7 +223,7 @@ function PanelForm({ tenant, update, deactivate, onDeactivated }: ClientDetailsP
               </div>
             ) : (
               <p className="font-label-sm text-label-sm text-on-surface-variant">
-                {detail ? 'Sin usuario administrador.' : 'Cargando...'}
+                {detail ? 'Sin usuario administrador.' : 'Cargando…'}
               </p>
             )}
           </SubSection>

@@ -109,7 +109,7 @@ export default function PedidoDetailPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-2 text-[var(--on-surface-variant)]">
-        <Loader2 className="h-5 w-5 animate-spin" /> Cargando pedido...
+        <Loader2 className="h-5 w-5 animate-spin" /> Cargando pedido…
       </div>
     );
   }

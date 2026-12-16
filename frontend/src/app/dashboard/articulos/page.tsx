@@ -1,5 +1,6 @@
 'use client';
 
+import { PageLoading, PageError } from '@/components/shared/page-states';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
@@ -18,7 +19,8 @@ import apiClient from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api.types';
 import { useQRCodes, QRCodeResponse } from '@/hooks/use-qr-codes';
 import { useConfirm } from '@/contexts/confirm.context';
-import { Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp } from 'lucide-react';
+import { Info, Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ArticuloModal from './components/articulo-modal';
 import ImportModal from './components/import-modal';
 import ImageThumbnail from '@/components/image-thumbnail';
@@ -575,18 +577,20 @@ export default function ArticulosPage() {
     }
   };
 
-  const renderSortableHeader = (label: string, field: string, hint?: string) => {
+  // Categoría y Última compra solo caben a partir de 1280 px; por debajo se
+  // ocultan para que Acciones no quede escondida a la derecha.
+  const renderSortableHeader = (label: string, field: string, hint?: string, highlight = false, extraClass = '') => {
     const isActive = sortField === field;
     return (
       <th
-        className={thSortableClass}
+        className={`${thSortableClass} ${highlight ? 'bg-primary/10 text-[var(--on-surface)]' : ''} ${extraClass}`}
         aria-sort={isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
       >
+        <span className="flex items-center gap-1">
         {/* Botón dentro de la cabecera: así se ordena también con teclado. */}
         <button
           type="button"
           onClick={() => handleSort(field)}
-          title={hint}
           className="flex min-h-6 items-center space-x-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <span>{label}</span>
@@ -600,6 +604,9 @@ export default function ArticulosPage() {
             <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
           )}
         </button>
+        {/* La explicación en un globo que se abre al tocar: el title no se ve en táctil */}
+        {hint && <ColumnHint label={label} hint={hint} />}
+        </span>
       </th>
     );
   };
@@ -607,17 +614,17 @@ export default function ArticulosPage() {
   // Guard: not authenticated or loading
   if (!isAuthenticated || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
-      </div>
+      <PageLoading label="Cargando artículos…" />
     );
   }
 
   if (productsError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-error">No se pudieron cargar los artículos. Recarga la página para intentarlo de nuevo.</div>
-      </div>
+      <PageError
+        title="No se pudieron cargar los artículos"
+        detail={productsError instanceof Error ? productsError.message : undefined}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -796,7 +803,7 @@ export default function ArticulosPage() {
           </div>
 
           {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
-          <ul className="space-y-2 md:hidden" aria-label="Artículos">
+          <ul className="space-y-2 lg:hidden" aria-label="Artículos">
             {productsLoading ? (
               <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
             ) : products.length === 0 ? (
@@ -822,7 +829,7 @@ export default function ArticulosPage() {
                         {formatRefPrice(getReferencePrice(product), product.referenceUnit)}
                       </span>
                       <span className="block text-xs text-[var(--on-surface-variant)]">
-                        Compra {formatEuro(product.purchasePrice)}
+                        Precio compra {formatEuro(product.purchasePrice)}
                       </span>
                     </span>
                   </button>
@@ -840,7 +847,7 @@ export default function ArticulosPage() {
           )}
 
           {/* Articles Table */}
-          <div className={`${tableCardClass} hidden md:block`}>
+          <div className={`${tableCardClass} hidden lg:block`}>
             <div className={tableScrollClass}>
               <table className={tableClass}>
                 <thead className={theadClass}>
@@ -860,19 +867,19 @@ export default function ArticulosPage() {
                     )}
                     <th className="w-12 px-3 py-3"></th>
                     {renderSortableHeader('Nombre', 'name')}
-                    {renderSortableHeader('Categoría', 'category')}
+                    {renderSortableHeader('Categoría', 'category', undefined, false, 'hidden xl:table-cell')}
                     {renderSortableHeader('Proveedor', 'supplier')}
                     {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
                     {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
-                    {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos')}
-                    {renderSortableHeader('Última compra', 'lastPurchaseDate')}
+                    {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos', true)}
+                    {renderSortableHeader('Última compra', 'lastPurchaseDate', undefined, false, 'hidden xl:table-cell')}
                     {renderSortableHeader('Estado', 'status')}
                     <th className={thActionsClass}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody className={tbodyClass}>
                   {productsLoading ? (
-                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
+                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando…</td></tr>
                   ) : products.length === 0 ? (
                     <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
                   ) : (
@@ -901,17 +908,19 @@ export default function ArticulosPage() {
                             </td>
                           )}
                           <td className="px-2 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
-                          <td className="px-3 py-3 max-w-[190px]">
+                          <td className="px-3 py-3 max-w-[160px] xl:max-w-[190px]">
                             <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
                           </td>
-                          <td className="px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
+                          <td className="hidden xl:table-cell px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
                             <div className="truncate" title={productCatName}>{productCatName}</div>
                           </td>
-                          <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
+                          <td className="px-3 py-3 max-w-[120px] xl:max-w-[140px] text-sm text-[var(--on-surface-variant)]">
                             <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                            <span className="inline-flex items-center gap-1.5">
+                            {/* El porcentaje va debajo del precio: al lado ensanchaba la columna
+                                y la tabla dejaba de caber en la caja de la página. */}
+                            <span className="flex flex-col items-start gap-0.5">
                               {formatEuro(product.purchasePrice)}
                               <ProductPriceTrendBadge
                                 current={product.purchasePrice}
@@ -930,8 +939,8 @@ export default function ArticulosPage() {
                               ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
                               : <span className="text-[var(--outline)]">—</span>}
                           </td>
-                          <td className="px-3 py-3 whitespace-nowrap text-sm font-medium text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
-                          <td className="px-3 py-3 whitespace-nowrap text-sm">
+                          <td className="px-3 py-3 whitespace-nowrap bg-primary/5 text-sm font-semibold text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
+                          <td className="hidden xl:table-cell px-3 py-3 whitespace-nowrap text-sm">
                             {editingDateId === product.id ? (
                               <input aria-label="Fecha de la última compra"
                                 type="date"
@@ -1087,5 +1096,20 @@ function ArticleContextCard({ product }: { product: Product }) {
         {meta && <p className="truncate text-xs text-[var(--on-surface-variant)]">{meta}</p>}
       </div>
     </div>
+  );
+}
+
+/** Botón «i» de una cabecera: explica la columna con un toque o con el teclado. */
+function ColumnHint({ label, hint }: { label: string; hint: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={`Qué es ${label.toLowerCase()}`}
+        className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]"
+      >
+        <Info className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 text-sm font-normal normal-case tracking-normal">{hint}</PopoverContent>
+    </Popover>
   );
 }

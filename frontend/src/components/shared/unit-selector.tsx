@@ -72,7 +72,7 @@ export function UnitSelector({ value, onChange, className = '', placeholder = 'U
     return (
       <div className={`flex items-center gap-2 px-3 py-2 border rounded-md bg-surface-sunken ${className}`}>
         <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
-        <span className="text-sm text-text-muted">Cargando...</span>
+        <span className="text-sm text-text-muted">Cargando…</span>
       </div>
     );
   }

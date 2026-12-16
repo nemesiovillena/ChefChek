@@ -92,7 +92,7 @@ export function RecipeCaptureList({ onOpen }: { onOpen: (id: string) => void }) 
 
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
         </div>
       )}
       {error && (

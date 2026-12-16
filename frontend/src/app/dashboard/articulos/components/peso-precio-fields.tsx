@@ -40,7 +40,7 @@ interface PesoPrecioFieldsProps {
 const UNIT_LABELS: Record<string, { size: string; sizePlaceholder: string; total: string }> = {
   kg: { size: 'Kilos por unidad', sizePlaceholder: 'Ej: 25', total: 'kg' },
   L:  { size: 'Litros por unidad', sizePlaceholder: 'Ej: 1.5', total: 'L' },
-  und: { size: '', sizePlaceholder: '', total: 'und' },
+  und: { size: 'Cantidad por unidad', sizePlaceholder: '1', total: 'und' },
 };
 
 
@@ -152,8 +152,14 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
               value={formData.referenceUnitSize}
               onChange={(e) => update('referenceUnitSize', e.target.value)}
               placeholder={unitLabels.sizePlaceholder}
+              aria-describedby={isUnd ? 'cantidad-por-unidad-aviso' : undefined}
               className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
             />
+            {isUnd && (
+              <p id="cantidad-por-unidad-aviso" className="mt-1 text-xs text-warning">
+                Al contar por unidades debería ser 1.
+              </p>
+            )}
           </div>
         )}
         <div>
