@@ -90,9 +90,14 @@ export interface AlbaranFilters {
   /** Solo albaranes sin pedido vinculado. */
   unlinked?: boolean;
   search?: string;
+  /** Columna y sentido del orden; sin ellos, por fecha de subida. */
+  sortBy?: AlbaranSortField;
+  sortDir?: 'asc' | 'desc';
   page?: number;
   limit?: number;
 }
+
+export type AlbaranSortField = 'albaranNumber' | 'supplier' | 'date' | 'status' | 'lines' | 'total';
 
 // Auth headers
 export function getAuthHeaders(): Record<string, string> {
@@ -147,6 +152,8 @@ export async function listAlbaranes(filters: AlbaranFilters = {}): Promise<Albar
   if (filters.pending) params.append('pending', 'true');
   if (filters.unlinked) params.append('unlinked', 'true');
   if (filters.search) params.append('search', filters.search);
+  if (filters.sortBy) params.append('sortBy', filters.sortBy);
+  if (filters.sortDir) params.append('sortDir', filters.sortDir);
   if (filters.page) params.append('page', String(filters.page));
   if (filters.limit) params.append('limit', String(filters.limit));
 

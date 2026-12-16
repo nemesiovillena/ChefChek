@@ -125,7 +125,7 @@ export function AssistantChatPanel({
       >
         {messages.length === 0 && (
           <p className="text-sm italic text-[var(--on-surface-variant)]">
-            ¡Hola! Soy Chefchek. Pregúntame cosas como &quot;¿quién me ha subido precios este
+            ¡Hola! Soy ChefChek. Pregúntame cosas como &quot;¿quién me ha subido precios este
             mes?&quot; o &quot;¿qué producto se compró más la última semana?&quot;.
           </p>
         )}
@@ -171,7 +171,7 @@ export function AssistantChatPanel({
         ))}
         {askMut.isPending && (
           <div className="flex items-center gap-2 text-xs text-[var(--on-surface-variant)]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Chefchek está pensando…
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> ChefChek está pensando…
           </div>
         )}
       </div>
@@ -188,7 +188,7 @@ export function AssistantChatPanel({
               }
             }}
             placeholder={
-              speech.listening ? 'Escuchando… habla ahora' : 'Pregúntale algo a Chefchek…'
+              speech.listening ? 'Escuchando… habla ahora' : 'Pregúntale algo a ChefChek…'
             }
             className="w-full rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-sm text-[var(--on-surface)] outline-none focus:border-[var(--primary)]"
           />

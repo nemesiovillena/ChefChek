@@ -172,7 +172,7 @@ export default function ProveedoresPage() {
 
     const ok = await confirm({
       title: `Eliminar el proveedor "${supplier.name}"`,
-      description: 'Esta acción no se puede deshacer.',
+      description: 'Irá a la Papelera, desde donde se puede recuperar.',
       variant: 'destructive',
     });
     if (!ok) return;

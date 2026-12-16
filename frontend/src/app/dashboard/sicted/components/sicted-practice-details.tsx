@@ -28,7 +28,7 @@ export function SictedPracticeBadges({ practice }: { practice: SictedPractice })
   );
 }
 
-/** Descripción, documentación requerida, plantillas y enlace a la evidencia en Chefchek (desplegable). */
+/** Descripción, documentación requerida, plantillas y enlace a la evidencia en ChefChek (desplegable). */
 export function SictedPracticeDetails({ practice }: { practice: SictedPractice }) {
   const evidence = PRACTICE_EVIDENCE_LINKS[practice.code] ?? [];
   const hasDetails = practice.description || practice.requiredDocs || practice.templates || evidence.length > 0;
@@ -62,7 +62,7 @@ export function SictedPracticeDetails({ practice }: { practice: SictedPractice }
         )}
         {evidence.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-semibold">Ir a Chefchek:</span>
+            <span className="font-semibold">Ir a ChefChek:</span>
             {evidence.map((link) => (
               <Link key={link.href} href={link.href} className="inline-flex items-center gap-1 font-medium text-[var(--primary)] underline">
                 <ExternalLink className="h-3 w-3" /> {link.label}

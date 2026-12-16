@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useRef, useState } from 'react';
+import { roleLabel } from '@/lib/role-labels';
 import Image from 'next/image';
 import { useNotification } from '@/components/notification-system';
 import { useCreateUser, useUpdateUser, useUploadUserAvatar, User } from '@/hooks/use-users';
@@ -339,15 +340,15 @@ function UserModalForm({ targetUser, currentTenantId, onClose, onSaved, initialT
             <div>
               <label className={labelClass}>Rol</label>
               <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value as User['role'] })} className={inputClass}>
-                <option value="USER">USER</option>
-                <option value="USER_CUINER">USER CUINER (User + todo Almacén y Cuiner)</option>
-                <option value="GESTION">GESTIÓN (oficina: Gestión, Albaranes, Proveedores, Personal)</option>
+                <option value="USER">Usuario</option>
+                <option value="USER_CUINER">Usuario con Cuiner (Usuario + todo Almacén y Cuiner)</option>
+                <option value="GESTION">Gestión (oficina: Gestión, Albaranes, Proveedores, Personal)</option>
                 {/* La oficina gestiona Personal, pero no da roles de administración (el servidor lo impide). */}
-                {currentUser?.role !== 'GESTION' && <option value="ADMIN">ADMIN</option>}
-                <option value="VIEWER">VIEWER</option>
+                {currentUser?.role !== 'GESTION' && <option value="ADMIN">Administrador</option>}
+                <option value="VIEWER">Solo lectura</option>
                 {targetUser?.role && !["USER", "USER_CUINER", "GESTION", "ADMIN", "VIEWER"].includes(targetUser.role) && (
                   <option value={targetUser.role} disabled>
-                    {targetUser.role} (rol actual, no editable)
+                    {roleLabel(targetUser.role)} (rol actual, no editable)
                   </option>
                 )}
               </select>
@@ -433,7 +434,7 @@ function UserModalForm({ targetUser, currentTenantId, onClose, onSaved, initialT
               <button type="button" onClick={() => fileInputRef.current?.click()} className="px-4 py-2 border border-line rounded-md text-sm text-text-default hover:bg-surface-hover-faint">
                 Subir foto
               </button>
-              <span className="text-xs text-gray-400">Máximo 2 MB (JPEG, PNG, WebP, GIF, HEIC)</span>
+              <span className="text-xs text-text-muted">Máximo 2 MB (JPEG, PNG, WebP, GIF, HEIC)</span>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" onChange={handleAvatarFileChange} className="hidden" />
             </div>
             {avatarUrl && (

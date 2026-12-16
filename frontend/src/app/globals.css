@@ -288,6 +288,15 @@
     @apply border-border outline-ring/50;
   }
 
+  /* Foco de teclado visible en todo lo que no trae el suyo: contorno de 2 px
+     en el color del anillo (contraste ≥ 3:1 en los dos temas). Un control con
+     su propio focus-visible:ring lo sigue usando, porque las utilidades pisan
+     esta capa. Con ratón o dedo no aparece. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   /* Lucide es la única librería de iconos: trazo 1,5 para el tono sobrio del
      tema oscuro. Solo pisa el valor por defecto (2); un strokeWidth puesto a
      mano en un icono concreto se respeta. */

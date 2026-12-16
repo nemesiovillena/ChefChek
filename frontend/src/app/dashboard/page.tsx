@@ -167,7 +167,8 @@ export default function DashboardPage() {
   // Lista de gerencia: todos los avisos sin leer, para contarlos y agruparlos;
   // al pulsar un grupo se abre la lista de ese tipo.
   const unreadAlerts = useAlerts(1000, { unreadOnly: true, enabled: isManagerList && canSeeAlerts });
-  const [openAlertGroup, setOpenAlertGroup] = useState<AlertGroup | null>(null);
+  // Se guarda la clave del grupo, no una copia: así lo descartado sale de la ventana al instante.
+  const [openAlertGroupKey, setOpenAlertGroupKey] = useState<string | null>(null);
 
   // WebSocket hooks
   const { notifications, markAsRead, markManyAsRead, markAllAsRead } = useWebSocketNotifications();
@@ -236,7 +237,7 @@ export default function DashboardPage() {
   // Evitar renderizado mientras se valida la sesión
   if (!isAuthenticated || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#121212] text-[#e5e2e1]">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="flex flex-col items-center gap-4">
           <LoaderCircle aria-hidden className="h-9 w-9 animate-spin text-secondary" />
           <div className="font-label-md text-label-md tracking-wider">VALIDANDO ACCESO...</div>
@@ -435,6 +436,13 @@ export default function DashboardPage() {
     entityType: a.entityType,
     entityId: a.entityId,
   }));
+  const alertGroups = groupManagerAlerts(unreadNotifications);
+  const openAlertGroup: AlertGroup | null =
+    openAlertGroupKey === null
+      ? null
+      : openAlertGroupKey === 'todos'
+        ? { key: 'todos', label: 'Avisos sin leer', urgent: false, items: unreadNotifications, names: [] }
+        : (alertGroups.find((g) => g.key === openAlertGroupKey) ?? null);
   const confirmMarkAllUnread = async () => {
     const count = unreadNotifications.length;
     if (count === 0) return;
@@ -859,7 +867,7 @@ export default function DashboardPage() {
             <Eye aria-hidden className="h-[18px] w-[18px] mr-1 align-middle" />
             {isListView
               ? `Vista previa de la ${isKitchenList ? 'lista de cocina' : 'lista de gerencia'}, con los permisos del dispositivo.`
-              : 'Vista previa: arrastra las cards para ordenarlas y cambia su tamaño (ancho × alto).'}
+              : 'Vista previa: arrastra las tarjetas para ordenarlas y cambia su tamaño (ancho × alto).'}
             {previewEdits && <span className="ml-1 text-error">Cambios sin guardar.</span>}
           </p>
           <div className="flex items-center gap-stack-md">
@@ -932,12 +940,11 @@ export default function DashboardPage() {
           attention={
             canSeeAlerts
               ? {
-                  groups: groupManagerAlerts(unreadNotifications),
+                  groups: alertGroups,
                   unread: unreadNotifications.length,
                   isLoading: unreadAlerts.isLoading,
-                  onOpenGroup: setOpenAlertGroup,
-                  onSeeAll: () =>
-                    setOpenAlertGroup({ key: 'todos', label: 'Avisos sin leer', urgent: false, items: unreadNotifications, names: [] }),
+                  onOpenGroup: (group: AlertGroup) => setOpenAlertGroupKey(group.key),
+                  onSeeAll: () => setOpenAlertGroupKey('todos'),
                   onMarkAll: confirmMarkAllUnread,
                 }
               : null
@@ -1090,19 +1097,19 @@ export default function DashboardPage() {
     <AllNotificationsDialog
       open={Boolean(openAlertGroup)}
       onOpenChange={(open) => {
-        if (!open) setOpenAlertGroup(null);
+        if (!open) setOpenAlertGroupKey(null);
       }}
       title={openAlertGroup?.label}
       notifications={openAlertGroup?.items ?? []}
       onOpenNotification={openNotification}
-      onMarkAllRead={markManyAsRead}
+      onMarkRead={markManyAsRead}
     />
     <AllNotificationsDialog
       open={allNotificationsOpen}
       onOpenChange={setAllNotificationsOpen}
       notifications={filteredNotifications}
       onOpenNotification={openNotification}
-      onMarkAllRead={markManyAsRead}
+      onMarkRead={markManyAsRead}
     />
     <SalaTaskModal
       open={Boolean(editingSalaTask)}

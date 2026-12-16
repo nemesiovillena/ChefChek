@@ -137,7 +137,12 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
       ((item.expectedRangeMin !== null && value < item.expectedRangeMin) ||
         (item.expectedRangeMax !== null && value > item.expectedRangeMax));
     if (outOfRange && !draft.correctiveAction?.trim()) return null;
-    return { ...base, value, correctiveAction: draft.correctiveAction?.trim() || undefined };
+    return {
+      ...base,
+      value,
+      keptDefaultValue: draft.prefilled === true,
+      correctiveAction: draft.correctiveAction?.trim() || undefined,
+    };
   }
 
   /**
@@ -326,7 +331,7 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
 
       {prefilledCount > 0 && (
         <p className="rounded-xl bg-[var(--surface-container)] px-3 py-2 text-sm text-[var(--on-surface-variant)]">
-          Las mediciones vienen con su valor habitual: cambia solo las que marquen distinto y pulsa Guardar.
+          Las mediciones vienen con su valor habitual: cambia solo las que marquen distinto y pulsa Guardar. En el registro queda anotado qué valores se guardaron sin cambiar.
         </p>
       )}
 

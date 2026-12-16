@@ -2,7 +2,7 @@ import { useApiQuery, useApiMutation, useInvalidateQueries } from './use-api';
 import type { AiAssistantProvider } from '@/lib/ai-models';
 
 /**
- * Configuración del proveedor IA del asistente "Chefchek", guardada por
+ * Configuración del proveedor IA del asistente "ChefChek", guardada por
  * tenant en el servidor (proveedor + modelo + API key cifrada). Config
  * propia, independiente de use-ocr-config (dominio distinto: chat de
  * negocio vs. extracción de albaranes).
