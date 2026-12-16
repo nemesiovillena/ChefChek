@@ -13,8 +13,8 @@ import { AuthCard, AuthError, FieldError, authInputClass, authLabelClass, authSu
 
 export const dynamic = 'force-dynamic';
 
-// El restaurante puede venir recordado de este móvil: entonces el campo va vacío
-// y se comprueba al enviar (ver onSubmit).
+// El restaurante puede venir recordado de este dispositivo; si no, se comprueba
+// junto a los demás campos (ver requireTenant).
 const loginSchema = z.object({
   tenantSlug: z.string(),
   email: z.string().email('Escribe un correo válido, por ejemplo nombre@restaurante.com.'),
@@ -45,16 +45,21 @@ export default function LoginPage() {
   const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const showRemembered = Boolean(remembered) && !changingRestaurant;
   const form = useForm<LoginFormData>({ resolver: zodResolver(loginSchema), defaultValues: { tenantSlug: '' } });
   const errors = form.formState.errors;
-  const showRemembered = Boolean(remembered) && !changingRestaurant;
+
+  // Sin restaurante recordado el campo es obligatorio. Se marca también cuando
+  // fallan otros campos, para decir todo lo que falta de una vez.
+  const requireTenant = (): boolean => {
+    if (showRemembered || slugify(form.getValues('tenantSlug'))) return true;
+    form.setError('tenantSlug', { message: 'Escribe el código de tu restaurante.' }, { shouldFocus: true });
+    return false;
+  };
 
   const onSubmit = async (data: LoginFormData) => {
-    const tenantSlug = showRemembered ? (remembered ?? '') : slugify(data.tenantSlug.trim());
-    if (!tenantSlug) {
-      form.setError('tenantSlug', { message: 'Escribe el código de tu restaurante.' }, { shouldFocus: true });
-      return;
-    }
+    if (!requireTenant()) return;
+    const tenantSlug = showRemembered ? (remembered ?? '') : slugify(data.tenantSlug);
     setLoading(true);
     setError('');
     try {
@@ -70,7 +75,7 @@ export default function LoginPage() {
 
   return (
     <AuthCard heading="Iniciar sesión" description="Entra con los datos que te dio tu restaurante.">
-      <form className="mt-8 space-y-stack-md" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className="mt-8 space-y-stack-md" onSubmit={form.handleSubmit(onSubmit, requireTenant)} noValidate>
         <AuthError message={error} />
 
         {showRemembered ? (
