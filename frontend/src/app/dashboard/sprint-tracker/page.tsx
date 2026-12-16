@@ -199,11 +199,11 @@ export default function SprintTrackerPage() {
   const [sprintProgress] = useState<SprintProgress | null>(null);
 
   const statusColors: Record<string, string> = {
-    NOT_STARTED: 'bg-gray-500',
+    NOT_STARTED: 'bg-outline',
     IN_PROGRESS: 'bg-blue-500',
     COMPLETED: 'bg-green-500',
     BLOCKED: 'bg-red-500',
-    CANCELLED: 'bg-gray-400',
+    CANCELLED: 'bg-outline-variant',
   };
 
   const priorityColors: Record<string, string> = {

@@ -32,12 +32,12 @@ const VARIANT_STYLES: Record<
   },
   warning: {
     icon: <TriangleAlert className="h-7 w-7" strokeWidth={2} />,
-    tile: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-    confirm: 'bg-amber-500 text-white dark:bg-amber-600',
+    tile: 'bg-warning/15 text-warning',
+    confirm: 'bg-warning text-on-warning',
   },
   info: {
     icon: <Info className="h-7 w-7" strokeWidth={2} />,
-    tile: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+    tile: 'bg-primary/10 text-primary',
     confirm: 'bg-[var(--primary)] text-[var(--primary-foreground)]',
   },
 };

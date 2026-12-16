@@ -1,5 +1,6 @@
 'use client';
 
+import { readSavedThemeIsDark } from '@/lib/saved-theme';
 import { useAuth } from '@/contexts/auth.context';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
@@ -48,11 +49,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { modules, refetch, isEnabled } = useModules();
   const { map: sectionAccess, refetch: refetchSections, canSee, canEnter } = useSectionAccess();
   const showAssistant = isEnabled('asistente-ia') && canSee('asistente-ia');
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    const savedTheme = localStorage.getItem('theme');
-    return savedTheme ? savedTheme === 'dark' : true;
-  });
+  const [isDark, setIsDark] = useState(readSavedThemeIsDark);
   const { unreadCount, markAsRead, markAllAsRead, notifications } = useWebSocketNotifications();
   /** Menú completo: «Más» de la barra inferior y «Menú» de la cabecera hasta xl. */
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -167,7 +164,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#121212] text-[#e5e2e1]">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="flex flex-col items-center gap-4">
           <LoaderCircle aria-hidden className="h-9 w-9 animate-spin text-secondary" />
           <div className="font-label-md text-label-md tracking-wider">VALIDANDO ACCESO...</div>

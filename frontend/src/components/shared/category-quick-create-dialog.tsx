@@ -85,7 +85,7 @@ export default function CategoryQuickCreateDialog({
   };
 
   return (
-    <div className="fixed inset-0 bg-gray-600/50 z-[60] flex items-center justify-center">
+    <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center">
       <div className="bg-surface-raised rounded-lg shadow-xl w-full max-w-md p-6">
         <h3 className="text-lg font-medium text-text-strong mb-4">
           {parentId ? 'Nueva subcategoría' : 'Nueva categoría'}
@@ -108,7 +108,7 @@ export default function CategoryQuickCreateDialog({
 
           <div>
             <label className="block text-sm font-medium text-text-default mb-1">
-              Categoría padre <span className="text-gray-400 text-xs">(opcional)</span>
+              Categoría padre <span className="text-text-muted text-xs">(opcional)</span>
             </label>
             <select
               value={parentId}

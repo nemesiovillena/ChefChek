@@ -1,5 +1,6 @@
 'use client';
 
+import { readSavedThemeIsDark } from '@/lib/saved-theme';
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, CloudOff, Delete, FileText, Loader2, MapPin, X } from 'lucide-react';
@@ -120,15 +121,17 @@ function PunchPad({
 }) {
   const record = useRecordPunch();
   const [chosenType, setType] = useState<PunchType | null>(null);
-  // Si la lista se refresca y la acción elegida ya no vale (alguien fichó por
-  // otra vía), se cae a la primera permitida. Con una salida olvidada no se
-  // supone nada: puede estar entrando hoy o acabando una jornada muy larga.
+  // Solo se da por elegida la acción cuando es la única posible. Con dos o más
+  // (salida o pausa) la persona elige antes de teclear: el PIN se envía solo al
+  // completarse y una salida registrada por error es un registro de jornada que
+  // luego tiene que corregir un responsable. Si la lista se refresca y la acción
+  // elegida ya no vale (alguien fichó por otra vía), se vuelve a pedir.
   const type =
     chosenType && employee.allowedTypes.includes(chosenType)
       ? chosenType
-      : employee.missingExit
-        ? null
-        : employee.allowedTypes[0];
+      : !employee.missingExit && employee.allowedTypes.length === 1
+        ? employee.allowedTypes[0]
+        : null;
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -216,8 +219,14 @@ function PunchPad({
         <p className="text-[var(--on-surface-variant)]">
           {employee.missingExit ? MISSING_EXIT_LABEL : STATUS_LABELS[employee.status]}
         </p>
-        {employee.missingExit && (
+        {employee.missingExit ? (
           <p className="mt-2 text-lg">Tu última entrada no tiene salida. Elige si ahora entras o sales.</p>
+        ) : (
+          !type && (
+            <p className="mt-2 text-lg">
+              Elige qué vas a fichar y después {usesPassword ? 'escribe tu contraseña' : 'teclea tu PIN'}.
+            </p>
+          )
         )}
       </div>
 
@@ -597,9 +606,14 @@ function FicharScreen() {
  * instalada. Es la única ruta que funciona sin conexión (ver public/sw.js).
  */
 export default function FicharPage() {
+  // Se abre directa (kiosco, app instalada) sin pasar por el layout del panel,
+  // que es quien aplica el tema: sin esto salía siempre en claro.
+  const [isDark] = useState(readSavedThemeIsDark);
   return (
-    <ProtectedRoute>
-      <FicharScreen />
-    </ProtectedRoute>
+    <div className={`${isDark ? 'dark' : ''} min-h-screen bg-background text-foreground`} suppressHydrationWarning>
+      <ProtectedRoute>
+        <FicharScreen />
+      </ProtectedRoute>
+    </div>
   );
 }

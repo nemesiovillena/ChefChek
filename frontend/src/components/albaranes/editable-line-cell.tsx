@@ -122,7 +122,7 @@ export function EditableLineCell({
                   ? 'text-warning opacity-70'
                   : // En táctil (iPad) no hay hover: el lápiz debe verse
                     // siempre o parece que el valor no se puede editar.
-                    'text-text-muted opacity-0 [@media(hover:none)]:text-gray-400 [@media(hover:none)]:opacity-100'
+                    'text-text-muted opacity-0 [@media(hover:none)]:text-text-muted [@media(hover:none)]:opacity-100'
               }`}
             />
           </>

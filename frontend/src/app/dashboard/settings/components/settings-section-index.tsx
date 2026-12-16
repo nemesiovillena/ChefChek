@@ -23,8 +23,6 @@ interface SettingsSectionLink {
  */
 export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'negocio', label: 'Datos del negocio' },
-  { id: 'idioma', label: 'Idioma' },
-  { id: 'moneda', label: 'Moneda' },
   { id: 'costeo', label: 'Costeo de recetas' },
   { id: 'avisos-precio', label: 'Avisos de precio' },
   { id: 'etiquetas', label: 'Etiquetas', moduleId: 'etiquetado' },
