@@ -7,7 +7,7 @@ import { useNotification } from '@/components/notification-system';
 import { useRouter } from 'next/navigation';
 import { AI_PROVIDERS, ASSISTANT_KEY_STORE_PROVIDER, OCR_MODELS, getApiKey, getApiKeyForModel, getOcrModel, getProviderForModel, sanitizeApiKey, setApiKey, setOcrModel } from '@/lib/ai-api-keys';
 import { apiClient } from '@/lib/api-client';
-import { Key, Eye, EyeOff, Check, AlertTriangle, Percent, Sparkles, CheckCircle2, MessageSquare } from 'lucide-react';
+import { Key, Eye, EyeOff, Check, AlertTriangle, Percent, ScanText, CheckCircle2, MessageSquare } from 'lucide-react';
 import { ModuleListWidget } from '@/features/modules/components/module-list-widget';
 import { RoleAccessPanel } from './components/role-access-panel';
 import { PersonalPunchAccessPanel } from './components/personal-punch-access-panel';
@@ -122,6 +122,7 @@ function FullSettingsPage() {
     setOcrModel(modelId); // cache local
     updateOcrConfig.mutate({ model: modelId, apiKey: getApiKeyForModel(modelId) });
   };
+  const [ocrAdvancedOpen, setOcrAdvancedOpen] = useState(false);
   const selectedOcrModel = OCR_MODELS.find((m) => m.id === ocrModel);
   const ocrModelNeedsApiKey = ocrModel && ocrModel !== 'regex';
   // Hay key si está en localStorage (este navegador) o en el servidor (otro dispositivo).
@@ -385,50 +386,89 @@ function FullSettingsPage() {
           <LocationsConfigSection />
         </div>
 
-        {/* Motor de extracción (OCR de albaranes) */}
+        {/* Lectura de albaranes: básica (sin IA) o con IA; el modelo concreto va plegado en «Avanzado». */}
         <div id="ocr" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Motor de extracción</h2>
+          <div className="flex items-center gap-2 mb-2">
+            <ScanText className="h-5 w-5 text-primary" strokeWidth={1.5} aria-hidden />
+            <h2 className="text-xl font-semibold">Lectura de albaranes</h2>
           </div>
-          <p className="text-sm text-text-muted mb-4">
-            Modelo IA usado para extraer los productos al subir un albarán.
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
-            {OCR_MODELS.map((model) => (
-              <button
-                key={model.id}
-                type="button"
-                onClick={() => handleOcrModelChange(model.id)}
-                className={`p-2 rounded-lg border text-left transition-colors ${
-                  ocrModel === model.id
-                    ? 'border-primary bg-surface-subtle ring-1 ring-primary'
-                    : 'border-line-soft hover:border-primary/60'
-                }`}
-              >
-                <div className="text-xs font-medium text-text-strong truncate">{model.name}</div>
-                <div className="text-[11px] text-text-muted">{model.cost}/img</div>
-              </button>
-            ))}
+          <p className="text-sm text-text-muted mb-4">Cómo lee ChefChek las fotos de albaranes que subes.</p>
+          <div role="radiogroup" aria-label="Lectura de albaranes" className="grid gap-2 sm:grid-cols-2">
+            {[
+              { ai: false, title: 'Básica, sin IA', text: 'Gratis. Lee el texto tal cual y puede dejar líneas sin reconocer.' },
+              { ai: true, title: 'Con IA', text: 'Reconoce artículos, cantidades y precios. Cuesta céntimos por albarán y necesita la clave del servicio de IA.' },
+            ].map((opt) => {
+              const selected = opt.ai === Boolean(ocrModelNeedsApiKey);
+              return (
+                <button
+                  key={opt.title}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    if (!opt.ai) handleOcrModelChange('regex');
+                    else if (!ocrModelNeedsApiKey) setOcrAdvancedOpen(true);
+                  }}
+                  className={`min-h-[44px] rounded-lg border p-3 text-left transition-colors cursor-pointer ${
+                    selected ? 'border-primary bg-surface-subtle ring-1 ring-primary' : 'border-line-soft hover:border-primary/60'
+                  }`}
+                >
+                  <div className="text-sm font-semibold text-text-strong">{opt.title}</div>
+                  <div className="mt-1 text-sm text-text-muted">{opt.text}</div>
+                </button>
+              );
+            })}
           </div>
-          {selectedOcrModel && (
-            <p className="text-xs text-text-muted mt-3">{selectedOcrModel.desc}</p>
-          )}
           {ocrModelNeedsApiKey && (
-            <p className="text-xs mt-1 flex items-center gap-1">
+            <p className="text-sm mt-3 flex items-center gap-1.5">
               {ocrModelHasApiKey ? (
-                <span className="text-green-600 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  API Key configurada
+                <span className="text-success flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  Funcionando con {selectedOcrModel?.name ?? ocrModel}
                 </span>
               ) : (
-                <span className="text-amber-600 flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" />
-                  Configura la clave en Claves API, más abajo
+                <span className="text-warning flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  Falta la clave: añádela en «Claves de IA», más abajo
                 </span>
               )}
             </p>
           )}
+          <details
+            className="mt-4 rounded-lg border border-line-soft"
+            open={ocrAdvancedOpen}
+            onToggle={(e) => setOcrAdvancedOpen(e.currentTarget.open)}
+          >
+            <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-text-strong">
+              Avanzado: modelo de IA
+            </summary>
+            <div className="px-3 pb-3">
+              {!ocrModelNeedsApiKey && (
+                <p className="mb-3 text-sm text-text-muted">Para leer con IA, elige un modelo.</p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {OCR_MODELS.filter((m) => m.id !== 'regex').map((model) => (
+                  <button
+                    key={model.id}
+                    type="button"
+                    aria-pressed={ocrModel === model.id}
+                    onClick={() => handleOcrModelChange(model.id)}
+                    className={`min-h-[44px] p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                      ocrModel === model.id
+                        ? 'border-primary bg-surface-subtle ring-1 ring-primary'
+                        : 'border-line-soft hover:border-primary/60'
+                    }`}
+                  >
+                    <div className="text-xs font-medium text-text-strong truncate">{model.name}</div>
+                    <div className="text-xs text-text-muted">{model.cost} por albarán</div>
+                  </button>
+                ))}
+              </div>
+              {selectedOcrModel && ocrModelNeedsApiKey && (
+                <p className="text-xs text-text-muted mt-3">{selectedOcrModel.desc}</p>
+              )}
+            </div>
+          </details>
         </div>
 
         {/* SMTP para envío de pedidos (módulo Compras) */}
@@ -466,13 +506,14 @@ function FullSettingsPage() {
           />
         </div>
 
-        {/* Claves API */}
-        <div id="claves-api" className="scroll-mt-40 bg-surface-raised shadow rounded-lg p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Key className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Claves API</h2>
-          </div>
-          <p className="text-sm text-text-muted mb-6">
+        {/* Claves de los servicios de IA: configuración técnica, plegada por defecto. */}
+        <details id="claves-api" className="scroll-mt-40 bg-surface-raised shadow rounded-lg p-6">
+          <summary className="flex min-h-[44px] cursor-pointer items-center gap-2">
+            <Key className="h-5 w-5 text-primary" strokeWidth={1.5} aria-hidden />
+            <h2 className="text-xl font-semibold">Claves de IA</h2>
+            <span className="text-sm font-normal text-text-muted">(avanzado)</span>
+          </summary>
+          <p className="text-sm text-text-muted mb-6 mt-4">
             Configura las claves API de los proveedores de IA para la extracción de datos de albaranes
             y el asistente ChefChek. La clave del motor de extracción seleccionado se guarda en el
             servidor (cifrada) y se comparte entre todos tus dispositivos; el resto quedan solo en
@@ -570,7 +611,7 @@ function FullSettingsPage() {
               );
             })}
           </div>
-        </div>
+        </details>
 
         {/* Module Configuration */}
         <div id="modulos" className="scroll-mt-40 mt-6">

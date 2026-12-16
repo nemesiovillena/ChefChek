@@ -118,7 +118,7 @@ export function AiAssistantConfigSection() {
       <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
         Modelo de IA que usa el asistente para responder preguntas sobre precios,
         compras, recetas y stock. Elige cualquier modelo; necesitas la API key de
-        su proveedor en «Claves API» (más abajo). Se guarda cifrada en el servidor.
+        su proveedor en «Claves de IA» (más abajo). Se guarda cifrada en el servidor.
       </p>
 
       {isLoading ? (
@@ -137,7 +137,7 @@ export function AiAssistantConfigSection() {
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 font-medium text-amber-600">
-                  <AlertTriangle className="h-3.5 w-3.5" /> sin API key: añádela en «Claves API»
+                  <AlertTriangle className="h-3.5 w-3.5" /> sin clave: añádela en «Claves de IA»
                 </span>
               )}
             </p>
@@ -190,7 +190,7 @@ export function AiAssistantConfigSection() {
             })}
           </div>
           <p className="text-[11px] text-[var(--on-surface-variant)]">
-            Los modelos atenuados necesitan la API key de su proveedor en «Claves API».
+            Los modelos atenuados necesitan la clave de su proveedor en «Claves de IA».
           </p>
 
           {/* Descripción del modelo elegido + aviso de key (igual que el motor OCR) */}
