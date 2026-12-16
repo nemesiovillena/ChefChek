@@ -8,7 +8,7 @@ test("login page renders the sign-in form", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "CHEFCHEK" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Iniciar Sesión" }),
+    page.getByRole("heading", { name: "Iniciar sesión" }),
   ).toBeVisible();
   await expect(page.locator('input[name="email"]')).toBeVisible();
   await expect(page.locator('input[name="password"]')).toBeVisible();

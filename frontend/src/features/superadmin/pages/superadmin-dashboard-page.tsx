@@ -34,7 +34,7 @@ export function SuperadminDashboardPage() {
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.push('/superadmin/login');
         return;
       }
       if (user?.role !== 'SUPERADMIN') {

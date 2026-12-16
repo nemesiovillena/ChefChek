@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
@@ -221,7 +222,7 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
           message: missing.map((item) => item.label).join(', '),
         });
       } else {
-        notify({ type: 'success', title: 'Guardado', message: `${entries.length} marca(s) registradas.` });
+        notify({ type: 'success', title: 'Guardado', message: `${plural(entries.length, 'marca registrada', 'marcas registradas')}.` });
       }
       onSaved?.(saved);
     } catch (err) {

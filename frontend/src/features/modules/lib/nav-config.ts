@@ -1,4 +1,5 @@
-import { ArrowLeftRight, CalendarCheck, FileClock, Hourglass, Library, ScrollText, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarCheck, FileClock, Hourglass, Library, ScrollText, BadgeCheck, BookOpen, CalendarClock, CalendarRange, ChefHat, CircleHelp, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Mail, MessagesSquare, Package, QrCode, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { GESTION_SECTIONS } from '@/features/gestion/gestion-sections';
 
 /**
  * Navigation configuration driven by the module system.
@@ -141,12 +142,7 @@ export const NAV_GROUPS: NavSection[] = [
     // Ventas y facturación del TPV: gerencia y oficina (rol GESTION).
     title: 'Gestión',
     items: [
-      { label: 'Panel de cifras', href: '/dashboard/gestion', moduleId: 'gestion', icon: ChartLine, managerOnly: true, extraRoles: ['GESTION'] },
-      { label: 'Rentabilidad', href: '/dashboard/gestion/rentabilidad', moduleId: 'gestion', icon: PiggyBank, managerOnly: true, extraRoles: ['GESTION'] },
-      { label: 'Calendario', href: '/dashboard/gestion/calendario', moduleId: 'gestion', icon: CalendarDays, managerOnly: true, extraRoles: ['GESTION'] },
-      { label: 'Resultados', href: '/dashboard/gestion/resultados', moduleId: 'gestion', icon: Landmark, managerOnly: true, extraRoles: ['GESTION'] },
-      { label: 'Informes', href: '/dashboard/gestion/informes', moduleId: 'gestion', icon: ClipboardList, managerOnly: true, extraRoles: ['GESTION'] },
-      { label: 'Tickets', href: '/dashboard/gestion/tickets', moduleId: 'gestion', icon: Receipt, managerOnly: true, extraRoles: ['GESTION'] },
+      ...GESTION_SECTIONS.map(({ label, href, icon }) => ({ label, href, icon, moduleId: 'gestion', managerOnly: true, extraRoles: ['GESTION'] })),
     ],
   },
   {

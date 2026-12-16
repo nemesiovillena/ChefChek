@@ -22,12 +22,12 @@ import { MenuEngineeringCostRatios } from './menu-engineering-cost-ratios';
 const cardCls = 'rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4';
 
 const VIEWS = [
-  { id: 'matriz', label: 'Matriz' },
-  { id: 'tabla', label: 'Tabla' },
-  { id: '80-20', label: '80/20' },
-  { id: 'omnes', label: 'Omnes' },
-  { id: 'zona-gris', label: 'Zona gris' },
-  { id: 'ratios', label: 'Ratios de costes' },
+  { id: 'matriz', label: 'Qué platos funcionan', method: 'Matriz de ingeniería de menú: cruza lo que se vende de cada plato con lo que deja, y propone qué hacer con cada uno.' },
+  { id: 'tabla', label: 'Todos los platos', method: 'La misma clasificación de la matriz, plato a plato.' },
+  { id: '80-20', label: 'Qué platos hacen la venta', method: 'Regla 80/20 (Pareto): los pocos platos que suman la mayor parte de lo vendido.' },
+  { id: 'omnes', label: '¿Están bien los precios?', method: 'Principios de Omnes: amplitud de precios de la familia, reparto en tres tramos y precio que pide el cliente frente al de la carta.' },
+  { id: 'zona-gris', label: 'Dónde se va la materia prima', method: 'Zona gris: lo que se gasta en materia prima por encima de lo que dicen los escandallos, y los controles para cerrarlo.' },
+  { id: 'ratios', label: 'Cuánto se va en costes', method: 'Ratios de costes sobre las ventas, con la rotación del stock y los plazos de pago a proveedores.' },
 ] as const;
 type ViewId = (typeof VIEWS)[number]['id'];
 
@@ -35,7 +35,7 @@ type ViewId = (typeof VIEWS)[number]['id'];
 const PER_GROUP: ViewId[] = ['matriz', 'tabla', 'omnes'];
 
 /**
- * Menú engineering: popularidad × rentabilidad por familia y sus aplicaciones
+ * Rentabilidad de la carta (ingeniería de menú): popularidad × rentabilidad por familia y sus aplicaciones
  * (80/20, Omnes, zona gris) más los ratios de costes. La vista va en la URL
  * (?vista=) para poder enlazarla y volver atrás.
  */
@@ -44,6 +44,7 @@ export function MenuEngineeringView() {
   const pathname = usePathname();
   const params = useSearchParams();
   const view: ViewId = VIEWS.some((v) => v.id === params.get('vista')) ? (params.get('vista') as ViewId) : 'matriz';
+  const currentView = VIEWS.find((v) => v.id === view) ?? VIEWS[0];
   const setView = (id: ViewId) => router.replace(`${pathname}?vista=${id}`, { scroll: false });
 
   const [preset, setPreset] = useState<RangePreset>('lastMonth');
@@ -120,7 +121,7 @@ export function MenuEngineeringView() {
             role="tab"
             aria-selected={view === v.id}
             onClick={() => setView(v.id)}
-            className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center border-b-2 px-3 text-sm font-medium ${
               view === v.id ? 'border-[var(--primary)] text-[var(--on-surface)]' : 'border-transparent text-[var(--on-surface-variant)]'
             }`}
           >
@@ -134,7 +135,8 @@ export function MenuEngineeringView() {
       {isLoading && <Loader2 className="mx-auto h-6 w-6 animate-spin text-[var(--on-surface-variant)]" />}
 
       {data && (
-        <div role="tabpanel" className="space-y-4">
+        <div role="tabpanel" aria-label={currentView.label} className="space-y-4">
+          <p className="text-sm text-[var(--on-surface-variant)]">{currentView.method}</p>
           {PER_GROUP.includes(view) && data.groups.length === 0 && (
             <p className="py-8 text-center text-sm text-[var(--on-surface-variant)]">Sin ventas de {scope} en carta en este periodo.</p>
           )}

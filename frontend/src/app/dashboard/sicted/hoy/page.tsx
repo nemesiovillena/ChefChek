@@ -113,7 +113,7 @@ export default function SictedHoyPage() {
         className="mb-4 flex min-h-[40px] items-center gap-2 text-[var(--on-surface-variant)]"
       >
         <ArrowLeft className="h-4 w-4" />
-        {canManage ? 'Volver a SICTED' : 'Volver al dashboard'}
+        {canManage ? 'Volver a SICTED' : 'Volver al inicio'}
       </button>
       <h1 className="font-headline-lg text-headline-lg text-primary mb-1">Hojas</h1>
       <p className="mb-1 text-sm font-medium first-letter:uppercase text-[var(--on-surface)]">

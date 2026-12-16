@@ -73,3 +73,8 @@ export function formatBytes(bytes: number | string | null | undefined): string {
   const v = n / Math.pow(1024, i);
   return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
+
+// Número con su palabra en singular o plural: «1 marca», «5 marcas».
+export function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

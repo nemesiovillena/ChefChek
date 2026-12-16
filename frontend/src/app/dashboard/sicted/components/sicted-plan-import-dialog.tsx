@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { FileUp, Loader2 } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -39,7 +40,7 @@ export function SictedPlanImportDialog({ templates, existingNames, onClose }: Si
       const result = await importTemplates.mutateAsync(templates);
       notify({
         type: 'success',
-        title: `${result.created.length} plantilla(s) importada(s)`,
+        title: `${plural(result.created.length, 'plantilla importada', 'plantillas importadas')}`,
         message: result.skipped.length > 0 ? `Omitidas por existir ya: ${result.skipped.join(', ')}` : '',
       });
       onClose();
@@ -71,7 +72,7 @@ export function SictedPlanImportDialog({ templates, existingNames, onClose }: Si
                 <p className="truncate font-medium">{template.name}</p>
                 <p className="text-sm text-[var(--on-surface-variant)]">
                   {template.area} · {CHECKLIST_FREQUENCY_LABELS[template.frequency] ?? template.frequency} ·{' '}
-                  {template.items.length} tarea(s)
+                  {plural(template.items.length, 'tarea', 'tareas')}
                 </p>
               </div>
               <span

@@ -1,7 +1,7 @@
 # PDR - Revisión de UX y diseño de app.chefchek.com
 
 **Fecha**: 2026-12-15
-**Estado**: Aprobado el alcance (las 8 fases) el 2026-12-15. Fase 0 hecha; fase 1 implementada (rama `fix/ux-fase-1-registros-datos`). Siguen abiertas D4-D9
+**Estado**: Aprobado el alcance (las 8 fases) el 2026-12-15. Fases 0-6 en producción (release #869, 2026-12-16). Fase 7 implementada (rama `feat/ux-fase-7-lenguaje-acceso`). Decisiones cerradas: D6 = a (2026-12-16), D8 = a, D9 = a
 **Prioridad**: Alta (fases 1-2), Media (3-5), Baja (6-7)
 **Origen**: crítica Impeccable del 2026-12-15 (19/40 en Nielsen; 0 P0 · 6 P1 · 36 P2 · 13 P3)
 - Informe completo: `.impeccable/critique/2026-12-15T16-16-53Z__app-chefchek-com.md`
@@ -161,13 +161,13 @@ Resultado: `plans/reports/verificacion-fase-0-261215-1732-pdr-revision-ux-diseno
 | F48 | Quitar los subtítulos de relleno o cambiarlos por un dato útil |
 | F54 | Matriz de rentabilidad: color en el encabezado o fondo tenue en vez de franja lateral |
 
-### Fase 7: lenguaje y acceso
+### Fase 7: lenguaje y acceso · IMPLEMENTADA 2026-12-16 (D6 = a)
 
 | Hallazgo | Cambio |
 |---|---|
 | F11 | Login según D6 |
 | F38 | Una sola fuente para los menús de Gestión. «Rentabilidad de la carta» y pestañas con nombre de pregunta |
-| F39 | «Lectura de albaranes: Rápida / Precisa». Claves API a superadmin o a «Avanzado» plegado |
+| F39 | «Lectura de albaranes»: «Básica, sin IA» o «Con IA» (no «Rápida / Precisa»: no hay pruebas de qué modelo lee mejor). Modelo y claves en bloques «Avanzado» plegados |
 | F40 | Check-In: «Fichar desde este móvil» frente a «Tablet de fichaje para todo el equipo», con los enlaces de gestión agrupados |
 | F41, F42 | Errores del kiosco en lenguaje llano. `role="status"` en la confirmación del fichaje |
 | F47 | «Equipo de producción» y pestañas de 44 px |
