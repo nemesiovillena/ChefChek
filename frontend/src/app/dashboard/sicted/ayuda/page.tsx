@@ -74,7 +74,8 @@ const SECTIONS: GuideSection[] = [
     steps: [
       <>
         Abre <strong>Hojas de hoy</strong> y marca cada tarea como <strong>Hecho</strong> (o <strong>Bien</strong>) cuando la
-        hagas; las temperaturas vienen con su valor habitual y solo se cambian si marcan distinto. Elige siempre{' '}
+        hagas; las temperaturas vienen con su valor habitual y solo se cambian si marcan distinto (en el registro de
+        auditoría queda anotado qué valores se guardaron sin cambiar). Elige siempre{' '}
         <strong>quién lo ha hecho</strong> (aunque uses la cuenta compartida de cocina: esa persona figura en la evidencia) y pulsa
         Guardar.
       </>,

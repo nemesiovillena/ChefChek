@@ -1384,6 +1384,10 @@ model ChecklistEntry {
   value            Float?
   withinRange      Boolean? // calculado contra expectedRangeMin/Max, nunca del cliente
   correctiveAction String?
+  // true = se guardó el valor habitual con el que viene rellena la hoja diaria,
+  // sin que nadie lo cambiara; false = lo escribió quien registra. null en
+  // marcas que no son de medición y en las anteriores a este campo.
+  keptDefaultValue Boolean?
 
   note            String?
   correctsEntryId String?
