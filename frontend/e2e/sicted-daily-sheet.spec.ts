@@ -150,3 +150,21 @@ test("hoja diaria de medición: sigue proponiendo el valor habitual", async ({
   await expect(page.getByText(/valor habitual/).first()).toBeVisible();
   await expect(saveButton(page)).toBeEnabled();
 });
+
+test("una tarea a medias no se descarta en silencio: dice qué falta y no guarda", async ({
+  page,
+}) => {
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().includes("/checklists/runs/")) posts += 1;
+  });
+  await openDailySheet(page, "EXECUTION");
+
+  await page.getByRole("button", { name: "No realizado", exact: true }).first().click();
+  await saveButton(page).click();
+
+  await expect(page.getByText("Escribe por qué no se hizo.")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "No se ha guardado nada" })).toBeVisible();
+  await expect(page.getByPlaceholder("Motivo (obligatorio)…").first()).toBeFocused();
+  expect(posts).toBe(0);
+});

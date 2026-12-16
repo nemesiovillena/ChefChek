@@ -124,7 +124,7 @@ function TopSpendBlock({ filters }: { filters: AnalyticsFilters }) {
 
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
         </div>
       )}
       {error && <p className="text-sm text-[var(--error)]">Error: {error.message}</p>}
@@ -203,7 +203,7 @@ function BySupplierBlock({ filters }: { filters: AnalyticsFilters }) {
 
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
         </div>
       )}
       {error && <p className="text-sm text-[var(--error)]">Error: {error.message}</p>}
@@ -266,7 +266,7 @@ function DeviationsBlock({ filters }: { filters: AnalyticsFilters }) {
       </h2>
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
         </div>
       )}
       {error && <p className="text-sm text-[var(--error)]">Error: {error.message}</p>}
@@ -345,7 +345,7 @@ function PriceComparisonBlock({ filters }: { filters: AnalyticsFilters }) {
 
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
         </div>
       )}
       {error && <p className="text-sm text-[var(--error)]">Error: {error.message}</p>}

@@ -49,6 +49,8 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
   const [correctingItemId, setCorrectingItemId] = useState<string | null>(null);
   // Motivo con el que el encargado justifica una hoja vencida; `null` = formulario cerrado.
   const [justification, setJustification] = useState<string | null>(null);
+  // Se activa al pulsar Guardar con algo a medias: desde ahí cada ítem enseña su error
+  const [showErrors, setShowErrors] = useState(false);
 
   if (isLoading || !run) {
     return (
@@ -138,9 +140,57 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
     return { ...base, value, correctiveAction: draft.correctiveAction?.trim() || undefined };
   }
 
+  /**
+   * Qué le falta a un ítem que el usuario empezó a marcar. Sin esto, buildEntry
+   * lo descartaba en silencio y el aviso decía «Guardado».
+   */
+  function itemProblem(itemId: string): string | null {
+    const draft = drafts[itemId];
+    if (!draft) return null;
+    if (correctingItemId === itemId && !draft.note?.trim()) return 'Escribe el motivo de la corrección.';
+    const mode = run!.snapshot.mode;
+    if (mode === 'EXECUTION') {
+      if (draft.outcome === 'NOT_DONE' && !draft.reason?.trim()) return 'Escribe por qué no se hizo.';
+      if (correctingItemId === itemId && draft.outcome !== 'DONE' && draft.outcome !== 'NOT_DONE')
+        return 'Marca si se hizo o no.';
+      return null;
+    }
+    if (mode === 'INSPECTION') {
+      if (draft.outcome === 'BAD' && !draft.observation?.trim()) return 'Escribe qué está mal.';
+      if (correctingItemId === itemId && draft.outcome !== 'OK' && draft.outcome !== 'BAD')
+        return 'Marca si está bien o mal.';
+      return null;
+    }
+    const raw = draft.value;
+    if (raw === undefined || raw === '') {
+      return correctingItemId === itemId || draft.correctiveAction?.trim() ? 'Escribe la medición.' : null;
+    }
+    const value = Number(raw);
+    if (Number.isNaN(value)) return 'La medición debe ser un número.';
+    const item = run!.snapshot.items.find((i) => i.id === itemId);
+    const outOfRange =
+      !!item &&
+      ((item.expectedRangeMin !== null && value < item.expectedRangeMin) ||
+        (item.expectedRangeMax !== null && value > item.expectedRangeMax));
+    if (outOfRange && !draft.correctiveAction?.trim()) return 'Fuera de rango: escribe qué se hizo para corregirlo.';
+    return null;
+  }
+
+  /** Lleva el foco al primer ítem con error (a su primer campo, si lo tiene). */
+  function focusFirstProblem(itemId: string) {
+    const box = document.getElementById(`sicted-item-${itemId}`);
+    // Primero el campo de texto que falta; si no hay, el primer botón de la tarea
+    const field = box?.querySelector<HTMLElement>('textarea, input') ?? box?.querySelector<HTMLElement>('button');
+    (field ?? box)?.focus();
+    box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
   async function handleSave() {
-    if (!performer) {
-      notify({ type: 'error', title: 'Falta el "quién"', message: 'Elige tu nombre antes de guardar.' });
+    const problems = run!.snapshot.items.filter((item) => itemProblem(item.id) !== null);
+    if (!performer || problems.length > 0) {
+      setShowErrors(true);
+      if (problems.length > 0) focusFirstProblem(problems[0].id);
+      else document.getElementById('sicted-performer')?.querySelector<HTMLElement>('button, select, input')?.focus();
       return;
     }
     const entries = run!.snapshot.items
@@ -155,6 +205,7 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
     }
     try {
       const saved = await addEntries.mutateAsync({ runId, entries });
+      setShowErrors(false);
       setDrafts({});
       setCorrectingItemId(null);
       const missing = missingRequiredItems(saved);
@@ -227,10 +278,11 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
   }
 
   const prefilledCount = run.snapshot.items.filter((item) => draftFor(item.id)?.prefilled).length;
-  const pendingEntries = run.snapshot.items.some((item) => {
-    const draft = draftFor(item.id);
-    return !!draft && buildEntry(item.id, draft) !== null;
-  });
+  // Guardar se habilita en cuanto hay algo marcado, aunque falte el «quién» o
+  // esté a medias: al pulsarlo dice qué falta en vez de quedarse gris sin más
+  const pendingEntries = run.snapshot.items.some((item) => !!draftFor(item.id));
+  const errorCount = showErrors ? run.snapshot.items.filter((item) => itemProblem(item.id)).length : 0;
+  const performerMissing = showErrors && !performer;
 
   return (
     <div className="space-y-3">
@@ -246,7 +298,14 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
             )}
           </p>
         </div>
-        {(!locked || canValidate || canJustify) && <SictedPerformerPicker value={performer} onChange={setPickedPerformer} fixed={!sharedAccount} />}
+        {(!locked || canValidate || canJustify) && (
+          <div id="sicted-performer" className="flex flex-col items-end gap-1">
+            <SictedPerformerPicker value={performer} onChange={setPickedPerformer} fixed={!sharedAccount} />
+            {performerMissing && (
+              <p className="text-sm font-medium text-error">Elige tu nombre antes de guardar.</p>
+            )}
+          </div>
+        )}
       </div>
 
       {overdue && (
@@ -278,9 +337,16 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
       )}
 
       <div className="space-y-2">
-        {run.snapshot.items.map((item) => (
-          <SictedChecklistItemRow
+        {run.snapshot.items.map((item) => {
+          const problem = showErrors ? itemProblem(item.id) : null;
+          return (
+          <div
             key={item.id}
+            id={`sicted-item-${item.id}`}
+            tabIndex={-1}
+            className={problem ? 'rounded-xl outline outline-2 outline-offset-2 outline-error' : undefined}
+          >
+          <SictedChecklistItemRow
             item={item}
             mode={run.snapshot.mode}
             currentEntry={run.currentByItem[item.id]}
@@ -301,8 +367,26 @@ export function SictedRunChecklist({ runId, readOnly, confirmValidate, onSupervi
               });
             }}
           />
-        ))}
+          {problem && (
+            <p className="mt-1 flex items-center gap-1 px-1 text-sm font-medium text-error">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              {problem}
+            </p>
+          )}
+          </div>
+          );
+        })}
       </div>
+
+      {(errorCount > 0 || performerMissing) && (
+        <p role="alert" className="rounded-xl bg-error/10 px-3 py-2 text-sm font-medium text-error">
+          {performerMissing && errorCount === 0
+            ? 'Falta elegir quién lo hace. No se ha guardado nada.'
+            : `${errorCount === 1 ? 'Hay 1 tarea a medias' : `Hay ${errorCount} tareas a medias`}${
+                performerMissing ? ' y falta elegir quién lo hace' : ''
+              }. No se ha guardado nada.`}
+        </p>
+      )}
 
       {canJustify && justification !== null && (
         <div className="space-y-2 rounded-xl border border-[var(--outline-variant)] p-3">

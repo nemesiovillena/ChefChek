@@ -180,7 +180,7 @@ function FullSettingsPage() {
   if (!isAuthenticated || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
+        <div className="text-lg">Cargando…</div>
       </div>
     );
   }
@@ -249,7 +249,7 @@ function FullSettingsPage() {
   if (isLoading || pageLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
+        <div className="text-lg">Cargando…</div>
       </div>
     );
   }

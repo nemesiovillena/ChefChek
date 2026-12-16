@@ -82,7 +82,7 @@ export default function PapeleraPage() {
   if (!isAuthenticated || isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando papelera...
+        Cargando papelera…
       </div>
     );
   }
@@ -185,7 +185,7 @@ export default function PapeleraPage() {
           </div>
         ) : itemsLoading ? (
           <div className="flex items-center justify-center gap-2 p-8 text-sm text-[var(--on-surface-variant)]">
-            <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : items.length === 0 ? (
           <div className="p-12 text-center">

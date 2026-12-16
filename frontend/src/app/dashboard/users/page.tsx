@@ -191,7 +191,7 @@ function EmployeesContent() {
   if (!isAuthenticated || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
+        <div className="text-lg">Cargando…</div>
       </div>
     );
   }
@@ -292,7 +292,7 @@ function EmployeesContent() {
               {usersLoading || rows.length === 0 ? (
                 <tr>
                   <td colSpan={colSpan} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">
-                    {usersLoading ? 'Cargando...' : emptyText}
+                    {usersLoading ? 'Cargando…' : emptyText}
                   </td>
                 </tr>
               ) : (

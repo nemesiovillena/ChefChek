@@ -487,7 +487,7 @@ export default function DashboardPage() {
       >
         {kpisLoading ? (
           <div className="p-stack-lg text-center text-on-surface-variant font-label-md text-label-md">
-            Cargando tareas...
+            Cargando tareas…
           </div>
         ) : visibleTasks.length > 0 ? (
           canSeeProduction ? (
@@ -579,7 +579,7 @@ export default function DashboardPage() {
       >
         {salaTasksLoading ? (
           <div className="p-stack-lg text-center text-on-surface-variant font-label-md text-label-md">
-            Cargando notificaciones...
+            Cargando notificaciones…
           </div>
         ) : activeSalaTasks.length > 0 ? (
           <>

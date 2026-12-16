@@ -425,7 +425,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
     <div>
       <label className="block text-sm font-medium text-text-default mb-1">Proveedores</label>
       <div className="space-y-2">
-        {isLoading && <p className="text-sm text-text-muted">Cargando ofertas...</p>}
+        {isLoading && <p className="text-sm text-text-muted">Cargando ofertas…</p>}
         {!isLoading && (offers?.length ?? 0) === 0 && (
           <p className="text-sm text-text-muted">Este artículo no tiene proveedores asignados todavía.</p>
         )}

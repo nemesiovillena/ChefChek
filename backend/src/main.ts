@@ -1,7 +1,8 @@
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { ValidationPipe } from "@nestjs/common";
+import { BadRequestException, ValidationPipe } from "@nestjs/common";
+import { toSpanishMessages } from "./common/validation/spanish-validation-messages";
 import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
@@ -81,6 +82,9 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      // Mensajes en español: la app los muestra tal cual al usuario
+      exceptionFactory: (errors) =>
+        new BadRequestException(toSpanishMessages(errors)),
     }),
   );
 
