@@ -97,9 +97,12 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 function QuadrantCard({ menuClass, rows, canOpenRecipes }: { menuClass: MenuClass; rows: MenuEngineeringRow[]; canOpenRecipes: boolean }) {
   const info = MENU_CLASS_INFO[menuClass];
   return (
-    <div className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4" style={{ borderLeft: `4px solid ${info.color}` }}>
+    <div className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
+      {/* El color de la clase va en el icono, el mismo que su punto en la gráfica. */}
       <div className="flex items-center gap-2 text-sm font-semibold text-[var(--on-surface)]">
-        <info.icon aria-hidden className="h-4 w-4" />
+        <span aria-hidden className="inline-flex h-6 w-6 items-center justify-center rounded-full" style={{ background: info.color }}>
+          <info.icon className="h-3.5 w-3.5 text-black/80" strokeWidth={1.5} />
+        </span>
         {info.plural} · {rows.length}
       </div>
       <div className="text-xs text-[var(--on-surface-variant)]">{info.rule}</div>

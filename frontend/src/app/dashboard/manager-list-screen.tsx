@@ -11,6 +11,7 @@ import { ManagerSalaWeek } from './manager-sala-week';
 import { ManagerPrepTasksCompact } from './manager-prep-tasks-compact';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
 import { NotasDashboardCard } from './notas-dashboard-card';
+import { PersonalDashboardCard } from './personal-dashboard-card';
 
 interface ManagerListScreenProps {
   title: string;
@@ -25,6 +26,8 @@ interface ManagerListScreenProps {
   showSicted: boolean;
   showRaciones: boolean;
   showNotas: boolean;
+  /** Incidencias de fichaje del personal, para quien gestiona el equipo. */
+  showPersonal?: boolean;
   showCompras: boolean;
   showCrearOrden: boolean;
 }
@@ -51,6 +54,7 @@ export function ManagerListScreen(props: ManagerListScreenProps) {
   const today = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const side: ReactNode[] = [];
+  if (props.showPersonal) side.push(<div key="personal"><PersonalDashboardCard /></div>);
   if (props.tasks) {
     side.push(<ManagerPrepTasksCompact key="prep" tasks={props.tasks.list} isLoading={props.tasks.isLoading} onComplete={props.tasks.onComplete} canOpenProduction={props.tasks.canOpenProduction} />);
   }

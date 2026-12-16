@@ -173,7 +173,7 @@ export default function WarehousePage() {
             {isCreateWarehouseModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Crear Nuevo almacén</CardTitle>
+                  <CardTitle>Crear nuevo almacén</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -339,7 +339,7 @@ export default function WarehousePage() {
             {isMovementModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Registrar Movimiento de Stock</CardTitle>
+                  <CardTitle>Registrar movimiento de stock</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -379,7 +379,7 @@ export default function WarehousePage() {
                     </Select>
                   </div>
                   <div>
-                    <Label>Tipo de Movimiento</Label>
+                    <Label>Tipo de movimiento</Label>
                     <Select value={movementType} onValueChange={(value) => setMovementType(value as MovementType)}>
                       <SelectTrigger>
                         <SelectValue />

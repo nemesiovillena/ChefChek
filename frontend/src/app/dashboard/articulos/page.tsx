@@ -283,7 +283,7 @@ export default function ArticulosPage() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Listado de Artículos - ChefChek</title>
+          <title>Listado de artículos - ChefChek</title>
           <style>
             body { font-family: sans-serif; color: #333; margin: 20px; }
             h2 { color: #4F46E5; margin-bottom: 5px; }

@@ -95,7 +95,7 @@ export default function BackupsPage() {
         <div>
           <h1 className="flex items-center gap-2 font-display text-3xl tracking-tight text-[var(--on-surface)]">
             <DatabaseBackup className="h-7 w-7 text-primary " />
-            Copias de Seguridad
+            Copias de seguridad
           </h1>
           <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
             Exporta e importa los datos de {user?.role === 'SUPERADMIN' ? 'todo el ecosistema' : 'tu organización'}. Las restauraciones crean siempre una copia previa automática por seguridad.

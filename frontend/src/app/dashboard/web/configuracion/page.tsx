@@ -14,7 +14,7 @@ export default function WebConfigurationPage() {
 
   return (
     <div>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-2">Web del restaurante</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-2">Web del restaurante</h1>
       <p className="mb-6 text-[var(--on-surface-variant)]">
         Dirección, plantilla, secciones e idiomas de la web pública. Todo lo que se ve en ella se gestiona desde ChefChek.
       </p>

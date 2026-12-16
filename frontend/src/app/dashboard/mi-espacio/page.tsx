@@ -113,7 +113,7 @@ export default function MySpacePage() {
   if (isLoading) return null;
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width space-y-6 pb-28 pt-8">
-      <h2 className="font-headline-lg text-headline-lg text-primary">Mi espacio</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary">Mi espacio</h1>
       {/* useTabQueryParam lee la URL: necesita Suspense. */}
       <Suspense fallback={null}>
         <MySpace />

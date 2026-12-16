@@ -163,7 +163,7 @@ function SubirAlbaranContent() {
         {purchaseOrderId ? 'Volver al pedido' : 'Volver a Albaranes'}
       </Link>
       <div className="mb-5">
-        <h1 className="text-2xl sm:text-3xl font-bold">Subir Albarán</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">Subir albarán</h1>
         <p className="text-muted-foreground mt-1">
           {linkedOrder
             ? `Se vinculará al pedido ${linkedOrder.orderNumber}. Haz una foto o sube un archivo para extraer los productos.`

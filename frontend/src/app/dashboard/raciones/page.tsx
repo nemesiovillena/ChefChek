@@ -116,9 +116,9 @@ export default function RacionesPage() {
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">
             Cocina y sala
           </span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
+          <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
             Contador de platos
-          </h2>
+          </h1>
           <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
             {data?.cuinerCheckedAt
               ? `Enlazado con el Contador de platos de Cuiner: descuenta al pedir. Comprobado a las ${fmtDateTime(data.cuinerCheckedAt)}.`

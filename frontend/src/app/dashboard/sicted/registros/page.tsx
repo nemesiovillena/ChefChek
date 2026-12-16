@@ -49,7 +49,7 @@ export default function SictedRegistrosPage() {
         <ArrowLeft className="h-4 w-4" />
         Volver a SICTED
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">Registros</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">Registros</h1>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-3">
         <label className="text-sm">

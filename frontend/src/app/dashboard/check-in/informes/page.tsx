@@ -314,7 +314,7 @@ function InspectionLinksCard() {
   return (
     <section className={`${cardCls} space-y-4`}>
       <div>
-        <h3 className="text-lg font-semibold">Enlace para la Inspección</h3>
+        <h3 className="text-lg font-semibold">Enlace para la inspección</h3>
         <p className="text-sm text-[var(--on-surface-variant)]">
           Crea un enlace de solo lectura para que un inspector descargue el registro de los meses que elijas, sin cuenta
           en ChefChek. Caduca solo, puedes revocarlo y cada acceso queda anotado.
@@ -386,7 +386,7 @@ export default function CheckInReportsPage() {
   }
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width space-y-6 pb-28 pt-8">
-      <h2 className="font-headline-lg text-headline-lg text-primary">Informes de jornada</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary">Informes de jornada</h1>
       <DownloadCard />
       <InspectionLinksCard />
       <IntegrityCard />

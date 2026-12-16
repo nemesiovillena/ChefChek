@@ -178,7 +178,7 @@ function WorkdaysContent() {
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width pb-28 pt-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-headline-lg text-headline-lg text-primary">Registro de jornada</h2>
+        <h1 className="font-headline-lg text-headline-lg text-primary">Registro de jornada</h1>
         {tab !== 'solicitudes' && !ownMonthOnly && <CheckInMonthPicker value={period} onChange={setPeriod} />}
       </div>
 

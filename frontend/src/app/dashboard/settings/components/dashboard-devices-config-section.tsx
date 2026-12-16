@@ -6,11 +6,8 @@ import { useAuth } from '@/contexts/auth.context';
 import { useNotification } from '@/components/notification-system';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  DASHBOARD_TEMPLATES,
-  FULL_DASHBOARD_WIDGETS,
-  allowedWidgets,
   cloneLayout,
-  newSlot,
+  homeView,
   type DashboardLayout,
   type DashboardView,
   type SharedDeviceLayout,
@@ -21,29 +18,36 @@ import {
   useSharedDeviceLayouts,
 } from '@/features/dashboard-layout/use-dashboard-layout';
 import { dashboardPreviewUrl } from '@/features/dashboard-layout/use-dashboard-preview';
-import { DashboardWidgetSortableList } from './dashboard-widget-sortable-list';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 const TITLE_MAX_LENGTH = 40;
 
-const VIEW_OPTIONS: { view: DashboardView; label: string; hint: string }[] = [
-  { view: 'cards', label: 'Tarjetas', hint: 'Las tarjetas que elijas, con su tamaño.' },
+type ListView = Exclude<DashboardView, 'cards'>;
+
+const VIEW_OPTIONS: { view: ListView; label: string; hint: string }[] = [
   {
     view: 'kitchen-list',
-    label: 'Lista de cocina',
-    hint: 'Para la tablet: tareas en grande con «Hecho», Sala de hoy y mañana, contador de platos y caducidades.',
+    label: 'Lista del personal',
+    hint: 'Tareas en grande con «Hecho», Sala de hoy y mañana, platos y caducidades.',
   },
   {
     view: 'manager-list',
     label: 'Lista de gerencia',
-    hint: 'Para el ordenador: avisos agrupados por tipo, Sala de la semana y, al lado, producción, platos y notas.',
+    hint: 'Avisos agrupados por tipo, Sala de la semana y, al lado, producción, platos y notas.',
   },
 ];
 
-const LIST_VIEW_LABELS: Partial<Record<DashboardView, string>> = {
-  'kitchen-list': 'lista de cocina',
+const VIEW_LABELS: Record<ListView, string> = {
+  'kitchen-list': 'lista del personal',
   'manager-list': 'lista de gerencia',
 };
+
+/** Rol con el que se decide el inicio de una cuenta sin pantalla configurada. */
+const accountOf = (device: SharedDeviceLayout) =>
+  device.kind === 'admin' ? { role: 'ADMIN' } : { role: 'USER', isSharedAccount: device.kind === 'device' };
+
+/** Pantalla de las antiguas de tarjetas: aún filtra por las piezas que tenía marcadas. */
+const isLegacyCards = (layout: DashboardLayout | null) => Boolean(layout) && (layout?.view ?? 'cards') === 'cards';
 
 /**
  * Pantalla de inicio de cada dispositivo compartido (Cocina, Sala…): título y
@@ -69,10 +73,10 @@ function AccountRow({ device, onEdit }: { device: SharedDeviceLayout; onEdit: ()
         <span className="block truncate text-[var(--on-surface)]">{device.name}</span>
         <span className="block truncate text-xs text-[var(--on-surface-variant)]">
           {!device.layout
-            ? 'Inicio completo (sin configurar)'
-            : device.layout.view && LIST_VIEW_LABELS[device.layout.view]
-              ? `«${device.layout.title}» · ${LIST_VIEW_LABELS[device.layout.view]}`
-              : `«${device.layout.title}» · ${device.layout.widgets.length} tarjetas`}
+            ? `Sin configurar · ${VIEW_LABELS[homeView(null, accountOf(device))]}`
+            : `«${device.layout.title}» · ${VIEW_LABELS[homeView(device.layout, accountOf(device))]}${
+                isLegacyCards(device.layout) ? ` con ${device.layout.widgets.length} piezas elegidas` : ''
+              }`}
         </span>
       </span>
       <button
@@ -97,9 +101,9 @@ function DashboardDevicesList() {
         Pantallas de inicio
       </h2>
       <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
-        Elige qué muestra el inicio de cada dispositivo compartido, de la administración y de las
-        cuentas personales con rol Usuario (una pantalla común para todas), con qué título y a qué
-        tamaño.
+        Elige qué inicio ve cada dispositivo compartido, la administración y las cuentas personales
+        con rol Usuario (una pantalla común para todas), y con qué título. Cada inicio se adapta al
+        ancho de la pantalla.
       </p>
 
       {isLoading ? (
@@ -142,16 +146,12 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
   const notify = useNotification();
   const save = useSaveDeviceLayout();
   const reset = useResetDeviceLayout();
-  // Sin configurar: se parte de lo que ve hoy (todo) con su nombre de título.
-  const [draft, setDraft] = useState<DashboardLayout>(
-    cloneLayout(
-      device.layout ?? {
-        title: device.name,
-        // El inicio completo de administración ya enseña Personal arriba.
-        widgets: allowedWidgets([{ ...newSlot('personal'), cols: 3 }, ...FULL_DASHBOARD_WIDGETS], device.kind),
-      },
-    ),
-  );
+  // Se parte del inicio que ve hoy: su lista o, si no tiene, la de su rol.
+  const legacyCards = isLegacyCards(device.layout);
+  const [draft, setDraft] = useState<DashboardLayout>(() => {
+    const base = cloneLayout(device.layout ?? { title: device.name, widgets: [] });
+    return { ...base, view: homeView(device.layout, accountOf(device)) };
+  });
   const busy = save.isPending || reset.isPending;
 
   async function run(action: () => Promise<unknown>, done: string) {
@@ -174,8 +174,8 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
         <DialogTitle>Pantalla de «{device.name}»</DialogTitle>
         <DialogDescription>
           {device.kind === 'role'
-            ? 'La ven todas las cuentas personales con rol Usuario. Si una persona no tiene permiso para una sección, su card no aparece aunque esté marcada.'
-            : 'Si el dispositivo no tiene permiso para una sección, su card no aparece aunque esté marcada.'}
+            ? 'La ven todas las cuentas personales con rol Usuario. Cada persona ve solo las secciones para las que tiene permiso.'
+            : 'El dispositivo ve solo las secciones para las que tiene permiso.'}
         </DialogDescription>
       </DialogHeader>
 
@@ -196,7 +196,7 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
             <label
               key={option.view}
               className={`flex min-h-[44px] cursor-pointer gap-2 rounded-lg border px-3 py-2 ${
-                (draft.view ?? 'cards') === option.view
+                draft.view === option.view
                   ? 'border-[var(--primary)]'
                   : 'border-[var(--outline-variant)]'
               }`}
@@ -205,7 +205,7 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
                 type="radio"
                 name="dashboard-view"
                 value={option.view}
-                checked={(draft.view ?? 'cards') === option.view}
+                checked={draft.view === option.view}
                 onChange={() => setDraft((d) => ({ ...d, view: option.view }))}
                 className="mt-1 accent-[var(--primary)]"
               />
@@ -218,40 +218,21 @@ function DeviceLayoutEditor({ device, onDone }: { device: SharedDeviceLayout; on
         </div>
       </fieldset>
 
-      {(draft.view ?? 'cards') === 'cards' && (
-      <>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-[var(--on-surface-variant)]">Plantilla:</span>
-        {DASHBOARD_TEMPLATES.map((t) => (
-          <button
-            key={t.name}
-            type="button"
-            onClick={() =>
-              setDraft(cloneLayout({ ...t.layout, widgets: allowedWidgets(t.layout.widgets, device.kind) }))
-            }
-            className="rounded-full border border-[var(--outline-variant)] px-3 py-1 hover:border-[var(--primary)] hover:text-[var(--primary)]"
-          >
-            {t.name}
-          </button>
-        ))}
-      </div>
-
-      <DashboardWidgetSortableList
-        widgets={draft.widgets}
-        adminScreen={device.kind === 'admin'}
-        onChange={(widgets) => setDraft((d) => ({ ...d, widgets }))}
-      />
-      </>
+      {legacyCards && (
+        <p className="rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-sm text-[var(--on-surface-variant)]">
+          Esta pantalla se hizo con tarjetas. Hasta que la guardes enseña solo las {device.layout?.widgets.length} piezas
+          que tenía marcadas; al guardarla enseñará todo lo que permiten sus permisos.
+        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           disabled={busy || !device.layout}
-          onClick={() => run(() => reset.mutateAsync(device.userId), 'Inicio completo restablecido')}
+          onClick={() => run(() => reset.mutateAsync(device.userId), 'Configuración quitada')}
           className="text-sm text-[var(--on-surface-variant)] hover:text-[var(--primary)] disabled:opacity-40"
         >
-          Restablecer (ver todo)
+          Quitar la configuración
         </button>
         <div className="flex flex-wrap gap-2">
           <button

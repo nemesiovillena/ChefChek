@@ -1,6 +1,7 @@
 'use client';
 
 import { relativeTime } from '@/lib/relative-time';
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -132,15 +133,11 @@ export default function PapeleraPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="font-display text-3xl tracking-tight text-[var(--on-surface)]">
-          Papelera
-        </h1>
-        <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
-          Recupera elementos eliminados o bórralos definitivamente. Lo que
-          borras llega aquí primero; el borrado definitivo no se puede deshacer.
-        </p>
-      </header>
+      <PageHeader
+        title="Papelera"
+        className="mb-6"
+        subtitle="Recupera elementos eliminados o bórralos definitivamente. Lo que borras llega aquí primero; el borrado definitivo no se puede deshacer."
+      />
 
       {/* Selector de tipo */}
       <div className="mb-6 flex flex-wrap gap-2">

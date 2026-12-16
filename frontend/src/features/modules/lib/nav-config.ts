@@ -169,7 +169,7 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Notas', href: '/dashboard/notas', moduleId: 'notas', icon: StickyNote },
       { label: 'Sprint', href: '/dashboard/sprint-tracker', sectionKey: 'sprint', icon: Target, onlyRoles: ['SUPERADMIN'] },
       { label: 'Papelera', href: '/dashboard/papelera', sectionKey: 'papelera', icon: Trash2 },
-      { label: 'Copias de Seguridad', href: '/dashboard/backups', sectionKey: 'backups', icon: DatabaseBackup },
+      { label: 'Copias de seguridad', href: '/dashboard/backups', sectionKey: 'backups', icon: DatabaseBackup },
     ],
   },
 ];
