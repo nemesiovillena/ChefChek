@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import Link from 'next/link';
 import { SalaTaskServiceChip } from '@/components/sala-tasks/sala-task-week-markers';
 import { MessageSquareText, TriangleAlert } from 'lucide-react';
@@ -28,7 +29,6 @@ function dayHeading(task: SalaTask): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Sala de la semana para gerencia: reservas de hoy al domingo, por día y con
