@@ -67,7 +67,7 @@ export function SupplierOffersFichaDialog({ supplierId, supplierName, onClose }:
         <div className="min-h-[200px] max-h-[60vh] overflow-y-auto">
           {activeTab === 'precios' && (
             <div>
-              {isLoading && <p className="text-sm text-text-muted">Cargando ofertas...</p>}
+              {isLoading && <p className="text-sm text-text-muted">Cargando ofertas…</p>}
               {!isLoading && (offers?.length ?? 0) === 0 && (
                 <p className="text-sm text-text-muted">Este proveedor no tiene productos asociados todavía.</p>
               )}

@@ -3,7 +3,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Printer, Save, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Loader2, Printer, Save, X } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
 import { useRecipeOptions } from '@/hooks/use-recipes';
@@ -100,6 +100,8 @@ export default function NuevaEtiquetaPage() {
   const [quantity, setQuantity] = useState('');
   const [quantityUnit, setQuantityUnit] = useState('');
   const [portions, setPortions] = useState('');
+  // Primer intento de guardar: desde ahí cada campo que falta muestra su aviso
+  const [saveAttempt, setSaveAttempt] = useState<'save' | 'print' | null>(null);
   const [notes, setNotes] = useState('');
   const [freeze, setFreeze] = useState(false);
   const { data: conservationDefaults } = useConservationDefaults();
@@ -173,58 +175,46 @@ export default function NuevaEtiquetaPage() {
     (labelType === 'ELABORATED' && Boolean(recipeCtx.data)) ||
     (labelType === 'HANDLED' && Boolean(productCtx.data));
 
+  /**
+   * Qué falta para guardar, todo a la vez y por campo. Tras el primer intento
+   * se recalcula en cada render, así cada aviso desaparece al rellenar su campo.
+   */
+  type FieldKey = 'portions' | 'responsible' | 'conservation' | 'shelfLife' | 'format';
+  const missingFields = (print: boolean): Partial<Record<FieldKey, string>> => {
+    const out: Partial<Record<FieldKey, string>> = {};
+    if (portionCounter && !(num(portions) && num(portions)! > 0)) {
+      out.portions = `${portionCounter.name} lleva contador: indica cuántas raciones salen de esta etiqueta.`;
+    }
+    if (!responsible.responsibleUserId && !responsible.responsibleName?.trim()) {
+      out.responsible = 'Indica quién ha realizado la elaboración o manipulación.';
+    }
+    if (!effectiveConservation.storageCondition) out.conservation = 'Indica la condición de conservación.';
+    // El consumo preferente: congelado → vida útil de congelado; si no, la normal.
+    if (freeze ? !num(effectiveConservation.shelfLifeFrozenDays) : !num(effectiveConservation.shelfLifeDays)) {
+      out.shelfLife = freeze
+        ? 'Indica los días de vida útil de congelado.'
+        : 'Indica los días de vida útil, o configúralos en la receta o el artículo.';
+    }
+    if (print && !printFormat) out.format = 'No hay formatos de etiqueta: define uno en Ajustes → Etiquetas.';
+    return out;
+  };
+  const fieldErrors = saveAttempt ? missingFields(saveAttempt === 'print') : {};
+  const fieldErrorCount = Object.keys(fieldErrors).length;
+  const FIELD_ORDER: FieldKey[] = ['portions', 'responsible', 'conservation', 'shelfLife', 'format'];
+
   // «Guardar» solo registra la etiqueta; «Imprimir» la registra y la imprime
   // (imprimir necesita el id de la etiqueta guardada).
   const handleSave = async (print: boolean) => {
     const shelfLifeDays = num(effectiveConservation.shelfLifeDays);
     const storageCondition = effectiveConservation.storageCondition || undefined;
 
-    if (!storageCondition) {
-      addNotification({
-        type: 'error',
-        title: 'Falta la conservación',
-        message: 'Indica la condición de conservación.',
-      });
-      return;
-    }
-
-    if (print && !printFormat) {
-      addNotification({
-        type: 'error',
-        title: 'Falta el formato de etiqueta',
-        message: 'No hay formatos configurados: define uno en Ajustes → Etiquetas.',
-      });
-      return;
-    }
-
-    if (!responsible.responsibleUserId && !responsible.responsibleName?.trim()) {
-      addNotification({
-        type: 'error',
-        title: 'Falta el responsable',
-        message: 'Indica quién ha realizado la elaboración o manipulación.',
-      });
-      return;
-    }
-
-    // El consumo preferente: congelado → vida útil de congelado; si no, la normal.
-    const shelfLifeFrozenDays = num(effectiveConservation.shelfLifeFrozenDays);
-    if (freeze ? !shelfLifeFrozenDays : !shelfLifeDays) {
-      addNotification({
-        type: 'error',
-        title: 'Falta el consumo preferente',
-        message: freeze
-          ? 'Indica los días de vida útil de congelado (en Conservación y vida útil).'
-          : 'Indica los días de vida útil (en Conservación y vida útil) o configúralos en la receta/artículo.',
-      });
-      return;
-    }
-
-    if (portionCounter && !(num(portions) && num(portions)! > 0)) {
-      addNotification({
-        type: 'error',
-        title: 'Faltan las raciones',
-        message: `${portionCounter.name} lleva contador: indica cuántas raciones salen de esta etiqueta.`,
-      });
+    setSaveAttempt(print ? 'print' : 'save');
+    const missing = missingFields(print);
+    const first = FIELD_ORDER.find((k) => missing[k]);
+    if (first || !storageCondition) {
+      const box = document.getElementById(`etiqueta-campo-${first ?? 'conservation'}`);
+      (box?.querySelector<HTMLElement>('input, select, textarea, button') ?? box)?.focus();
+      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
 
@@ -343,9 +333,9 @@ export default function NuevaEtiquetaPage() {
         Volver
       </Button>
 
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">
         Nueva etiqueta
-      </h2>
+      </h1>
 
       {/* Paso 1: tipo + entidad */}
       {!ready && (
@@ -573,7 +563,7 @@ export default function NuevaEtiquetaPage() {
                 </span>
               </label>
               {(labelType === 'ELABORATED' || portionCounter) && (
-                <label>
+                <label id="etiqueta-campo-portions">
                   <span className={labelClass}>
                     Raciones{portionCounter && <span className="text-error"> *</span>}
                   </span>
@@ -581,6 +571,8 @@ export default function NuevaEtiquetaPage() {
                     className={`${fieldClass} h-10`}
                     inputMode="decimal"
                     value={portions}
+                    aria-invalid={fieldErrors.portions ? true : undefined}
+                    aria-describedby={fieldErrors.portions ? 'etiqueta-error-portions' : undefined}
                     onChange={(e) => setPortions(e.target.value)}
                     placeholder={labelType === 'ELABORATED' ? (recipeCtx.data?.portions?.toString() ?? '') : 'ej. 6'}
                   />
@@ -596,11 +588,12 @@ export default function NuevaEtiquetaPage() {
                       más cantidad que la receta, ajústalo. Opcional.
                     </span>
                   )}
+                  <FieldError id="etiqueta-error-portions" message={fieldErrors.portions} />
                 </label>
               )}
             </div>
 
-            <div className="mt-3">
+            <div className="mt-3" id="etiqueta-campo-responsible">
               <ResponsibleField
                 value={responsible}
                 onChange={setResponsible}
@@ -610,6 +603,7 @@ export default function NuevaEtiquetaPage() {
                 Quién ha realizado la {labelType === 'ELABORATED' ? 'elaboración' : 'manipulación'};
                 queda impreso en la etiqueta.
               </span>
+              <FieldError message={fieldErrors.responsible} />
             </div>
 
             <label className="mt-3 flex items-center gap-2 text-sm">
@@ -638,6 +632,7 @@ export default function NuevaEtiquetaPage() {
             </p>
           </div>
 
+          <div id="etiqueta-campo-conservation">
           <ConservationFieldset
             value={effectiveConservation}
             onChange={(patch) => {
@@ -656,6 +651,11 @@ export default function NuevaEtiquetaPage() {
                 : 'Vida útil tras manipulación (días)'
             }
           />
+          <div id="etiqueta-campo-shelfLife" tabIndex={-1}>
+            <FieldError message={fieldErrors.conservation} />
+            <FieldError message={fieldErrors.shelfLife} />
+          </div>
+          </div>
 
           {/* ELABORATED: lotes de ingredientes */}
           {labelType === 'ELABORATED' && (recipeCtx.data?.ingredients.length ?? 0) > 0 && (
@@ -868,6 +868,15 @@ export default function NuevaEtiquetaPage() {
               Imprimir
             </Button>
             {printFormat.startsWith('thermal:') && <ZebraReadyBadge />}
+            <div id="etiqueta-campo-format" tabIndex={-1} className="w-full">
+              <FieldError message={fieldErrors.format} />
+            </div>
+            {fieldErrorCount > 0 && (
+              <p role="alert" className="w-full rounded-lg bg-error/10 px-3 py-2 text-sm font-medium text-error">
+                {fieldErrorCount === 1 ? 'Falta 1 dato' : `Faltan ${fieldErrorCount} datos`}, marcados arriba. No se ha
+                guardado nada.
+              </p>
+            )}
             <p className="w-full text-xs text-[var(--on-surface-variant)]">
               Formato: {printFormatLabel || '—'}. Se elige en Configuración →
               Etiquetas.
@@ -876,5 +885,16 @@ export default function NuevaEtiquetaPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Aviso de un campo que falta, debajo del propio campo. */
+function FieldError({ id, message }: { id?: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <span id={id} className="mt-1 flex items-center gap-1 text-sm font-medium text-error">
+      <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      {message}
+    </span>
   );
 }

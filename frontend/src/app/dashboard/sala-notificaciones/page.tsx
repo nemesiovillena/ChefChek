@@ -125,7 +125,7 @@ export default function SalaNotificacionesPage() {
       <div className="flex items-center justify-between mb-stack-xl">
         <div>
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Sala</span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">Notificaciones de Sala</h2>
+          <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">Notificaciones de Sala</h1>
         </div>
         <Button onClick={() => setIsCreating(true)}>
           <Plus className="mr-2 h-4 w-4" />

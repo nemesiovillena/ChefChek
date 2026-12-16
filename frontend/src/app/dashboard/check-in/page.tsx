@@ -34,7 +34,7 @@ export default function CheckInPage() {
 
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width space-y-6 pb-28 pt-8">
-      <h2 className="font-headline-lg text-headline-lg text-primary">Fichar</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary">Fichar</h1>
 
       {canManage && <CheckInReadinessBanner />}
 

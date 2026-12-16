@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BookOpen, Clock, Tag, TriangleAlert } from 'lucide-react';
+import { BookOpen, ClipboardPlus, Clock, IdCard, NotebookPen, ShoppingCart, Tag, TriangleAlert } from 'lucide-react';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
 import type { SalaTask } from '@/hooks/use-sala-tasks';
 import { useAuth } from '@/contexts/auth.context';
@@ -28,6 +28,11 @@ interface KitchenListScreenProps {
   showRaciones: boolean;
   showRecipes: boolean;
   showLabels: boolean;
+  /** Pedidos pendientes de Compras; null: sin acceso. */
+  pendingOrders?: number | null;
+  showFichar?: boolean;
+  showNotas?: boolean;
+  showCrearOrden?: boolean;
 }
 
 const HEADER_LINK =
@@ -74,6 +79,30 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
           >
             <Clock aria-hidden className="h-5 w-5" />
             {expiring.isLoading ? 'Caducidades' : expiring.count > 0 ? `Caducan: ${expiring.count}` : 'Caducidades al día'}
+          </Link>
+        )}
+        {props.pendingOrders != null && props.pendingOrders > 0 && (
+          <Link href="/dashboard/compras" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <ShoppingCart aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Pedidos: {props.pendingOrders}
+          </Link>
+        )}
+        {props.showFichar && (
+          <Link href="/fichar" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <IdCard aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Fichar
+          </Link>
+        )}
+        {props.showNotas && (
+          <Link href="/dashboard/notas" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <NotebookPen aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Notas
+          </Link>
+        )}
+        {props.showCrearOrden && (
+          <Link href="/dashboard/production" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <ClipboardPlus aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Crear orden
           </Link>
         )}
         {props.showLabels && (

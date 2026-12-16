@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -127,12 +128,7 @@ export default function WikiProcedimientosPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Base de Conocimiento</h1>
-        <p className="text-muted-foreground mt-1">
-          Sistema de gestión de procedimientos y documentación
-        </p>
-      </div>
+      <PageHeader title="Base de conocimiento" subtitle="Procedimientos de la cocina y documentos para el equipo." />
 
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4">
@@ -207,7 +203,7 @@ export default function WikiProcedimientosPage() {
                   disabled={isCreating}
                 >
                   {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isEditMode ? 'Guardar Cambios' : 'Crear Artículo'}
+                  {isEditMode ? 'Guardar cambios' : 'Crear artículo'}
                 </Button>
               </div>
             </CardContent>

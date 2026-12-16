@@ -23,8 +23,6 @@ interface SettingsSectionLink {
  */
 export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'negocio', label: 'Datos del negocio' },
-  { id: 'idioma', label: 'Idioma' },
-  { id: 'moneda', label: 'Moneda' },
   { id: 'costeo', label: 'Costeo de recetas' },
   { id: 'avisos-precio', label: 'Avisos de precio' },
   { id: 'etiquetas', label: 'Etiquetas', moduleId: 'etiquetado' },
@@ -62,7 +60,7 @@ export function SettingsSectionIndex() {
   return (
     <div
       role="navigation"
-      aria-label="Secciones de Configuración"
+      aria-label="Secciones de configuración"
       className="sticky top-14 z-10 mb-6 -mx-2 flex gap-2 overflow-x-auto md:flex-wrap rounded-lg bg-surface-sunken/95 px-2 py-3 backdrop-blur"
     >
       {visible.map((s) => (

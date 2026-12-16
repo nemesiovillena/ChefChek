@@ -93,7 +93,7 @@ export function BackupList({ baseUrl, backups, loading, error, onRestoreStarted 
         </div>
       ) : loading ? (
         <div className="flex items-center justify-center gap-2 p-8 text-sm text-[var(--on-surface-variant)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
         </div>
       ) : backups.length === 0 ? (
         <div className="p-12 text-center">

@@ -264,9 +264,9 @@ export default function EtiquetaDetailPage() {
       </Button>
 
       <div className="mb-4 flex items-center gap-3">
-        <h2 className="font-headline-lg text-headline-lg text-primary">
+        <h1 className="font-headline-lg text-headline-lg text-primary">
           {label.itemName}
-        </h2>
+        </h1>
         {label.voidedAt && (
           <span className="rounded-full bg-[var(--error-container)] px-2 py-0.5 text-xs font-semibold text-[var(--on-error-container)]">
             Anulada

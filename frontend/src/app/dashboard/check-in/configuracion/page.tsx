@@ -47,7 +47,7 @@ function CheckInConfigurationContent() {
 
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width pb-28 pt-8">
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">Ajustes de fichaje</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">Ajustes de fichaje</h1>
 
       <CheckInReadinessBanner withLink={activeTab !== 'textos'} />
 

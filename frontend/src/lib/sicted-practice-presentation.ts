@@ -3,7 +3,7 @@ import type { SictedAxis, SictedPractice } from '@/lib/sicted-direccion-types';
 /**
  * Presentación del catálogo SICTED 2026, compartida por la pestaña Catálogo y
  * la Autoevaluación: nombres de eje, agrupación eje → módulo y enlaces a la
- * evidencia que Chefchek ya genera en otros módulos.
+ * evidencia que ChefChek ya genera en otros módulos.
  */
 
 export const AXIS_LABELS: Record<SictedAxis, string> = {
@@ -106,7 +106,7 @@ const L = {
 } satisfies Record<string, PracticeEvidenceLink | ((q?: string) => PracticeEvidenceLink)>;
 
 /**
- * Dónde está en Chefchek la evidencia de cada buena práctica (solo
+ * Dónde está en ChefChek la evidencia de cada buena práctica (solo
  * navegación: el enlace lleva al registro, no marca la práctica como
  * cumplida). Ampliable: añadir aquí el código de la práctica.
  */

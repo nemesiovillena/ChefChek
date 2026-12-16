@@ -133,7 +133,7 @@ export function SuperadminDashboardPage() {
           <div className="flex-1 overflow-y-auto">
             {loading && (
               <p className="px-stack-lg py-stack-md text-on-surface-variant font-label-sm text-label-sm">
-                Cargando...
+                Cargando…
               </p>
             )}
             {error && (

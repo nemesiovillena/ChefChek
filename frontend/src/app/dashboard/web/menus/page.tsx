@@ -79,7 +79,7 @@ export default function WebMenusPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl space-y-1">
-          <h2 className="font-headline-lg text-headline-lg text-primary">Menús</h2>
+          <h1 className="font-headline-lg text-headline-lg text-primary">Menús</h1>
           <p className={hintCls}>
             Menús del día, degustación o para grupos. El precio viene del menú del TPV salvo que escribas uno en ChefChek.
           </p>

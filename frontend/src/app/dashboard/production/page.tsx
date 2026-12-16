@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -79,12 +80,7 @@ export default function ProductionPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Gestión de Producción</h1>
-        <p className="text-muted-foreground mt-1">
-          Lotes de producción y órdenes de trabajo de cocina
-        </p>
-      </div>
+      <PageHeader title="Producción" />
 
       <div role="tablist" className="mb-6 flex gap-2 overflow-x-auto border-b">
         <button

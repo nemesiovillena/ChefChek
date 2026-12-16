@@ -4,10 +4,22 @@ import {
   IsEnum,
   IsDateString,
   IsBoolean,
+  IsIn,
 } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { AlbaranStatus } from "@prisma/client";
 import { Transform } from "class-transformer";
+
+/** Columnas por las que se puede ordenar el listado. */
+export const ALBARAN_SORT_FIELDS = [
+  "albaranNumber",
+  "supplier",
+  "date",
+  "status",
+  "lines",
+  "total",
+] as const;
+export type AlbaranSortField = (typeof ALBARAN_SORT_FIELDS)[number];
 
 export class AlbaranQueryDto {
   @ApiPropertyOptional({ description: "Filtrar por proveedor" })
@@ -67,6 +79,27 @@ export class AlbaranQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  /**
+   * Orden del listado. Sin él se ordena por fecha de subida, del más reciente
+   * al más antiguo. El orden se aplica antes de paginar, así que vale para
+   * todas las páginas y no solo para la que se ve.
+   */
+  @ApiPropertyOptional({
+    description: "Ordenar por",
+    enum: ALBARAN_SORT_FIELDS,
+  })
+  @IsOptional()
+  @IsIn(ALBARAN_SORT_FIELDS)
+  sortBy?: AlbaranSortField;
+
+  @ApiPropertyOptional({
+    description: "Sentido del orden",
+    enum: ["asc", "desc"],
+  })
+  @IsOptional()
+  @IsIn(["asc", "desc"])
+  sortDir?: "asc" | "desc";
 
   @ApiPropertyOptional({ description: "Página", default: 1 })
   @IsOptional()

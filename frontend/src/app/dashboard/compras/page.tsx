@@ -70,7 +70,7 @@ export default function ComprasPage() {
   if (isLoading || !isAuthenticated) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando compras...
+        Cargando compras…
       </div>
     );
   }

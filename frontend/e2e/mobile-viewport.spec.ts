@@ -78,8 +78,8 @@ test.describe("móvil 360px (dashboard)", () => {
     }, MOCK_USER);
     await page.goto("/dashboard");
 
-    // En móvil el inicio es la lista «Pide atención», no las tarjetas.
-    await expect(page.getByRole("heading", { name: "Pide atención" })).toBeVisible();
+    // El inicio (lista del personal o de gerencia) ya está pintado.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(300);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({

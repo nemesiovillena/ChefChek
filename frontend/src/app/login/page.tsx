@@ -80,7 +80,7 @@ export default function LoginPage() {
   };
 
   const inputClass =
-    'mt-1 block w-full px-stack-md py-stack-sm bg-[#1a1a1a] text-primary border border-[#333333] rounded-md shadow-inner focus:border-[var(--secondary)] focus:ring-2 focus:ring-[var(--secondary)]/30 focus:outline-none font-body-md text-body-md transition-all duration-200 placeholder-[#444749]';
+    'mt-1 block w-full px-stack-md py-stack-sm bg-[#1a1a1a] text-primary border border-[#333333] rounded-md shadow-inner focus:border-[var(--secondary)] focus:ring-2 focus:ring-[var(--secondary)]/30 focus:outline-none font-body-md text-body-md transition-all duration-200 placeholder:text-on-surface-variant/70';
 
   return (
     <div className="dark min-h-screen flex items-center justify-center bg-[var(--background)] text-foreground px-margin-mobile">
@@ -90,7 +90,7 @@ export default function LoginPage() {
             CHEFCHEK
           </h1>
           <h2 className="mt-stack-sm text-center font-display text-headline-lg text-secondary tracking-tight uppercase">
-            {isSuperadminMode ? 'Acceso ChefChek' : 'Iniciar Sesión'}
+            {isSuperadminMode ? 'Acceso ChefChek' : 'Iniciar sesión'}
           </h2>
           <p className="mt-stack-xs text-center font-body-md text-body-md text-on-surface-variant">
             {isSuperadminMode
@@ -167,7 +167,7 @@ export default function LoginPage() {
                 disabled={isLoading}
                 className="w-full flex justify-center py-stack-md px-stack-lg border border-transparent rounded-md font-label-md text-label-md text-[#2d3133] bg-primary hover:bg-opacity-90 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[var(--secondary)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 font-bold uppercase tracking-wider cursor-pointer"
               >
-                {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+                {isLoading ? 'Iniciando sesión...' : 'Iniciar sesión'}
               </button>
             </div>
 
@@ -175,7 +175,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => { setIsSuperadminMode(true); setError(''); }}
-                className="block w-full font-label-sm text-label-sm text-on-surface-variant/50 hover:text-on-surface-variant transition-colors"
+                className="block w-full font-label-sm text-label-sm min-h-[44px] text-on-surface-variant underline-offset-4 hover:text-on-surface hover:underline transition-colors"
               >
                 Acceso ChefChek →
               </button>
@@ -237,7 +237,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => { setIsSuperadminMode(false); setError(''); }}
-                className="font-label-sm text-label-sm text-on-surface-variant/50 hover:text-on-surface-variant transition-colors"
+                className="font-label-sm text-label-sm min-h-[44px] text-on-surface-variant underline-offset-4 hover:text-on-surface hover:underline transition-colors"
               >
                 ← Volver al login de restaurante
               </button>

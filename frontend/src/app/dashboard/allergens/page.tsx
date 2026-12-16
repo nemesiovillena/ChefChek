@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -118,16 +119,11 @@ export default function AllergensPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Gestión de Alérgenos</h1>
-        <p className="text-muted-foreground mt-1">
-          Sistema de gestión de alérgenos - Cumplimiento UE 1169/2011
-        </p>
-      </div>
+      <PageHeader title="Alérgenos" subtitle="Alérgenos según el Reglamento UE 1169/2011." />
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold">Lista de Alérgenos</h2>
+          <h2 className="text-2xl font-bold">Lista de alérgenos</h2>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => refetch()}>
               <RefreshCw className="mr-2 h-4 w-4" />
@@ -188,7 +184,7 @@ export default function AllergensPage() {
                   disabled={isCreating}
                 >
                   {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isEditMode ? 'Guardar Cambios' : 'Crear Alérgeno'}
+                  {isEditMode ? 'Guardar cambios' : 'Crear alérgeno'}
                 </Button>
               </div>
             </CardContent>

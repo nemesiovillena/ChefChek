@@ -16,7 +16,7 @@ export function IngredientsTable({ costData }: { costData: RecipeCost }) {
         <table className="min-w-full divide-y divide-line-soft">
           <thead className="bg-surface-sunken">
             <tr>
-              {['Producto', 'Peso Bruto', 'Rendimiento', 'Merma', 'Peso Neto', 'Precio Real', 'Costo'].map((label, i, arr) => (
+              {['Producto', 'Peso bruto', 'Rendimiento', 'Merma', 'Peso neto', 'Precio real', 'Costo'].map((label, i, arr) => (
                 <th
                   key={label}
                   className={`px-4 py-3 text-xs font-medium text-text-muted uppercase whitespace-nowrap ${i === arr.length - 1 ? 'text-right' : 'text-left'}`}

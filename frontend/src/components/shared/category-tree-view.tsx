@@ -47,7 +47,7 @@ function CategoryTreeNodeComponent({
         style={{ paddingLeft: `${paddingLeft + 8}px` }}
       >
         {hasChildren ? (
-          <button onClick={() => setIsExpanded(!isExpanded)} className="text-gray-400 hover:text-text-soft">
+          <button onClick={() => setIsExpanded(!isExpanded)} className="text-text-muted hover:text-text-soft">
             {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
         ) : (
@@ -73,7 +73,7 @@ function CategoryTreeNodeComponent({
         <span className="flex-1 font-medium text-sm">{node.name}</span>
 
         {!node.isActive && (
-          <span className="text-xs text-gray-400">Inactivo</span>
+          <span className="text-xs text-text-muted">Inactivo</span>
         )}
 
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">

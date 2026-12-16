@@ -101,7 +101,7 @@ function arrivalState(line: PurchaseOrderLine, hasAlbaran: boolean): ArrivalStat
 
 const ALBARAN_STATUS_META: Record<string, { label: string; className: string }> = {
   PENDIENTE: { label: 'Pendiente', className: 'bg-warning/10 text-warning' },
-  REVISADO: { label: 'Recibido', className: 'bg-surface-variant text-on-surface-variant' },
+  REVISADO: { label: 'Mercancía recibida', className: 'bg-primary/10 text-primary' },
   CONFIRMADO: { label: 'Confirmado', className: 'bg-success/10 text-success' },
   ARCHIVADO: { label: 'Archivado', className: 'bg-surface-subtle text-text-default' },
 };

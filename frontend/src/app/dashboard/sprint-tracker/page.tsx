@@ -199,11 +199,11 @@ export default function SprintTrackerPage() {
   const [sprintProgress] = useState<SprintProgress | null>(null);
 
   const statusColors: Record<string, string> = {
-    NOT_STARTED: 'bg-gray-500',
+    NOT_STARTED: 'bg-outline',
     IN_PROGRESS: 'bg-blue-500',
     COMPLETED: 'bg-green-500',
     BLOCKED: 'bg-red-500',
-    CANCELLED: 'bg-gray-400',
+    CANCELLED: 'bg-outline-variant',
   };
 
   const priorityColors: Record<string, string> = {
@@ -331,7 +331,7 @@ export default function SprintTrackerPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Sprint Tracker</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Sprint tracker</h1>
             <p className="text-muted-foreground">Sistema de seguimiento de desarrollo</p>
           </div>
           <div className="flex items-center gap-4">
@@ -383,16 +383,16 @@ export default function SprintTrackerPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Gestión de Sprints</CardTitle>
+                <CardTitle>Gestión de sprints</CardTitle>
                 <CardDescription>Crea y gestiona sprints de desarrollo</CardDescription>
               </div>
               <Dialog open={showCreateSprint} onOpenChange={setShowCreateSprint}>
                 <DialogTrigger>
-                  <Button>Nuevo Sprint</Button>
+                  <Button>Nuevo sprint</Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Crear Nuevo Sprint</DialogTitle>
+                    <DialogTitle>Crear nuevo sprint</DialogTitle>
                     <DialogDescription>Define los objetivos del sprint</DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
@@ -429,7 +429,7 @@ export default function SprintTrackerPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label>Fecha Inicio</Label>
+                        <Label>Fecha inicio</Label>
                         <Input
                           type="date"
                           value={newSprint.startDate}
@@ -437,7 +437,7 @@ export default function SprintTrackerPage() {
                         />
                       </div>
                       <div>
-                        <Label>Fecha Fin</Label>
+                        <Label>Fecha fin</Label>
                         <Input
                           type="date"
                           value={newSprint.endDate}
@@ -445,7 +445,7 @@ export default function SprintTrackerPage() {
                         />
                       </div>
                     </div>
-                    <Button onClick={handleCreateSprint} className="w-full">Crear Sprint</Button>
+                    <Button onClick={handleCreateSprint} className="w-full">Crear sprint</Button>
                   </div>
                 </DialogContent>
               </Dialog>
@@ -484,17 +484,17 @@ export default function SprintTrackerPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Gestión de Tareas</CardTitle>
+                <CardTitle>Gestión de tareas</CardTitle>
                 <CardDescription>{selectedSprint ? `Sprint: ${selectedSprint.name}` : 'Selecciona un sprint'}</CardDescription>
               </div>
               {selectedSprint && (
                 <Dialog open={showCreateTask} onOpenChange={setShowCreateTask}>
                   <DialogTrigger>
-                    <Button>Nueva Tarea</Button>
+                    <Button>Nueva tarea</Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Crear Nueva Tarea</DialogTitle>
+                      <DialogTitle>Crear nueva tarea</DialogTitle>
                       <DialogDescription>Define los detalles de la tarea</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -530,7 +530,7 @@ export default function SprintTrackerPage() {
                           </Select>
                         </div>
                         <div>
-                          <Label>Horas Estimadas</Label>
+                          <Label>Horas estimadas</Label>
                           <Input
                             type="number"
                             value={newTask.estimatedHours}
@@ -539,7 +539,7 @@ export default function SprintTrackerPage() {
                         </div>
                       </div>
                       <div>
-                        <Label>Fecha Límite</Label>
+                        <Label>Fecha límite</Label>
                         <Input
                           type="date"
                           value={newTask.dueDate}
@@ -559,7 +559,7 @@ export default function SprintTrackerPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <Button onClick={handleCreateTask} className="w-full">Crear Tarea</Button>
+                      <Button onClick={handleCreateTask} className="w-full">Crear tarea</Button>
                     </div>
                   </DialogContent>
                 </Dialog>
@@ -626,11 +626,11 @@ export default function SprintTrackerPage() {
               </div>
               <Dialog open={showAddMember} onOpenChange={setShowAddMember}>
                 <DialogTrigger>
-                  <Button>Agregar Miembro</Button>
+                  <Button>Agregar miembro</Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Agregar Miembro al Equipo</DialogTitle>
+                    <DialogTitle>Agregar miembro al equipo</DialogTitle>
                     <DialogDescription>Define los datos del miembro</DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
@@ -665,7 +665,7 @@ export default function SprintTrackerPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <Button onClick={handleAddMember} className="w-full">Agregar Miembro</Button>
+                    <Button onClick={handleAddMember} className="w-full">Agregar miembro</Button>
                   </div>
                 </DialogContent>
               </Dialog>
@@ -710,7 +710,7 @@ export default function SprintTrackerPage() {
               {selectedSprint && sprintProgress ? (
                 <div className="space-y-6">
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Progreso del Sprint</h3>
+                    <h3 className="text-lg font-semibold mb-4">Progreso del sprint</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <Card>
                         <CardContent className="pt-6">
@@ -726,7 +726,7 @@ export default function SprintTrackerPage() {
                       </Card>
                       <Card>
                         <CardContent className="pt-6">
-                          <p className="text-sm text-muted-foreground">Tareas Totales</p>
+                          <p className="text-sm text-muted-foreground">Tareas totales</p>
                           <p className="text-3xl font-bold">{sprintProgress.totalTasks}</p>
                         </CardContent>
                       </Card>
@@ -740,7 +740,7 @@ export default function SprintTrackerPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Estado del Sprint</h3>
+                    <h3 className="text-lg font-semibold mb-4">Estado del sprint</h3>
                     <div className="flex gap-4">
                       <Badge variant={sprintProgress.onTrack ? 'default' : 'secondary'}>
                         {sprintProgress.onTrack ? '✓ En línea' : '⚠ Requiere atención'}
@@ -752,7 +752,7 @@ export default function SprintTrackerPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Desglose de Tareas</h3>
+                    <h3 className="text-lg font-semibold mb-4">Desglose de tareas</h3>
                     <div className="grid grid-cols-4 gap-4">
                       <Card>
                         <CardContent className="pt-6">
@@ -762,7 +762,7 @@ export default function SprintTrackerPage() {
                       </Card>
                       <Card>
                         <CardContent className="pt-6">
-                          <p className="text-sm text-muted-foreground">En Progreso</p>
+                          <p className="text-sm text-muted-foreground">En progreso</p>
                           <p className="text-2xl font-bold text-blue-600">{sprintProgress.inProgressTasks}</p>
                         </CardContent>
                       </Card>

@@ -9,7 +9,7 @@ interface AlbaranStatusBadgeProps {
 
 const statusConfig: Record<AlbaranStatus, { label: string; variant: 'default' | 'secondary' | 'outline'; className: string }> = {
   PENDIENTE: { label: 'Pendiente', variant: 'secondary', className: 'bg-warning/10 text-warning hover:bg-warning/10' },
-  REVISADO: { label: 'Recibido', variant: 'secondary', className: 'bg-surface-variant text-on-surface-variant hover:bg-surface-variant' },
+  REVISADO: { label: 'Mercancía recibida', variant: 'secondary', className: 'bg-primary/10 text-primary hover:bg-primary/10' },
   CONFIRMADO: { label: 'Confirmado', variant: 'secondary', className: 'bg-success/10 text-success hover:bg-success/10' },
   ARCHIVADO: { label: 'Archivado', variant: 'outline', className: 'bg-surface-subtle text-text-soft hover:bg-surface-hover' },
 };

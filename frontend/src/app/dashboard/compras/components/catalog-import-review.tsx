@@ -102,7 +102,7 @@ export function CatalogImportReview({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
-        <Loader2 className="h-5 w-5 animate-spin" /> Cargando catálogo...
+        <Loader2 className="h-5 w-5 animate-spin" /> Cargando catálogo…
       </div>
     );
   }

@@ -69,9 +69,9 @@ export default function EtiquetadoListPage() {
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">
             Seguridad
           </span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
+          <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
             Etiquetado
-          </h2>
+          </h1>
         </div>
         <Button onClick={() => router.push('/dashboard/etiquetado/nueva')}>
           <Plus className="mr-2 h-4 w-4" />

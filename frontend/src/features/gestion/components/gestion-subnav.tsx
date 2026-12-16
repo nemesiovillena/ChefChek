@@ -22,7 +22,7 @@ export function GestionSubnav() {
   const isActive = (href: string) =>
     href === '/dashboard/gestion' ? pathname === href : pathname.startsWith(href);
   return (
-    <div role="tablist" aria-label="Secciones de Gestión" className="mb-6 flex gap-1 overflow-x-auto rounded-2xl bg-[var(--surface-container)] p-1">
+    <div role="tablist" aria-label="Secciones de gestión" className="mb-6 flex gap-1 overflow-x-auto rounded-2xl bg-[var(--surface-container)] p-1">
       {LINKS.map((l) => (
         <Link
           key={l.href}

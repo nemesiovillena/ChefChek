@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Settings } from 'lucide-react';
@@ -53,13 +54,7 @@ export default function CapturaRecetasPage() {
 
   return (
     <div className="container mx-auto max-w-4xl space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[var(--on-surface)]">Captura de recetas</h1>
-        <p className="text-sm text-[var(--on-surface-variant)]">
-          Trae una receta de una web, un texto o una foto. La IA la convierte a nuestro formato; la revisas y la pasas
-          a Recetas.
-        </p>
-      </div>
+      <PageHeader title="Captura de recetas" subtitle="Trae una receta de una web, un texto o una foto. La IA la convierte a nuestro formato; la revisas y la pasas a Recetas." />
 
       {loading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-[var(--on-surface-variant)]" />}
 
