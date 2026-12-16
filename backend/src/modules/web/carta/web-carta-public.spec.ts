@@ -70,6 +70,22 @@ describe("toPublicCarta", () => {
     expect(carta[0].dishes.map((d) => d.name)).toEqual(["Croquetas"]);
   });
 
+  it("ordena los platos de cada categoría alfabéticamente, sin importar el orden manual", () => {
+    const carta = toPublicCarta(
+      [cat("Postres")],
+      [
+        dish("Tarta", "Postres", { order: 0, prices: [price(5)] }),
+        dish("Ärbol", "Postres", { order: 1, prices: [price(4)] }),
+        dish("Flan", "Postres", { order: 2, prices: [price(3)] }),
+      ],
+    );
+    expect(carta[0].dishes.map((d) => d.name)).toEqual([
+      "Ärbol",
+      "Flan",
+      "Tarta",
+    ]);
+  });
+
   it("agrupa subcategorías dentro de su categoría", () => {
     const carta = toPublicCarta(
       [cat("Vinos"), cat("Tintos", { parentId: "Vinos" })],
