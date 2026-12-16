@@ -84,7 +84,7 @@ export default function ProductionTasksPage() {
     <div className="container mx-auto p-6 max-w-3xl">
       <Button variant="ghost" onClick={() => router.push('/dashboard')} className="mb-4">
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <PageHeader

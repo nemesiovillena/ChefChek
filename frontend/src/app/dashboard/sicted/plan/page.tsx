@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { Suspense, useRef, useState, type ChangeEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ClipboardCheck, Download, FileUp, Loader2, Plus, Search } from 'lucide-react';
@@ -142,7 +143,7 @@ function SictedPlanContent() {
   async function handleSeedStarter() {
     try {
       const created = await seedStarter.mutateAsync();
-      notify({ type: 'success', title: 'Plantillas de ejemplo cargadas', message: `${created.length} plantilla(s).` });
+      notify({ type: 'success', title: 'Plantillas de ejemplo cargadas', message: `${plural(created.length, 'plantilla', 'plantillas')}.` });
     } catch (err) {
       notify({ type: 'error', title: 'Error', message: err instanceof Error ? err.message : 'Inténtalo de nuevo.' });
     }
@@ -183,7 +184,7 @@ function SictedPlanContent() {
   function handleExport() {
     const toExport = selectedTemplates.length > 0 ? selectedTemplates : visibleTemplates;
     downloadPlanFile(toExport);
-    notify({ type: 'success', title: 'Plan exportado', message: `${toExport.length} plantilla(s).` });
+    notify({ type: 'success', title: 'Plan exportado', message: `${plural(toExport.length, 'plantilla', 'plantillas')}.` });
   }
 
   async function handleFileChosen(e: ChangeEvent<HTMLInputElement>) {
@@ -310,7 +311,7 @@ function SictedPlanContent() {
             </label>
             {selectedTemplates.length > 0 && (
               <button type="button" onClick={() => setSelectedIds(new Set())} className="min-h-[44px] px-2 underline">
-                {selectedTemplates.length} marcada(s) · limpiar
+                {plural(selectedTemplates.length, 'marcada', 'marcadas')} · limpiar
               </button>
             )}
           </div>

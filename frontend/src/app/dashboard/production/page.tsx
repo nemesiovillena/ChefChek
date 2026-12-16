@@ -87,7 +87,7 @@ export default function ProductionPage() {
           role="tab"
           aria-selected={activeTab === 'batches'}
           onClick={() => setActiveTab('batches')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'batches' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
@@ -97,7 +97,7 @@ export default function ProductionPage() {
           role="tab"
           aria-selected={activeTab === 'history'}
           onClick={() => setActiveTab('history')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
@@ -107,11 +107,11 @@ export default function ProductionPage() {
           role="tab"
           aria-selected={activeTab === 'staff'}
           onClick={() => setActiveTab('staff')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'staff' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
-          Personal
+          Equipo de producción
         </button>
       </div>
 

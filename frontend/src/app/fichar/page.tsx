@@ -401,7 +401,7 @@ function Kiosk() {
     employee: KioskEmployee,
     punch: { id: string; type: PunchType; deviceTime: string; pin: string },
   ) {
-    if (!state || !centerId || !user) throw new Error('Kiosco sin datos');
+    if (!state || !centerId || !user) throw new Error('No se pudo guardar el fichaje. Vuelve a intentarlo.');
     const encryptedPin = await encryptPinForPunch(state.pinPublicKey, punch.id, punch.pin);
     enqueuePunch(
       user.id,
@@ -431,8 +431,12 @@ function Kiosk() {
   if (baseError) {
     content = (
       <div className="mx-auto max-w-md space-y-4 text-center">
-        <p className="text-xl font-semibold">No se puede abrir el kiosco</p>
-        <p className="text-[var(--on-surface-variant)]">{baseError.message}</p>
+        <p className="text-xl font-semibold">No se pudo cargar la lista del equipo</p>
+        <p className="text-[var(--on-surface-variant)]">Comprueba la conexión y vuelve a intentarlo.</p>
+        <p className="text-sm text-[var(--on-surface-variant)]">{baseError.message}</p>
+        <button type="button" onClick={() => window.location.reload()} className={`${bigBtn} bg-[var(--primary)] text-primary-foreground`}>
+          Volver a intentarlo
+        </button>
         <Link href="/dashboard" className={`${bigBtn} border border-[var(--outline-variant)]`}>
           Volver a ChefChek
         </Link>
@@ -558,6 +562,10 @@ function Kiosk() {
         </div>
       </div>
       <div className="flex-1 p-4 md:p-8">{content}</div>
+      {/* Siempre montado: así el lector de pantalla anuncia cada fichaje que se registra. */}
+      <p role="status" className="sr-only">
+        {done ? `${PUNCH_LABELS[done.type]} registrada: ${done.name}, ${done.time}` : ''}
+      </p>
     </div>
   );
 }
@@ -571,7 +579,7 @@ function PersonalScreen({ canOpenKiosk, onOpenKiosk }: { canOpenKiosk: boolean; 
         <div className="flex items-center gap-2 text-sm">
           {canOpenKiosk && (
             <button type="button" onClick={onOpenKiosk} className="min-h-[44px] px-2 underline">
-              Modo kiosco
+              Tablet para todo el equipo
             </button>
           )}
           <Link href="/dashboard" className="flex min-h-[44px] items-center px-2 underline">

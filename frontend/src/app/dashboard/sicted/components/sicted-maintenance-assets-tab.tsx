@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useState } from 'react';
 import { Archive, ClipboardCheck, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
@@ -67,7 +68,7 @@ export function SictedMaintenanceAssetsTab() {
             disabled={seedStarter.isPending}
             onClick={async () => {
               const created = await seedStarter.mutateAsync();
-              notify({ type: 'success', title: 'Equipo de ejemplo cargado', message: `${created.length} equipo(s).` });
+              notify({ type: 'success', title: 'Equipo de ejemplo cargado', message: `${plural(created.length, 'equipo', 'equipos')}.` });
             }}
             className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--outline-variant)] px-4 text-sm font-medium disabled:opacity-40"
           >

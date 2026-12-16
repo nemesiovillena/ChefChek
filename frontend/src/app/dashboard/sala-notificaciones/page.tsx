@@ -119,7 +119,7 @@ export default function SalaNotificacionesPage() {
     <div className="px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 pt-8">
       <Button variant="ghost" onClick={() => router.push('/dashboard')} className="mb-4">
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <div className="flex items-center justify-between mb-stack-xl">

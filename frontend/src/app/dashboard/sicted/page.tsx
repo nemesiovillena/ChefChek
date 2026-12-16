@@ -44,7 +44,7 @@ export default function SictedHubPage() {
         className="mb-4 flex min-h-[40px] items-center gap-2 text-[var(--on-surface-variant)]"
       >
         <ArrowLeft className="h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </button>
 
       <header className="mb-6">

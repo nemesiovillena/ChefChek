@@ -87,9 +87,9 @@ export function GestionProfitabilityView() {
 
           <div className={cardCls}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <div className="text-sm font-semibold text-[var(--on-surface)]">Ingeniería de menú</div>
+              <div className="text-sm font-semibold text-[var(--on-surface)]">Rentabilidad de la carta</div>
               <Link href="/dashboard/gestion/menu-engineering" className="text-sm text-[var(--primary)] underline">
-                Abrir Menú engineering
+                Abrir Rentabilidad de la carta
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
