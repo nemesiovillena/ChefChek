@@ -908,13 +908,13 @@ export default function ArticulosPage() {
                             </td>
                           )}
                           <td className="px-2 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
-                          <td className="px-3 py-3 max-w-[190px]">
+                          <td className="px-3 py-3 max-w-[160px] xl:max-w-[190px]">
                             <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
                           </td>
                           <td className="hidden xl:table-cell px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
                             <div className="truncate" title={productCatName}>{productCatName}</div>
                           </td>
-                          <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
+                          <td className="px-3 py-3 max-w-[120px] xl:max-w-[140px] text-sm text-[var(--on-surface-variant)]">
                             <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
