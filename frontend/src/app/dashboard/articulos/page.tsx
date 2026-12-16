@@ -577,11 +577,13 @@ export default function ArticulosPage() {
     }
   };
 
-  const renderSortableHeader = (label: string, field: string, hint?: string, highlight = false) => {
+  // Categoría y Última compra solo caben a partir de 1280 px; por debajo se
+  // ocultan para que Acciones no quede escondida a la derecha.
+  const renderSortableHeader = (label: string, field: string, hint?: string, highlight = false, extraClass = '') => {
     const isActive = sortField === field;
     return (
       <th
-        className={`${thSortableClass} ${highlight ? 'bg-primary/10 text-[var(--on-surface)]' : ''}`}
+        className={`${thSortableClass} ${highlight ? 'bg-primary/10 text-[var(--on-surface)]' : ''} ${extraClass}`}
         aria-sort={isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
       >
         <span className="flex items-center gap-1">
@@ -801,7 +803,7 @@ export default function ArticulosPage() {
           </div>
 
           {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
-          <ul className="space-y-2 md:hidden" aria-label="Artículos">
+          <ul className="space-y-2 lg:hidden" aria-label="Artículos">
             {productsLoading ? (
               <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
             ) : products.length === 0 ? (
@@ -845,7 +847,7 @@ export default function ArticulosPage() {
           )}
 
           {/* Articles Table */}
-          <div className={`${tableCardClass} hidden md:block`}>
+          <div className={`${tableCardClass} hidden lg:block`}>
             <div className={tableScrollClass}>
               <table className={tableClass}>
                 <thead className={theadClass}>
@@ -865,12 +867,12 @@ export default function ArticulosPage() {
                     )}
                     <th className="w-12 px-3 py-3"></th>
                     {renderSortableHeader('Nombre', 'name')}
-                    {renderSortableHeader('Categoría', 'category')}
+                    {renderSortableHeader('Categoría', 'category', undefined, false, 'hidden xl:table-cell')}
                     {renderSortableHeader('Proveedor', 'supplier')}
                     {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
                     {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
                     {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos', true)}
-                    {renderSortableHeader('Última compra', 'lastPurchaseDate')}
+                    {renderSortableHeader('Última compra', 'lastPurchaseDate', undefined, false, 'hidden xl:table-cell')}
                     {renderSortableHeader('Estado', 'status')}
                     <th className={thActionsClass}>Acciones</th>
                   </tr>
@@ -909,7 +911,7 @@ export default function ArticulosPage() {
                           <td className="px-3 py-3 max-w-[190px]">
                             <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
                           </td>
-                          <td className="px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
+                          <td className="hidden xl:table-cell px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
                             <div className="truncate" title={productCatName}>{productCatName}</div>
                           </td>
                           <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
@@ -936,7 +938,7 @@ export default function ArticulosPage() {
                               : <span className="text-[var(--outline)]">—</span>}
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap bg-primary/5 text-sm font-semibold text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
-                          <td className="px-3 py-3 whitespace-nowrap text-sm">
+                          <td className="hidden xl:table-cell px-3 py-3 whitespace-nowrap text-sm">
                             {editingDateId === product.id ? (
                               <input aria-label="Fecha de la última compra"
                                 type="date"
