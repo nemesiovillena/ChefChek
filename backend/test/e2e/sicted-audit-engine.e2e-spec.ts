@@ -481,7 +481,7 @@ describe("E2E - Pack de auditoría SICTED (fase 5)", () => {
       );
       const lines = output.split("\n");
       expect(lines[0]).toBe(
-        "fecha,area,plantilla,periodo,item,resultado,valor,motivo_observacion,quien,es_correccion",
+        "fecha,area,plantilla,periodo,item,resultado,valor,motivo_observacion,quien,es_correccion,valor_habitual_sin_cambiar",
       );
       expect(
         lines.some((l) => l.includes("Carla") && l.includes("CSV E2E")),
