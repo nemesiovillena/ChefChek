@@ -38,7 +38,9 @@ const URGENT = 'border-error text-error hover:bg-error-container/30';
 const NEUTRAL = 'border-border text-primary hover:border-secondary';
 
 // Sin anclaje de scroll: al llegar los datos la columna se quedaba desplazada y ocultaba el primer día.
-const COLUMN = 'flex flex-col gap-stack-lg md:min-h-0 xl:overflow-y-auto [overflow-anchor:none]';
+// Cada columna se encoge y hace scroll solo desde xl, cuando van lado a lado. Apiladas
+// (md a lg) conservan su alto: encogidas, su contenido se pintaba sobre la siguiente.
+const COLUMN = 'flex flex-col gap-stack-lg xl:min-h-0 xl:overflow-y-auto [overflow-anchor:none]';
 
 /**
  * Inicio «Lista de gerencia» (pantalla del ordenador): lo que pide atención
@@ -98,7 +100,8 @@ export function ManagerListScreen(props: ManagerListScreenProps) {
         )}
       </header>
 
-      <div className="flex flex-col gap-stack-lg md:min-h-0 md:flex-1 xl:grid xl:grid-cols-[1fr_1.25fr_0.8fr] xl:gap-0">
+      {/* De md a lg la pantalla tiene alto fijo y las columnas van apiladas: hace scroll este bloque. */}
+      <div className="flex flex-col gap-stack-lg md:min-h-0 md:flex-1 md:overflow-y-auto [overflow-anchor:none] xl:grid xl:grid-cols-[1fr_1.25fr_0.8fr] xl:gap-0 xl:overflow-visible">
         <ManagerAttentionSection
           pendingOrders={props.pendingOrders}
           alerts={props.attention}

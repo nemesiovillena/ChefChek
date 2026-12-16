@@ -10,7 +10,7 @@ import {
   type SictedCommitmentItem,
 } from '@/lib/sicted-direccion-types';
 
-/** Dónde se registra en Chefchek cada compromiso (el manual de marca solo existe en la web oficial). */
+/** Dónde se registra en ChefChek cada compromiso (el manual de marca solo existe en la web oficial). */
 const COMMITMENT_LINKS: Record<CommitmentKey, { href: string; external?: boolean }> = {
   LEGALIDAD: { href: '/dashboard/sicted/direccion?tab=legal' },
   MANUAL_MARCA: { href: 'https://www.sicted.es', external: true },
@@ -65,7 +65,7 @@ function CommitmentRow({ item }: { item: SictedCommitmentItem }) {
 
 /**
  * Compromisos de la fase actual del ciclo de distinción, calculados con lo
- * registrado en Chefchek (espejo del «visor de cumplimiento» de la web
+ * registrado en ChefChek (espejo del «visor de cumplimiento» de la web
  * SICTED). Los que no aplican a la fase se ocultan.
  */
 export function SictedCommitmentsPanel() {

@@ -35,7 +35,7 @@ export function TenantModuleManager({ tenant }: TenantModuleManagerProps) {
   if (loading) {
     return (
       <div className="p-6 text-on-surface-variant font-label-md text-label-md">
-        Cargando módulos...
+        Cargando módulos…
       </div>
     );
   }

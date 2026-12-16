@@ -30,7 +30,7 @@ const KEY_STORE_PROVIDER = ASSISTANT_KEY_STORE_PROVIDER as Record<AiAssistantPro
 const DEFAULT_MODEL_ID = AI_MODELS[0].id;
 
 /**
- * Configuración del modelo IA del asistente "Chefchek" (chat en lenguaje
+ * Configuración del modelo IA del asistente "ChefChek" (chat en lenguaje
  * natural sobre precios/compras/recetas/stock), por tenant. La rejilla muestra
  * todos los modelos (igual que el motor OCR) y avisa si falta la API key del
  * proveedor; sin key para el proveedor elegido no se puede guardar. Al guardar,
@@ -94,7 +94,7 @@ export function AiAssistantConfigSection() {
       addNotification({
         type: 'success',
         title: 'Asistente configurado',
-        message: 'Chefchek ya puede responder tus preguntas.',
+        message: 'ChefChek ya puede responder tus preguntas.',
       });
     } catch (e) {
       addNotification({
@@ -113,7 +113,7 @@ export function AiAssistantConfigSection() {
     <section className="rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] p-5">
       <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--on-surface)]">
         <Bot className="h-5 w-5 text-[var(--primary)]" />
-        Asistente IA (Chefchek)
+        Asistente IA (ChefChek)
       </h2>
       <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
         Modelo de IA que usa el asistente para responder preguntas sobre precios,
@@ -123,7 +123,7 @@ export function AiAssistantConfigSection() {
 
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
         </div>
       ) : !editing ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -29,7 +29,7 @@ export function SupplierDetailPanel({ supplierId, supplierName }: Props) {
         </h4>
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-[var(--on-surface-variant)]">
-            <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : products.length === 0 ? (
           <p className="text-sm text-[var(--on-surface-variant)]">Sin productos asociados.</p>

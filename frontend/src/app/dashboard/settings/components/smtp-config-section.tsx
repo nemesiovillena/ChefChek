@@ -103,7 +103,7 @@ export function SmtpConfigSection() {
 
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
         </div>
       ) : !editing ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">

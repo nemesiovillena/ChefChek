@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, LayoutDashboard, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarCheck, FileClock, Hourglass, Library, ScrollText, BadgeCheck, BookOpen, CalendarClock, CalendarDays, CalendarRange, ChartLine, ChefHat, CircleHelp, ClipboardList, Clock, Compass, DatabaseBackup, FileText, FolderOpen, Globe, IdCard, Inbox, Landmark, Mail, MessagesSquare, Package, PiggyBank, QrCode, Receipt, Settings, ShieldPlus, ShoppingCart, SlidersHorizontal, StickyNote, Tag, Target, Trash2, TriangleAlert, Truck, Umbrella, User, Utensils, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 
 /**
  * Navigation configuration driven by the module system.
@@ -40,6 +40,8 @@ export interface NavItem {
    * la sección lo permitan (p. ej. SUPERADMIN en el correo del restaurante).
    */
   hiddenForRoles?: string[];
+  /** Solo estos roles lo ven (p. ej. Sprint, que es del equipo de ChefChek y no del restaurante). */
+  onlyRoles?: string[];
 }
 
 /** The section key that gates a nav item (falls back to its moduleId). */
@@ -58,7 +60,7 @@ export interface NavSection {
  * pero la página solo les muestra la impresora de etiquetas.
  */
 export const SETTINGS_LINK: NavItem = {
-  label: 'Configuración',
+  label: 'Ajustes',
   href: '/dashboard/settings',
   icon: Settings,
 };
@@ -80,7 +82,7 @@ export const NAV_GROUPS: NavSection[] = [
         moduleId: 'captura-recetas',
         icon: Compass,
       },
-      { label: 'Fichas técnicas', href: '/dashboard/technical-sheets', moduleId: 'technical-sheets', icon: FileText },
+      { label: 'Fichas técnicas', href: '/dashboard/technical-sheets', moduleId: 'technical-sheets', icon: ScrollText },
       {
         label: 'Notificaciones de Sala',
         href: '/dashboard/sala-notificaciones',
@@ -100,7 +102,8 @@ export const NAV_GROUPS: NavSection[] = [
     ],
   },
   {
-    title: 'APPCC',
+    // Seguridad alimentaria y calidad turística juntas: lo que se revisa en una inspección.
+    title: 'Seguridad y calidad',
     items: [
       { label: 'APPCC', href: '/dashboard/appcc', moduleId: 'appcc', icon: ShieldPlus },
       { label: 'Alérgenos', href: '/dashboard/allergens', moduleId: 'allergens', icon: TriangleAlert },
@@ -108,29 +111,29 @@ export const NAV_GROUPS: NavSection[] = [
       // Cuelga de /dashboard/appcc pero los datos son de FoodLabel (módulo
       // etiquetado) — moduleId aquí debe ser 'etiquetado', no 'appcc'; ver
       // entrada específica en ROUTE_MODULE_MAP más abajo.
-      { label: 'Caducidades', href: '/dashboard/appcc/caducidades', moduleId: 'etiquetado', icon: Clock },
-    ],
-  },
-  {
-    title: 'Calidad',
-    items: [
+      { label: 'Caducidades', href: '/dashboard/appcc/caducidades', moduleId: 'etiquetado', icon: Hourglass },
       { label: 'SICTED', href: '/dashboard/sicted', moduleId: 'sicted', icon: BadgeCheck },
       { label: 'Cómo usar SICTED', href: '/dashboard/sicted/ayuda', moduleId: 'sicted', icon: CircleHelp, managerOnly: true },
     ],
   },
   {
-    title: 'Personal',
+    title: 'Equipo',
     items: [
       // Siempre disponible (sin módulo): personas, cuentas y puestos.
       { label: 'Empleados', href: '/dashboard/users', icon: IdCard, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
       { label: 'Mi espacio', href: '/dashboard/mi-espacio', moduleId: 'rrhh', icon: User, personalAccountOnly: true },
-      { label: 'Fichar', href: '/dashboard/check-in', moduleId: 'check-in', icon: Clock },
-      { label: 'Registro de jornada', href: '/dashboard/check-in/jornadas', moduleId: 'check-in', icon: CalendarDays, personalAccountOnly: true },
       { label: 'Turnos', href: '/dashboard/turnos/planificador', moduleId: 'turnos', icon: CalendarRange, personalAccountOnly: true },
       { label: 'Ausencias y vacaciones', href: '/dashboard/turnos/ausencias', moduleId: 'turnos', icon: Umbrella, personalAccountOnly: true },
       { label: 'Solicitudes del equipo', href: '/dashboard/rrhh/solicitudes', moduleId: 'rrhh', icon: Inbox, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
       { label: 'Documentos del equipo', href: '/dashboard/rrhh/documentos', moduleId: 'rrhh', icon: FolderOpen, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
-      { label: 'Informes de jornada', href: '/dashboard/check-in/informes', moduleId: 'check-in', icon: ClipboardList, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
+    ],
+  },
+  {
+    title: 'Fichajes',
+    items: [
+      { label: 'Fichar', href: '/dashboard/check-in', moduleId: 'check-in', icon: Clock },
+      { label: 'Registro de jornada', href: '/dashboard/check-in/jornadas', moduleId: 'check-in', icon: CalendarCheck, personalAccountOnly: true },
+      { label: 'Informes de jornada', href: '/dashboard/check-in/informes', moduleId: 'check-in', icon: FileClock, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
       { label: 'Ajustes de fichaje', href: '/dashboard/check-in/configuracion', moduleId: 'check-in', icon: SlidersHorizontal, managerOnly: true, extraRoles: ['GESTION'], personalAccountOnly: true },
     ],
   },
@@ -138,7 +141,7 @@ export const NAV_GROUPS: NavSection[] = [
     // Ventas y facturación del TPV: gerencia y oficina (rol GESTION).
     title: 'Gestión',
     items: [
-      { label: 'Panel', href: '/dashboard/gestion', moduleId: 'gestion', icon: ChartLine, managerOnly: true, extraRoles: ['GESTION'] },
+      { label: 'Panel de cifras', href: '/dashboard/gestion', moduleId: 'gestion', icon: ChartLine, managerOnly: true, extraRoles: ['GESTION'] },
       { label: 'Rentabilidad', href: '/dashboard/gestion/rentabilidad', moduleId: 'gestion', icon: PiggyBank, managerOnly: true, extraRoles: ['GESTION'] },
       { label: 'Calendario', href: '/dashboard/gestion/calendario', moduleId: 'gestion', icon: CalendarDays, managerOnly: true, extraRoles: ['GESTION'] },
       { label: 'Resultados', href: '/dashboard/gestion/resultados', moduleId: 'gestion', icon: Landmark, managerOnly: true, extraRoles: ['GESTION'] },
@@ -151,7 +154,7 @@ export const NAV_GROUPS: NavSection[] = [
     items: [
       { label: 'Menús', href: '/dashboard/menus', moduleId: 'menus', icon: Utensils },
       { label: 'Menú digital', href: '/dashboard/digital-menu', moduleId: 'digital-menu', icon: QrCode },
-      { label: 'Wiki', href: '/dashboard/wiki-procedimientos', moduleId: 'conocimiento', icon: BookOpen },
+      { label: 'Wiki', href: '/dashboard/wiki-procedimientos', moduleId: 'conocimiento', icon: Library },
       { label: 'Web', href: '/dashboard/web/carta', moduleId: 'web', icon: Globe, managerOnly: true },
     ],
   },
@@ -164,20 +167,11 @@ export const NAV_GROUPS: NavSection[] = [
       // Buzón del restaurante (leer y enviar): gerencia y personas autorizadas en su ficha.
       { label: 'Correo', href: '/dashboard/correo', moduleId: 'correo', icon: Mail, hiddenForRoles: ['SUPERADMIN'] },
       { label: 'Notas', href: '/dashboard/notas', moduleId: 'notas', icon: StickyNote },
-      { label: 'Sprint', href: '/dashboard/sprint-tracker', sectionKey: 'sprint', icon: Target },
+      { label: 'Sprint', href: '/dashboard/sprint-tracker', sectionKey: 'sprint', icon: Target, onlyRoles: ['SUPERADMIN'] },
       { label: 'Papelera', href: '/dashboard/papelera', sectionKey: 'papelera', icon: Trash2 },
       { label: 'Copias de seguridad', href: '/dashboard/backups', sectionKey: 'backups', icon: DatabaseBackup },
     ],
   },
-];
-
-/** Bottom navigation for mobile: curated quick-access subset, not the full tree. */
-export const MOBILE_NAV: NavItem[] = [
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Recetas', href: '/dashboard/recipes', moduleId: 'recipes', icon: BookOpen },
-  { label: 'Compras', href: '/dashboard/compras', moduleId: 'compras', icon: ShoppingCart },
-  { label: 'Albaranes', href: '/dashboard/albaranes', moduleId: 'albaranes', icon: FileText },
-  { label: 'Caducidades', href: '/dashboard/appcc/caducidades', moduleId: 'etiquetado', icon: Clock },
 ];
 
 /**

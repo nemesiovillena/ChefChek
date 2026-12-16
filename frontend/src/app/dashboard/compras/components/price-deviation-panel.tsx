@@ -141,7 +141,7 @@ export function PriceDeviationPanel({ canManage }: { canManage: boolean }) {
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando desviaciones...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando desviaciones…
         </div>
       ) : error ? (
         <div className="rounded-2xl bg-[var(--error-container)] p-6 text-[var(--on-error-container)]">

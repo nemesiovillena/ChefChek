@@ -15,7 +15,7 @@ export default function AsistentePage() {
         <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Herramientas</span>
         <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs flex items-center gap-2">
           <Bot className="h-6 w-6" />
-          Asistente Chefchek
+          Asistente ChefChek
         </h2>
         <p className="font-body-md text-body-md text-on-surface-variant mt-1">
           Pregúntale en lenguaje natural sobre precios, compras, recetas y stock.
@@ -37,7 +37,7 @@ export default function AsistentePage() {
                 <Loader2 className="h-5 w-5 animate-spin text-secondary" />
               </div>
             ) : !conversations || conversations.length === 0 ? (
-              <p className="p-4 text-sm text-on-surface-variant">Todavía no has hablado con Chefchek.</p>
+              <p className="p-4 text-sm text-on-surface-variant">Todavía no has hablado con ChefChek.</p>
             ) : (
               conversations.map((c) => (
                 <button

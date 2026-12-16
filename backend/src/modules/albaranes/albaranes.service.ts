@@ -30,6 +30,7 @@ import {
   CorrectAlbaranLineQuantityDto,
 } from "./dto/update-albaran.dto";
 import { AlbaranQueryDto } from "./dto/albaran-query.dto";
+import { albaranListOrder } from "./albaran-list-order";
 import {
   listActiveWarehouseOptions,
   resolveDefaultWarehouseId,
@@ -357,7 +358,7 @@ export class AlbaranesService {
       this.prisma.albaran.findMany({
         where,
         include: { supplier: true, _count: { select: { lines: true } } },
-        orderBy: { createdAt: "desc" },
+        orderBy: albaranListOrder(query),
         skip,
         take: limit,
       }),

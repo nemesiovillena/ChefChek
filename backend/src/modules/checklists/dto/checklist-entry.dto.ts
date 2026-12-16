@@ -2,6 +2,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -34,6 +35,11 @@ export class ChecklistEntryInputDto {
   @IsOptional()
   @IsNumber()
   value?: number;
+
+  /** Medición guardada con el valor habitual sin tocar (ver ChecklistEntry.keptDefaultValue). */
+  @IsOptional()
+  @IsBoolean()
+  keptDefaultValue?: boolean;
 
   @IsOptional()
   @IsString()

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageLoading, PageError } from '@/components/shared/page-states';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -39,6 +40,10 @@ import RecipeCostModal from './components/recipe-cost-modal';
 import RecipeVisualView from './components/recipe-visual-view';
 import RecipeCaptureNotes from './components/recipe-capture-notes';
 import RecipeDuplicateDialog from './components/recipe-duplicate-dialog';
+import RecipeArticleWasteNotice, {
+  ArticleWasteChangeList,
+  findArticleWasteChanges,
+} from './components/recipe-article-waste-notice';
 import RecipeRemovedAllergensNotice, {
   findRemovedIngredientAllergens,
   type KnownIngredientAllergens,
@@ -47,6 +52,7 @@ import ImagePicker from '@/components/image-picker';
 import ConservationFieldset from '@/components/conservation-fieldset';
 import { useInvalidateQueries, useApiQuery } from '@/hooks/use-api';
 import { ChevronUp, ChevronDown, RotateCcw, BookOpen, FileText, Calculator, Pencil, Trash2, Plus, ListChecks, Layers, Check, X, Eye, Tag, Link2, Link2Off, Copy } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useCategories, Category } from '@/hooks/use-categories';
 import { useAllergens } from '@/hooks/use-allergens';
 import { useRecipeNameCheck } from '@/hooks/use-recipe-name-check';
@@ -178,6 +184,8 @@ export default function RecipesPage() {
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
   const [visualViewRecipe, setVisualViewRecipe] = useState<Recipe | null>(null);
   const [activeTab, setActiveTab] = useState<'general' | 'elaboracion' | 'clasificacion'>('general');
+  // Formulario tal como estaba al abrirlo (ver requestCloseForm)
+  const [formBaseline, setFormBaseline] = useState<string | null>(null);
 
   // Deep link ?recipe=<id> (p.ej. botón "Abrir receta" del asistente IA):
   // fetchea la receta y abre su vista visual. Derivado en render (sin efecto):
@@ -439,24 +447,20 @@ export default function RecipesPage() {
   // Don't render anything if not authenticated or loading
   if (!isAuthenticated || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando recetas...</div>
-      </div>
+      <PageLoading label="Cargando recetas…" />
     );
   }
 
   if (recipesError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-red-600">Error al cargar recetas: {recipesError.message}</div>
-      </div>
+      <PageError title="No se pudieron cargar las recetas" detail={recipesError.message} onRetry={() => void refetch()} />
     );
   }
 
   const handleDelete = async (id: string, name: string) => {
     const ok = await confirm({
       title: 'Eliminar receta',
-      description: `¿Estás seguro de eliminar "${name}"? Esta acción no se puede deshacer.`,
+      description: `«${name}» irá a la Papelera, desde donde se puede recuperar.`,
       confirmText: 'Eliminar',
       variant: 'destructive',
     });
@@ -658,6 +662,21 @@ export default function RecipesPage() {
       return;
     }
 
+    // Cambiar aquí la merma la cambia en el artículo y mueve el coste de todas
+    // sus recetas: se pide confirmarlo con la lista delante.
+    const wasteChanges = findArticleWasteChanges(ingredients);
+    if (wasteChanges.length > 0) {
+      const ok = await confirm({
+        title: wasteChanges.length === 1 ? 'Cambiar la merma del artículo' : 'Cambiar la merma de los artículos',
+        variant: 'warning',
+        description: 'La merma es del artículo: el cambio vale para todas las recetas que lo usan y recalcula su coste.',
+        confirmText: 'Guardar y cambiar la merma',
+        cancelText: 'Volver a la receta',
+        children: <ArticleWasteChangeList changes={wasteChanges} />,
+      });
+      if (!ok) return;
+    }
+
     const filledSteps = elaborationSteps.filter((s) => s.description.trim());
 
     // Rendimiento: se envía el trío ya coherente (ver formYieldWeight). El
@@ -845,6 +864,48 @@ export default function RecipesPage() {
     setShowCreateForm(true);
   };
 
+  /** Cierra el formulario y lo deja vacío para la próxima receta. */
+  const closeForm = () => {
+    setShowCreateForm(false);
+    clearEditLink();
+    setSelectedRecipe(null);
+    setFormData(EMPTY_RECIPE_FORM);
+    setElaborationSteps(parseSteps(null));
+    setIngredients([{ productId: '', productName: '', quantity: 0, unit: 'kg' }]);
+    setSubRecipes([]);
+    setRecipeImageUrl('');
+  };
+
+  // «Foto» del formulario al abrirlo, para saber si hay cambios sin guardar.
+  // Se toma durante el render (sin efecto) la primera vez que se ve abierto.
+  const formSnapshot = JSON.stringify([
+    formData,
+    elaborationSteps,
+    ingredients,
+    subRecipes,
+    recipeImageUrl,
+    selectedCategoryIds,
+    selectedAllergenIds,
+    isDrink,
+  ]);
+  if (showCreateForm && formBaseline === null) setFormBaseline(formSnapshot);
+  if (!showCreateForm && formBaseline !== null) setFormBaseline(null);
+
+  /** Escape, clic fuera, la X o «Cancelar»: si hay cambios, pregunta antes de perderlos. */
+  const requestCloseForm = async () => {
+    if (formBaseline !== null && formSnapshot !== formBaseline) {
+      const ok = await confirm({
+        title: 'Descartar los cambios',
+        description: 'Has cambiado la receta y no la has guardado. Si cierras, se pierden esos cambios.',
+        confirmText: 'Descartar',
+        cancelText: 'Seguir editando',
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
+    closeForm();
+  };
+
   // Ajuste de estado durante el render (sin efecto): cuando llega la receta
   // del enlace de edición se abre su formulario. El id recordado evita
   // reabrirlo en cada render y tras cerrarlo.
@@ -879,7 +940,7 @@ export default function RecipesPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
           )}
         </div>
       </th>
@@ -979,7 +1040,7 @@ export default function RecipesPage() {
                 setPage(1);
               }}
               className="px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] mt-1 md:mt-0 font-medium text-sm select-none
-                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-gray-400 disabled:border-line-soft
+                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
                 dark:disabled:bg-zinc-800/40 dark:disabled:text-zinc-600 dark:disabled:border-zinc-800/50
                 enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
                 dark:enabled:bg-zinc-900 dark:enabled:hover:bg-zinc-800 dark:enabled:text-gray-300 dark:enabled:border-zinc-700
@@ -1287,49 +1348,54 @@ export default function RecipesPage() {
         )}
 
         {showCreateForm && canEditRecipes && (
-          <div className="fixed inset-0 bg-black/40 overflow-y-auto h-full w-full z-50 flex items-start justify-center p-4">
-            <div className="relative top-8 mx-auto w-full max-w-3xl mb-8 rounded-[28px] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] shadow-[0_8px_32px_-4px_rgba(0,0,0,0.18)]">
-              <div className="p-6">
+          <Dialog open onOpenChange={(open) => { if (!open) void requestCloseForm(); }}>
+            <DialogContent
+              showCloseButton={false}
+              className="max-h-[90vh] gap-0 overflow-y-auto rounded-[10px] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] p-6 sm:max-w-3xl"
+            >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-semibold tracking-tight text-[var(--on-surface)]">
-                    {selectedRecipe ? 'Editar Receta' : 'Crear Receta'}
-                  </h3>
+                  <DialogTitle className="text-xl font-semibold tracking-tight text-[var(--on-surface)]">
+                    {selectedRecipe ? 'Editar receta' : 'Crear receta'}
+                  </DialogTitle>
                   <button
-                    onClick={() => {
-                      setShowCreateForm(false);
-      clearEditLink();
-                      setSelectedRecipe(null);
-                      setFormData(EMPTY_RECIPE_FORM);
-                      setElaborationSteps(parseSteps(null));
-                      setIngredients([{ productId: '', productName: '', quantity: 0, unit: 'kg' }]);
-                      setSubRecipes([]);
-                      setRecipeImageUrl('');
-                    }}
-                    className="rounded-full p-1 text-[var(--on-surface-variant)] hover:text-[var(--on-surface)] hover:bg-[var(--on-surface)]/10 transition-colors"
+                    type="button"
+                    onClick={() => void requestCloseForm()}
+                    aria-label="Cerrar"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--on-surface-variant)] transition-colors hover:bg-[var(--on-surface)]/10 hover:text-[var(--on-surface)]"
                   >
-                    <span className="sr-only">Cerrar</span>
-                    <svg
-                      className="h-6 w-6"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
+                    <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
 
                 {/* Pestañas de sección */}
-                <div role="tablist" aria-label="Secciones de la receta" className="flex gap-1 border-b border-[var(--outline-variant)]">
+                <div
+                  role="tablist"
+                  aria-label="Secciones de la receta"
+                  className="flex gap-1 border-b border-[var(--outline-variant)]"
+                  onKeyDown={(e) => {
+                    // Flechas, Inicio y Fin mueven entre pestañas (patrón de pestañas WAI-ARIA)
+                    const i = RECIPE_TABS.findIndex((t) => t.id === activeTab);
+                    const next =
+                      e.key === 'ArrowRight' ? (i + 1) % RECIPE_TABS.length
+                      : e.key === 'ArrowLeft' ? (i - 1 + RECIPE_TABS.length) % RECIPE_TABS.length
+                      : e.key === 'Home' ? 0
+                      : e.key === 'End' ? RECIPE_TABS.length - 1
+                      : -1;
+                    if (next < 0) return;
+                    e.preventDefault();
+                    setActiveTab(RECIPE_TABS[next].id);
+                    document.getElementById(`receta-tab-${RECIPE_TABS[next].id}`)?.focus();
+                  }}
+                >
                   {RECIPE_TABS.map((tab) => (
                     <button
                       key={tab.id}
+                      id={`receta-tab-${tab.id}`}
                       type="button"
                       role="tab"
                       aria-selected={activeTab === tab.id}
+                      aria-controls="receta-panel"
+                      tabIndex={activeTab === tab.id ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
                       className={`inline-flex items-center px-3 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
                         activeTab === tab.id
@@ -1342,13 +1408,20 @@ export default function RecipesPage() {
                   ))}
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+                <form
+                  id="receta-panel"
+                  role="tabpanel"
+                  aria-labelledby={`receta-tab-${activeTab}`}
+                  onSubmit={handleSubmit}
+                  className="space-y-4 mt-4"
+                >
                   {/* ── General: identidad + composición (define la receta y su coste) ── */}
                   {activeTab === 'general' && (
                     <div className="space-y-4">
                       <div>
-                        <label className={m3Label}>Nombre *</label>
+                        <label htmlFor="receta-nombre" className={m3Label}>Nombre *</label>
                         <input
+                          id="receta-nombre"
                           type="text"
                           name="name"
                           required
@@ -1393,7 +1466,7 @@ export default function RecipesPage() {
                       </div>
 
                       <div>
-                        <label className={m3Label}>Foto</label>
+                        <span className={m3Label}>Foto</span>
                         <div className="mt-1">
                           <ImagePicker
                             imageUrl={recipeImageUrl}
@@ -1407,8 +1480,9 @@ export default function RecipesPage() {
                       </div>
 
                       <div>
-                        <label className={m3Label}>Notas</label>
+                        <label htmlFor="receta-notas" className={m3Label}>Notas</label>
                         <textarea
+                          id="receta-notas"
                           name="description"
                           value={formData.description}
                           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -1431,8 +1505,9 @@ export default function RecipesPage() {
 
                       <div className="grid grid-cols-3 gap-4">
                         <div>
-                          <label className={m3Label}>Peso total elaborado (g)</label>
+                          <label htmlFor="receta-peso-total" className={m3Label}>Peso total elaborado (g)</label>
                           <input
+                          id="receta-peso-total"
                             type="text"
                             inputMode="decimal"
                             name="totalYieldWeight"
@@ -1455,8 +1530,9 @@ export default function RecipesPage() {
                           )}
                         </div>
                         <div>
-                          <label className={m3Label}>Raciones *</label>
+                          <label htmlFor="receta-raciones" className={m3Label}>Raciones *</label>
                           <input
+                          id="receta-raciones"
                             type="text"
                             inputMode="decimal"
                             name="portions"
@@ -1467,8 +1543,9 @@ export default function RecipesPage() {
                           />
                         </div>
                         <div>
-                          <label className={m3Label}>Peso Ración (g)</label>
+                          <label htmlFor="receta-peso-racion" className={m3Label}>Peso por ración (g)</label>
                           <input
+                          id="receta-peso-racion"
                             type="text"
                             inputMode="decimal"
                             name="portionSize"
@@ -1519,8 +1596,9 @@ export default function RecipesPage() {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className={m3Label}>Tiempo preparación (min)</label>
+                          <label htmlFor="receta-tiempo-prep" className={m3Label}>Tiempo preparación (min)</label>
                           <input
+                          id="receta-tiempo-prep"
                             type="number"
                             inputMode="numeric"
                             min="0"
@@ -1531,8 +1609,9 @@ export default function RecipesPage() {
                           />
                         </div>
                         <div>
-                          <label className={m3Label}>Tiempo cocción (min)</label>
+                          <label htmlFor="receta-tiempo-coccion" className={m3Label}>Tiempo cocción (min)</label>
                           <input
+                          id="receta-tiempo-coccion"
                             type="number"
                             inputMode="numeric"
                             min="0"
@@ -1694,6 +1773,8 @@ export default function RecipesPage() {
                         </div>
                       </div>
 
+                      <RecipeArticleWasteNotice changes={findArticleWasteChanges(ingredients)} />
+
                       <RecipeRemovedAllergensNotice
                         items={findRemovedIngredientAllergens(
                           knownIngredientAllergens,
@@ -1803,8 +1884,8 @@ export default function RecipesPage() {
                         </label>
                       )}
                       <div>
-                        <label className={`${m3Label} mb-2`}>Categorías</label>
-                        <div className="flex flex-wrap gap-4 p-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)]">
+                        <p id="receta-categorias" className={`${m3Label} mb-2`}>Categorías</p>
+                        <div role="group" aria-labelledby="receta-categorias" className="flex flex-wrap gap-4 p-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)]">
                           {categories.map((category) => (
                             <label key={category.id} className="flex items-center space-x-2 cursor-pointer">
                               <input
@@ -1828,8 +1909,8 @@ export default function RecipesPage() {
                       </div>
 
                       <div>
-                        <label className={`${m3Label} mb-2`}>Alérgenos</label>
-                        <div className="flex flex-wrap gap-4 p-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)]">
+                        <p id="receta-alergenos" className={`${m3Label} mb-2`}>Alérgenos</p>
+                        <div role="group" aria-labelledby="receta-alergenos" className="flex flex-wrap gap-4 p-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)]">
                           {allergenCatalog.map((allergen) => (
                             <label key={allergen.id} className="flex items-center space-x-2 cursor-pointer">
                               <input
@@ -1858,17 +1939,8 @@ export default function RecipesPage() {
                   <div className="flex justify-end gap-2 pt-4 border-t border-[var(--outline-variant)]">
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowCreateForm(false);
-      clearEditLink();
-                        setSelectedRecipe(null);
-                        setFormData(EMPTY_RECIPE_FORM);
-                        setElaborationSteps(parseSteps(null));
-                        setIngredients([{ productId: '', productName: '', quantity: 0, unit: 'kg' }]);
-                        setSubRecipes([]);
-                        setRecipeImageUrl('');
-                      }}
-                      className="rounded-full px-5 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[var(--on-surface)]/10 transition-colors"
+                      onClick={() => void requestCloseForm()}
+                      className="min-h-11 rounded-lg px-5 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[var(--on-surface)]/10 transition-colors"
                     >
                       Cancelar
                     </button>
@@ -1878,20 +1950,19 @@ export default function RecipesPage() {
                         createRecipeMutation.isPending ||
                         updateRecipeMutation.isPending
                       }
-                      className="rounded-full px-5 py-2 text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition"
+                      className="min-h-11 rounded-lg px-5 py-2 text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition"
                     >
                       {createRecipeMutation.isPending ||
                       updateRecipeMutation.isPending
-                        ? 'Guardando...'
+                        ? 'Guardando…'
                         : selectedRecipe
                         ? 'Actualizar'
                         : 'Crear'}
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Cost Modal */}

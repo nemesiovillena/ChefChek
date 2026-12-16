@@ -112,5 +112,5 @@ test("el menú inferior y la cabecera del dashboard usan la compensación", asyn
   await expect.poll(edges).toEqual([0, 874]);
 
   await nav.getByRole("button", { name: "Más" }).click();
-  await expect(page.getByRole("dialog", { name: "Menú principal" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Menú" })).toBeVisible();
 });

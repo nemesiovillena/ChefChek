@@ -115,7 +115,7 @@ export default function SictedHoyPage() {
         <ArrowLeft className="h-4 w-4" />
         {canManage ? 'Volver a SICTED' : 'Volver al dashboard'}
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-1">Hojas</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-1">Hojas</h1>
       <p className="mb-1 text-sm font-medium first-letter:uppercase text-[var(--on-surface)]">
         {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
@@ -169,12 +169,12 @@ export default function SictedHoyPage() {
 
           {pendingSections.map(({ frequency, byArea }) => (
             <section key={frequency} className="mb-8">
-              <h3 className="mb-3 text-lg font-semibold text-[var(--on-surface)]">{PERIOD_SECTION_TITLES[frequency]}</h3>
+              <h2 className="mb-3 text-lg font-semibold text-[var(--on-surface)]">{PERIOD_SECTION_TITLES[frequency]}</h2>
               {Object.entries(byArea).map(([area, areaRuns]) => (
                 <div key={area} className="mb-5">
-                  <h4 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
+                  <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
                     {area}
-                  </h4>
+                  </h3>
                   <div className="space-y-2">
                     {areaRuns.map((run) => (
                       <RunCard key={run.id} run={run} onOpen={() => openRun(run.id)} />
@@ -187,9 +187,9 @@ export default function SictedHoyPage() {
 
           {done.length > 0 && (
             <section className="mb-6">
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
+              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
                 Hechas hoy ({done.length})
-              </h3>
+              </h2>
               <div className="space-y-2">
                 {done.map((run) => (
                   <RunCard key={run.id} run={run} onOpen={() => openRun(run.id)} />

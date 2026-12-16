@@ -90,7 +90,8 @@ export default function DashboardPage() {
   // Gerencia: todos los avisos sin leer, para contarlos y agruparlos; al pulsar
   // un grupo se abre la lista de ese tipo.
   const unreadAlerts = useAlerts(1000, { unreadOnly: true, enabled: isManagerView && canSeeAlerts });
-  const [openAlertGroup, setOpenAlertGroup] = useState<AlertGroup | null>(null);
+  // Se guarda la clave del grupo, no una copia: así lo descartado sale de la ventana al instante.
+  const [openAlertGroupKey, setOpenAlertGroupKey] = useState<string | null>(null);
   const { markAsRead, markManyAsRead } = useWebSocketNotifications();
   const { joinDashboard } = useWebSocketRooms();
 
@@ -140,6 +141,13 @@ export default function DashboardPage() {
     entityType: a.entityType,
     entityId: a.entityId,
   }));
+  const alertGroups = groupManagerAlerts(unreadNotifications);
+  const openAlertGroup: AlertGroup | null =
+    openAlertGroupKey === null
+      ? null
+      : openAlertGroupKey === 'todos'
+        ? { key: 'todos', label: 'Avisos sin leer', urgent: false, items: unreadNotifications, names: [] }
+        : (alertGroups.find((g) => g.key === openAlertGroupKey) ?? null);
   // Marcar como leídos no tiene vuelta atrás: se pregunta antes, con cuántos son.
   const confirmMarkAllUnread = async () => {
     const count = unreadNotifications.length;
@@ -207,12 +215,11 @@ export default function DashboardPage() {
             attention={
               canSeeAlerts
                 ? {
-                    groups: groupManagerAlerts(unreadNotifications),
+                    groups: alertGroups,
                     unread: unreadNotifications.length,
                     isLoading: unreadAlerts.isLoading,
-                    onOpenGroup: setOpenAlertGroup,
-                    onSeeAll: () =>
-                      setOpenAlertGroup({ key: 'todos', label: 'Avisos sin leer', urgent: false, items: unreadNotifications, names: [] }),
+                    onOpenGroup: (group: AlertGroup) => setOpenAlertGroupKey(group.key),
+                    onSeeAll: () => setOpenAlertGroupKey('todos'),
                     onMarkAll: confirmMarkAllUnread,
                   }
                 : null
@@ -260,12 +267,12 @@ export default function DashboardPage() {
       <AllNotificationsDialog
         open={Boolean(openAlertGroup)}
         onOpenChange={(open) => {
-          if (!open) setOpenAlertGroup(null);
+          if (!open) setOpenAlertGroupKey(null);
         }}
         title={openAlertGroup?.label}
         notifications={openAlertGroup?.items ?? []}
         onOpenNotification={openNotification}
-        onMarkAllRead={markManyAsRead}
+        onMarkRead={markManyAsRead}
       />
       <SalaTaskModal
         open={Boolean(editingSalaTask)}

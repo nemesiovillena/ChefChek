@@ -21,12 +21,12 @@ interface Props {
  * abierto en ChefChek → apagado, para distinguir lo que ya se ha visto aquí.
  */
 function senderTone(m: MailSummary): string {
-  if (m.openedInChefchek) return 'text-[var(--on-surface-variant)]';
+  if (m.openedInChefChek) return 'text-[var(--on-surface-variant)]';
   return m.seen ? 'text-[var(--on-surface)]' : 'font-bold text-[var(--on-surface)]';
 }
 
 function subjectTone(m: MailSummary): string {
-  if (m.openedInChefchek) return 'text-[var(--on-surface-variant)] opacity-70';
+  if (m.openedInChefChek) return 'text-[var(--on-surface-variant)] opacity-70';
   return m.seen ? 'text-[var(--on-surface-variant)]' : 'font-semibold text-[var(--on-surface)]';
 }
 
@@ -51,7 +51,7 @@ export function MailMessageList({ messages, selectedUid, showRecipients, onSelec
                   {showRecipients ? `Para: ${senderLabel(m.to)}` : senderLabel(m.from)}
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-xs text-[var(--on-surface-variant)]">
-                  {m.openedInChefchek && <Eye className="h-3.5 w-3.5" aria-label="Abierto en ChefChek" />}
+                  {m.openedInChefChek && <Eye className="h-3.5 w-3.5" aria-label="Abierto en ChefChek" />}
                   {shortDate(m.date)}
                 </span>
               </div>

@@ -60,7 +60,7 @@ export function CatalogosTab() {
         </h2>
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-8 text-[var(--on-surface-variant)]">
-            <Loader2 className="h-5 w-5 animate-spin" /> Cargando...
+            <Loader2 className="h-5 w-5 animate-spin" /> Cargando…
           </div>
         )}
         {error && (
