@@ -251,7 +251,7 @@ export function TeamPositionsTab() {
         </button>
       </div>
 
-      {(positions.isLoading || sections.isLoading) && <Loader2 className="h-5 w-5 animate-spin text-gray-400" />}
+      {(positions.isLoading || sections.isLoading) && <Loader2 className="h-5 w-5 animate-spin text-text-muted" />}
       {positions.error && <p className="text-sm text-red-600">{positions.error.message}</p>}
       {positions.data && sections.data && (
         <ul className="space-y-3">

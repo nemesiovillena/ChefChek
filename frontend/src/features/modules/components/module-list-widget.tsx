@@ -1,5 +1,6 @@
 'use client';
 
+import { Notice } from '@/components/ui/notice';
 import React, { useEffect, useState } from 'react';
 import { useModules } from '../hooks/use-modules';
 import { Switch } from '@/components/ui/switch';
@@ -44,13 +45,10 @@ export function ModuleListWidget() {
       <h2 className="text-xl font-semibold mb-4">Active Modules</h2>
 
       {!canManageModules && (
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-md flex items-start gap-2">
-          <Lock className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-amber-800">
-            Los módulos activos son configurados por el equipo ChefChek.
-            Contacta con soporte para solicitar cambios.
-          </div>
-        </div>
+        <Notice variant="info" icon={Lock} className="mb-4">
+          Los módulos activos son configurados por el equipo ChefChek.
+          Contacta con soporte para solicitar cambios.
+        </Notice>
       )}
 
       <div className="space-y-3">
@@ -106,7 +104,7 @@ function ModuleCard({ module, canManageModules, onToggle }: ModuleCardProps) {
         <div className="flex items-center gap-2">
           <span className="font-medium text-text-strong">{module.name}</span>
           {module.enabled ? (
-            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-success/15 text-success flex items-center gap-1">
               <Check className="h-3 w-3" />
               Active
             </span>

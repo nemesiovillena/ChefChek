@@ -433,7 +433,7 @@ function UserModalForm({ targetUser, currentTenantId, onClose, onSaved, initialT
               <button type="button" onClick={() => fileInputRef.current?.click()} className="px-4 py-2 border border-line rounded-md text-sm text-text-default hover:bg-surface-hover-faint">
                 Subir foto
               </button>
-              <span className="text-xs text-gray-400">Máximo 2 MB (JPEG, PNG, WebP, GIF, HEIC)</span>
+              <span className="text-xs text-text-muted">Máximo 2 MB (JPEG, PNG, WebP, GIF, HEIC)</span>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" onChange={handleAvatarFileChange} className="hidden" />
             </div>
             {avatarUrl && (
