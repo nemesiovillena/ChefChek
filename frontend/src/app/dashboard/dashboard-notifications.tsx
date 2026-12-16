@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { humanizePeriodKeys } from '@/lib/sicted-types';
@@ -12,27 +13,57 @@ const TYPE_STYLES = {
   DEFAULT: { wrap: 'bg-secondary-container/10 border-transparent', icon: 'text-secondary', glyph: Info },
 } as const;
 
-/** Un aviso de "Notificaciones y Alertas": icono por tipo, título y mensaje; las leídas salen atenuadas. */
+/**
+ * Un aviso de "Notificaciones y Alertas": icono por tipo, título y mensaje; las leídas salen atenuadas.
+ * `onMarkRead` añade «Descartar» (marca como leído sin abrirlo) y `selection` una casilla para marcar varios.
+ */
 export function DashboardNotificationRow({
   notification: notif,
   onOpen,
+  onMarkRead,
+  selection,
 }: {
   notification: NotificationEvent;
   onOpen: () => void;
+  onMarkRead?: () => void;
+  selection?: { checked: boolean; onChange: (checked: boolean) => void };
 }) {
   const style = notif.type === 'ERROR' || notif.type === 'WARNING' ? TYPE_STYLES[notif.type] : TYPE_STYLES.DEFAULT;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`flex w-full items-start gap-stack-sm p-2 rounded border text-left cursor-pointer hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${style.wrap} ${!notif.read ? '' : 'opacity-60'}`}
-    >
-      <style.glyph aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${style.icon}`} />
-      <span className="min-w-0">
-        <span className="block text-sm text-primary font-medium">{notif.title}</span>
-        <span className="block text-[13px] text-on-surface-variant leading-snug">{notif.entityType === 'CHECKLIST_RUN' ? humanizePeriodKeys(notif.message) : notif.message}</span>
-      </span>
-    </button>
+    <div className={`flex items-stretch gap-stack-sm rounded border ${style.wrap} ${!notif.read ? '' : 'opacity-60'}`}>
+      {selection && (
+        <label className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={`Seleccionar: ${notif.title}`}
+            className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
+            checked={selection.checked}
+            onChange={(e) => selection.onChange(e.target.checked)}
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-stack-sm rounded p-2 text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <style.glyph aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${style.icon}`} />
+        <span className="min-w-0">
+          <span className="block text-sm text-primary font-medium">{notif.title}</span>
+          <span className="block text-[13px] text-on-surface-variant leading-snug">{notif.entityType === 'CHECKLIST_RUN' ? humanizePeriodKeys(notif.message) : notif.message}</span>
+        </span>
+      </button>
+      {onMarkRead && !notif.read && (
+        <button
+          type="button"
+          onClick={onMarkRead}
+          aria-label={`Descartar: ${notif.title}`}
+          className="min-h-[44px] shrink-0 cursor-pointer self-center rounded px-2 text-sm text-on-surface-variant hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          Descartar
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -59,7 +90,7 @@ export function AllNotificationsDialog({
   onOpenChange,
   notifications,
   onOpenNotification,
-  onMarkAllRead,
+  onMarkRead,
   title = 'Notificaciones y alertas',
 }: {
   /** Lista de un solo tipo (lista de gerencia): su nombre como título. */
@@ -68,12 +99,25 @@ export function AllNotificationsDialog({
   onOpenChange: (open: boolean) => void;
   notifications: NotificationEvent[];
   onOpenNotification: (notification: NotificationEvent) => void;
-  /** Marca como leídos los avisos sin leer de esta lista; sin él no hay botón. */
-  onMarkAllRead?: (unreadIds: string[]) => void;
+  /** Marca como leídos los avisos indicados (uno al descartar, varios en lote); sin él no hay controles de descarte. */
+  onMarkRead?: (ids: string[]) => void;
 }) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+  // Solo cuentan los seleccionados que siguen sin leer: lo descartado sale de la selección.
+  const selected = selectedIds.filter((id) => unreadIds.includes(id));
+
+  function handleOpenChange(next: boolean) {
+    if (!next) setSelectedIds([]);
+    onOpenChange(next);
+  }
+
+  function setChecked(id: string, checked: boolean) {
+    setSelectedIds((prev) => (checked ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{title} ({notifications.length})</DialogTitle>
@@ -89,22 +133,41 @@ export function AllNotificationsDialog({
                   key={notif.id}
                   notification={notif}
                   onOpen={() => {
-                    onOpenChange(false);
+                    handleOpenChange(false);
                     onOpenNotification(notif);
                   }}
+                  onMarkRead={onMarkRead ? () => onMarkRead([notif.id]) : undefined}
+                  selection={
+                    onMarkRead && !notif.read
+                      ? { checked: selected.includes(notif.id), onChange: (checked) => setChecked(notif.id, checked) }
+                      : undefined
+                  }
                 />
               ))}
             </section>
           ))}
         </div>
-        {onMarkAllRead && unreadIds.length > 0 && (
-          <DialogFooter>
+        {onMarkRead && unreadIds.length > 0 && (
+          // Botones apilados a todo el ancho: en fila, su ancho mínimo ensancha el diálogo.
+          <DialogFooter className="flex-col gap-stack-sm sm:flex-col">
+            {selected.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onMarkRead(selected);
+                  setSelectedIds([]);
+                }}
+                className="min-h-[44px] w-full"
+              >
+                Marcar seleccionados como leídos ({selected.length})
+              </Button>
+            )}
             <Button
               onClick={() => {
-                onMarkAllRead(unreadIds);
-                onOpenChange(false);
+                onMarkRead(unreadIds);
+                handleOpenChange(false);
               }}
-              className="min-h-[44px]"
+              className="min-h-[44px] w-full"
             >
               Marcar todos como leídos
             </Button>
