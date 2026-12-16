@@ -3,11 +3,12 @@ import { test, expect } from "@playwright/test";
 const USER = { id: "u1", email: "a@t.com", name: "Ana Prueba", role: "ADMIN", tenantId: "t1" };
 
 test("nueva etiqueta: dice todo lo que falta a la vez, junto a cada campo, y no guarda", async ({ page }) => {
-  let posts = 0;
+  // Solo cuenta el guardado de la etiqueta: el resto de la app puede enviar otras cosas de fondo.
+  let labelPosts = 0;
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "POST") posts += 1;
+    if (req.method() === "POST" && path.endsWith("/etiquetado/labels")) labelPosts += 1;
     const ok = (data: unknown) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
     if (path.endsWith("/auth/validate")) return ok({ user: USER, isValid: true });
@@ -36,5 +37,5 @@ test("nueva etiqueta: dice todo lo que falta a la vez, junto a cada campo, y no 
   await expect(page.getByText("Indica la condición de conservación.")).toBeVisible();
   await expect(page.getByText(/Indica los días de vida útil/)).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "No se ha guardado nada" })).toContainText("Faltan 2 datos");
-  expect(posts).toBe(0);
+  expect(labelPosts).toBe(0);
 });
