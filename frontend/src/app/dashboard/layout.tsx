@@ -1,5 +1,6 @@
 'use client';
 
+import { readSavedThemeIsDark } from '@/lib/saved-theme';
 import { useAuth } from '@/contexts/auth.context';
 import { humanizePeriodKeys } from '@/lib/sicted-types';
 import Image from 'next/image';
@@ -45,11 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { modules, refetch, isEnabled } = useModules();
   const { map: sectionAccess, refetch: refetchSections, canSee, canEnter } = useSectionAccess();
   const showAssistant = isEnabled('asistente-ia') && canSee('asistente-ia');
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    const savedTheme = localStorage.getItem('theme');
-    return savedTheme ? savedTheme === 'dark' : true;
-  });
+  const [isDark, setIsDark] = useState(readSavedThemeIsDark);
   const { unreadCount, markAsRead, markAllAsRead, notifications } = useWebSocketNotifications();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAllNotifications, setShowAllNotifications] = useState(false);
