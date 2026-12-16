@@ -343,9 +343,9 @@ export default function NuevaEtiquetaPage() {
         Volver
       </Button>
 
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">
         Nueva etiqueta
-      </h2>
+      </h1>
 
       {/* Paso 1: tipo + entidad */}
       {!ready && (

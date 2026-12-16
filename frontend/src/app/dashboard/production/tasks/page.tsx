@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -86,10 +87,12 @@ export default function ProductionTasksPage() {
         Volver al dashboard
       </Button>
 
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Tareas de preparación</h1>
-        <p className="text-muted-foreground mt-1">{tasks.length} tarea(s) pendiente(s) o en curso</p>
-      </div>
+      <PageHeader
+        title="Tareas de preparación"
+        subtitle={
+          tasks.length === 1 ? '1 tarea pendiente o en curso' : `${tasks.length} tareas pendientes o en curso`
+        }
+      />
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">

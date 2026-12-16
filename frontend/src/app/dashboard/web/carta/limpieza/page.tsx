@@ -74,7 +74,7 @@ export default function WebCartaLimpiezaPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl space-y-1">
-          <h2 className="font-headline-lg text-headline-lg text-primary">Platos del TPV sin ventas</h2>
+          <h1 className="font-headline-lg text-headline-lg text-primary">Platos del TPV sin ventas</h1>
           <p className={hintCls}>
             ChefChek no borra nada en el TPV. Esta lista te dice qué dar de baja en el editor de cartas del TPV; cuando el
             conector trae la baja, desaparecen de aquí y del buscador.

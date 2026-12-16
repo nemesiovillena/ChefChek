@@ -338,7 +338,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-line-soft">
-          <h3 className="text-lg font-bold text-text-strong">Importar Artículos</h3>
+          <h3 className="text-lg font-bold text-text-strong">Importar artículos</h3>
           <button type="button" onClick={resetModal} aria-label="Cerrar" className="text-text-muted hover:text-text-default">
             <X className="h-5 w-5" />
           </button>

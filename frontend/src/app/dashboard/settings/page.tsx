@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { useNotification } from '@/components/notification-system';
@@ -257,7 +258,7 @@ function FullSettingsPage() {
   return (
     <div className="min-h-screen bg-surface-sunken">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="text-3xl font-bold text-text-strong mb-4">Configuración</h1>
+        <PageHeader title="Configuración" className="mb-4" />
         <SettingsSectionIndex />
 
         {/* Datos del negocio */}
@@ -398,7 +399,7 @@ function FullSettingsPage() {
         <div id="costeo" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
           <div className="flex items-center gap-2 mb-4">
             <Percent className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Costeo de Recetas</h2>
+            <h2 className="text-xl font-semibold">Costeo de recetas</h2>
           </div>
           <p className="text-sm text-text-muted mb-4">
             Coste objetivo máximo aplicado por defecto al escandallo de las recetas, y multiplicador usado para calcular el PVP teórico (coste × multiplicador).

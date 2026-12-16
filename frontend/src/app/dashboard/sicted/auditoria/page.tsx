@@ -54,7 +54,7 @@ export default function SictedAuditoriaPage() {
         <ArrowLeft className="h-4 w-4" />
         Volver a SICTED
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">Auditoría</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">Auditoría</h1>
 
       <section className="mb-6 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
         <h3 className="mb-3 font-semibold">Descargas</h3>

@@ -36,7 +36,7 @@ export default function RecipePricingEditor({ recipe, pricing }: { recipe: Recip
     <div className="border border-line-soft rounded-lg p-4 space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-5 rounded-lg border transition-colors bg-green-50 dark:bg-green-950/20 border-green-100 dark:border-green-900/30">
-          <div className="text-sm text-green-700 dark:text-green-400">Margen Bruto</div>
+          <div className="text-sm text-green-700 dark:text-green-400">Margen bruto</div>
           <div className="text-3xl font-bold text-green-900 dark:text-green-200">
             {pricing.grossMargin != null ? formatEuro(pricing.grossMargin) : '—'}
           </div>

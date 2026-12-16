@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -176,7 +177,7 @@ export default function DigitalMenuPage() {
         return (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Gestión de Cartas Digitales</h2>
+              <h2 className="text-2xl font-bold">Gestión de cartas digitales</h2>
               <Button onClick={() => setIsCreateModalOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
                 Nueva Carta
@@ -186,7 +187,7 @@ export default function DigitalMenuPage() {
             {isCreateModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Crear Nueva Carta Digital</CardTitle>
+                  <CardTitle>Crear nueva carta digital</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -446,7 +447,7 @@ export default function DigitalMenuPage() {
         return (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Filtros de Alérgenos</h2>
+              <h2 className="text-2xl font-bold">Filtros de alérgenos</h2>
             </div>
 
             <Alert>
@@ -459,7 +460,7 @@ export default function DigitalMenuPage() {
 
             <Card className="p-6">
               <CardHeader>
-                <CardTitle>Configuración Global de Filtros</CardTitle>
+                <CardTitle>Configuración global de filtros</CardTitle>
                 <CardDescription>
                   Configura los filtros de alérgenos disponibles para todas las cartas
                 </CardDescription>
@@ -572,7 +573,7 @@ export default function DigitalMenuPage() {
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium">Vistas Totales</CardTitle>
+                  <CardTitle className="text-sm font-medium">Vistas totales</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="text-3xl font-bold">
@@ -639,13 +640,7 @@ export default function DigitalMenuPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Carta Digital QR</h1>
-        <p className="text-muted-foreground mt-1">
-          Sistema de cartas digitales con códigos QR, multi-idioma y filtros de
-          alérgenos
-        </p>
-      </div>
+      <PageHeader title="Carta digital QR" subtitle="Cartas para el móvil del cliente, con código QR, idiomas y filtro de alérgenos." />
 
       <div className="mb-8">
         <div className="flex items-center justify-between">

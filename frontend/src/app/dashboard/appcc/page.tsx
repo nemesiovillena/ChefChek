@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -144,11 +145,11 @@ export default function AppccPage() {
             {isCreateModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Crear Nuevo Control</CardTitle>
+                  <CardTitle>Crear nuevo control</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <Label>Nombre del Control</Label>
+                    <Label>Nombre del control</Label>
                     <Input
                       value={newControlName}
                       onChange={(e) => setNewControlName(e.target.value)}
@@ -173,7 +174,7 @@ export default function AppccPage() {
                     />
                   </div>
                   <div>
-                    <Label>Límite Crítico (opcional)</Label>
+                    <Label>Límite crítico (opcional)</Label>
                     <Input
                       value={newControlCriticalLimit}
                       onChange={(e) => setNewControlCriticalLimit(e.target.value)}
@@ -307,7 +308,7 @@ export default function AppccPage() {
             {isRecordMeasurementModalOpen && (
               <Card className="p-6">
                 <CardHeader>
-                  <CardTitle>Registrar Nueva Medición</CardTitle>
+                  <CardTitle>Registrar nueva medición</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -438,12 +439,7 @@ export default function AppccPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Control Sanitario APPCC</h1>
-        <p className="text-muted-foreground mt-1">
-          Sistema de registro y seguimiento de controles sanitarios
-        </p>
-      </div>
+      <PageHeader title="Control sanitario APPCC" subtitle="Controles sanitarios: qué se mide, sus límites y cada registro." />
 
       <div className="mb-8">
         <div className="flex items-center gap-2">

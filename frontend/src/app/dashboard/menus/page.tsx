@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { useRouter } from 'next/navigation';
@@ -133,20 +134,22 @@ export default function MenusPage() {
   return (
     <div className="w-full">
       <div className="w-full px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
-          <h1 className="text-3xl font-bold text-text-strong">Menús</h1>
-          <button
-            onClick={() => setShowCreateForm(!showCreateForm)}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-          >
-            {showCreateForm ? 'Cancelar' : 'Crear Menú'}
-          </button>
-        </div>
+        <PageHeader
+          title="Menús"
+          actions={
+            <button
+                onClick={() => setShowCreateForm(!showCreateForm)}
+                className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+              >
+                {showCreateForm ? 'Cancelar' : 'Crear menú'}
+              </button>
+          }
+        />
 
         {/* Formulario de Creación */}
         {showCreateForm && (
           <div className="bg-surface-raised border border-line-soft shadow rounded-lg mb-6 p-6">
-            <h2 className="text-xl font-semibold mb-4 text-text-strong">Crear Nuevo Menú</h2>
+            <h2 className="text-xl font-semibold mb-4 text-text-strong">Crear nuevo menú</h2>
             <form onSubmit={handleCreateMenu} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-text-default mb-1">

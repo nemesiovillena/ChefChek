@@ -104,7 +104,7 @@ export default function WebCartaPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl space-y-1">
-          <h2 className="font-headline-lg text-headline-lg text-primary">Platos de la carta</h2>
+          <h1 className="font-headline-lg text-headline-lg text-primary">Platos de la carta</h1>
           <p className={hintCls}>
             En la web solo sale lo que está aquí y encendido. El precio viene del TPV salvo que escribas uno en ChefChek.
           </p>

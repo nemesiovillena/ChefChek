@@ -62,7 +62,7 @@ export function SettingsSectionIndex() {
   return (
     <div
       role="navigation"
-      aria-label="Secciones de Configuración"
+      aria-label="Secciones de configuración"
       className="sticky top-14 z-10 mb-6 -mx-2 flex gap-2 overflow-x-auto md:flex-wrap rounded-lg bg-surface-sunken/95 px-2 py-3 backdrop-blur"
     >
       {visible.map((s) => (

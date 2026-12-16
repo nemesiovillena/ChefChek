@@ -113,9 +113,9 @@ function SictedPlanContent() {
           <ArrowLeft className="h-4 w-4" />
           Volver al listado
         </button>
-        <h2 className="font-headline-lg text-headline-lg text-primary mb-4">
+        <h1 className="font-headline-lg text-headline-lg text-primary mb-4">
           {editing === 'new' ? 'Nueva plantilla' : editing.name}
-        </h2>
+        </h1>
         <SictedTemplateEditor
           template={editing === 'new' ? null : editing}
           onSaved={() => setEditing(null)}
@@ -215,7 +215,7 @@ function SictedPlanContent() {
       </button>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-headline-lg text-headline-lg text-primary">El Plan</h2>
+        <h1 className="font-headline-lg text-headline-lg text-primary">El Plan</h1>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

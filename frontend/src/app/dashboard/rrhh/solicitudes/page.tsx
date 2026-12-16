@@ -115,7 +115,7 @@ export default function TeamRequestsPage() {
   if (isLoading) return null;
   return (
     <div className="px-margin-mobile md:px-margin-desktop mx-auto max-w-container-max-width space-y-8 pb-28 pt-8">
-      <h2 className="font-headline-lg text-headline-lg text-primary">Solicitudes del equipo</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary">Solicitudes del equipo</h1>
       {!canManageCheckIn(user) ? (
         <p className="text-[var(--on-surface-variant)]">Solo gerencia, desde su cuenta personal, responde las solicitudes.</p>
       ) : (

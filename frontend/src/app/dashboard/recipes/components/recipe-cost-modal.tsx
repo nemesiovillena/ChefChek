@@ -60,15 +60,15 @@ function SummaryCards({ recipe, costData }: { recipe: Recipe; costData: RecipeCo
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div className="bg-green-50 dark:bg-green-950/20 border border-green-100 dark:border-green-900/30 p-4 rounded-lg transition-colors">
-        <div className="text-sm text-green-700 dark:text-green-400">Costo Total</div>
+        <div className="text-sm text-green-700 dark:text-green-400">Costo total</div>
         <div className="text-2xl font-bold text-green-900 dark:text-green-200">{formatEuro(costData.totalCost)}</div>
       </div>
       <div className="bg-secondary-container/40 border border-outline-variant p-4 rounded-lg transition-colors">
-        <div className="text-sm text-on-surface-variant">Costo por Ración</div>
+        <div className="text-sm text-on-surface-variant">Costo por ración</div>
         <div className="text-2xl font-bold text-primary">{formatEuro(costData.costPerPortion)}</div>
       </div>
       <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 p-4 rounded-lg transition-colors">
-        <div className="text-sm text-amber-700 dark:text-amber-400">Coste Objetivo Máximo</div>
+        <div className="text-sm text-amber-700 dark:text-amber-400">Coste objetivo máximo</div>
         <div className="text-2xl font-bold text-amber-900 dark:text-amber-200">{formatPercent(pricing.targetCostPercentage)}</div>
       </div>
       <div className="bg-secondary-container/40 border border-outline-variant p-4 rounded-lg transition-colors">

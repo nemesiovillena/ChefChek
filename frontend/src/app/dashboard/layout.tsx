@@ -270,7 +270,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             <Bell aria-hidden className="h-[22px] w-[22px]" />
             {unreadCount > 0 && (
-              <span aria-hidden className="absolute -top-1 -right-1 bg-error text-on-error text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+              <span aria-hidden className="absolute -top-1 -right-1 bg-error text-on-error text-[11px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -283,7 +283,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   onClick={markAllAsRead}
                   className="text-secondary text-[11px] hover:underline cursor-pointer"
                 >
-                  Marcar Todas
+                  Marcar todas
                 </button>
               </div>
               <div className="max-h-64 overflow-y-auto">
@@ -323,7 +323,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 onClick={() => setShowAllNotifications((prev) => !prev)}
                 className="w-full p-2 text-center text-secondary text-[11px] hover:underline cursor-pointer border-t border-border"
               >
-                {showAllNotifications ? 'Ver no leídas' : 'Ver Todas'}
+                {showAllNotifications ? 'Ver no leídas' : 'Ver todas'}
               </button>
             </div>
           )}
@@ -376,7 +376,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             onKeyDown={(e) => { if (e.key === 'Escape') closeMobileMenu(); }}
             className="focus:outline-none viewport-anchored fixed bottom-16 left-3 right-3 z-50 max-h-[70vh] bg-surface-container-high border border-border rounded-2xl p-4 shadow-2xl overflow-y-auto md:hidden animate-in fade-in slide-in-from-bottom-3 duration-200">
             <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-border">
-              <span className="text-xs font-bold text-primary uppercase tracking-wider">Menú Principal</span>
+              <span className="text-xs font-bold text-primary uppercase tracking-wider">Menú principal</span>
               <button
                 type="button"
                 onClick={closeMobileMenu}

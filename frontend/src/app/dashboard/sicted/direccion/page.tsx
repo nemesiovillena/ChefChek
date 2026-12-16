@@ -59,7 +59,7 @@ function SictedDireccionPageContent() {
         <ArrowLeft className="h-4 w-4" />
         Volver a SICTED
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-1">Dirección</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-1">Dirección</h1>
       <p className="mb-6 text-sm text-[var(--on-surface-variant)]">
         Herramienta de apoyo a la autoevaluación interna. No sustituye la evaluación oficial de un evaluador externo SICTED.
       </p>

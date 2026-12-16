@@ -60,7 +60,7 @@ export function SalesHeatmap({ year, days, holidays }: { year: number; days: Sea
     <div>
       <div className="overflow-x-auto pb-2">
         <div className="inline-block">
-          <div className="relative ml-[22px] h-4 text-[10px] text-[var(--on-surface-variant)]">
+          <div className="relative ml-[22px] h-4 text-[11px] text-[var(--on-surface-variant)]">
             {monthStarts.map((m) => (
               <span key={m.month} className="absolute" style={{ left: m.col * 14 }}>
                 {MONTHS[m.month]}
@@ -68,7 +68,7 @@ export function SalesHeatmap({ year, days, holidays }: { year: number; days: Sea
             ))}
           </div>
           <div className="flex gap-[2px]">
-            <div className="mr-1 flex w-4 flex-col gap-[2px] text-[10px] leading-[12px] text-[var(--on-surface-variant)]">
+            <div className="mr-1 flex w-4 flex-col gap-[2px] text-[11px] leading-[12px] text-[var(--on-surface-variant)]">
               {ROW_LABELS.map((l, i) => (
                 <span key={i} className="h-3">
                   {l}

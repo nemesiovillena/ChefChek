@@ -90,7 +90,7 @@ export default function LoginPage() {
             CHEFCHEK
           </h1>
           <h2 className="mt-stack-sm text-center font-display text-headline-lg text-secondary tracking-tight uppercase">
-            {isSuperadminMode ? 'Acceso ChefChek' : 'Iniciar Sesión'}
+            {isSuperadminMode ? 'Acceso ChefChek' : 'Iniciar sesión'}
           </h2>
           <p className="mt-stack-xs text-center font-body-md text-body-md text-on-surface-variant">
             {isSuperadminMode
@@ -167,7 +167,7 @@ export default function LoginPage() {
                 disabled={isLoading}
                 className="w-full flex justify-center py-stack-md px-stack-lg border border-transparent rounded-md font-label-md text-label-md text-[#2d3133] bg-primary hover:bg-opacity-90 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[var(--secondary)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 font-bold uppercase tracking-wider cursor-pointer"
               >
-                {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+                {isLoading ? 'Iniciando sesión...' : 'Iniciar sesión'}
               </button>
             </div>
 
