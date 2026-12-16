@@ -255,7 +255,7 @@ function EmployeesContent() {
     }
     const ok = await confirm({
       title: 'Eliminar usuario',
-      description: 'Esta acción no se puede deshacer.',
+      description: 'Dejará de poder entrar. Irá a la Papelera, desde donde se puede recuperar.',
       confirmText: 'Eliminar',
       variant: 'destructive',
       children: <UserContextCard targetUser={targetUser} />,

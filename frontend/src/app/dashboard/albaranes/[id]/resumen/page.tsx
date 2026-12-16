@@ -14,7 +14,6 @@ import { useAlbaranDuplicateCheck } from '@/hooks/use-albaran-duplicate-check';
 import { updateStatus, deleteAlbaran, updateAlbaran, updateAlbaranDate } from '@/lib/api-albaran';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
-import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
 import { SupplierMatchBadge } from '@/components/albaranes/supplier-match-badge';
 import { SupplierPickerDialog } from '@/components/albaranes/supplier-picker-dialog';
@@ -25,9 +24,8 @@ import { AlbaranReturnsPanel } from '@/components/albaranes/returns/albaran-retu
 import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight, MoreHorizontal } from 'lucide-react';
+import { Loader2, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import type { AlbaranStatus } from '@/lib/api-albaran';
-import { albaranLabel } from '@/lib/albaran-display-number';
 
 export default function AlbaranResumenPage() {
   const router = useRouter();
@@ -38,7 +36,6 @@ export default function AlbaranResumenPage() {
   // deben regresar allí en vez de al listado de Albaranes por defecto.
   const returnTo = searchParams.get('returnTo');
   const backHref = returnTo || '/dashboard/albaranes';
-  const backLabel = returnTo ? 'Volver al Pedido' : 'Volver a Albaranes';
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { albaran, loading, error, refetch } = useAlbaranDetail(id);
   // Solo mientras se puede actuar sobre el albarán (borrarlo, cambiarlo de
@@ -172,8 +169,8 @@ export default function AlbaranResumenPage() {
     const ok = await confirm({
       title: 'Eliminar albarán',
       description: number
-        ? `¿Estás seguro de eliminar el albarán ${number}? Esta acción no se puede deshacer.`
-        : '¿Estás seguro de eliminar este albarán? Esta acción no se puede deshacer.',
+        ? `El albarán ${number} irá a la Papelera, desde donde se puede recuperar.`
+        : 'Este albarán irá a la Papelera, desde donde se puede recuperar.',
       confirmText: 'Eliminar',
       variant: 'destructive',
     });
@@ -212,7 +209,7 @@ export default function AlbaranResumenPage() {
   const getNextStatusAction = (status: AlbaranStatus): { label: string; nextStatus: AlbaranStatus; icon: typeof CheckCircle } | null => {
     switch (status) {
       case 'PENDIENTE':
-        return { label: 'Marcar como recibido', nextStatus: 'REVISADO', icon: Eye };
+        return { label: 'Marcar mercancía recibida', nextStatus: 'REVISADO', icon: Eye };
       case 'REVISADO':
         return { label: 'Confirmar albarán', nextStatus: 'CONFIRMADO', icon: CheckCircle };
       case 'CONFIRMADO':
@@ -266,10 +263,6 @@ export default function AlbaranResumenPage() {
 
   return (
     <div>
-      <Button variant="ghost" onClick={() => router.push(backHref)} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {backLabel}
-      </Button>
 
       <div className="mb-6">
         <AlbaranReturnsPanel albaran={albaran} onChanged={refetch} />
@@ -282,13 +275,9 @@ export default function AlbaranResumenPage() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <CardTitle className="text-xl sm:text-2xl break-words">Albarán {albaranLabel(albaran)}</CardTitle>
-                  {albaran.internalNumber && (
-                    <p className="text-sm text-text-muted mt-1">Ref: {albaran.internalNumber}</p>
-                  )}
+                  <CardTitle className="text-lg">Datos del albarán</CardTitle>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2 whitespace-nowrap">
-                  <AlbaranStatusBadge status={albaran.status} />
                   <OcrMethodBadge
                     extractionMethod={albaran.ocrRawData?.extraction_method}
                     extractionModel={albaran.ocrRawData?.extraction_model}
