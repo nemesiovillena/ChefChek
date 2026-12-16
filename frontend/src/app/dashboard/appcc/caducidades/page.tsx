@@ -176,7 +176,7 @@ export default function CaducidadesPage() {
         className="mb-4 hidden md:inline-flex"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <div className="mb-4 md:mb-6">
