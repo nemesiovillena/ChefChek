@@ -39,6 +39,10 @@ import RecipeCostModal from './components/recipe-cost-modal';
 import RecipeVisualView from './components/recipe-visual-view';
 import RecipeCaptureNotes from './components/recipe-capture-notes';
 import RecipeDuplicateDialog from './components/recipe-duplicate-dialog';
+import RecipeArticleWasteNotice, {
+  ArticleWasteChangeList,
+  findArticleWasteChanges,
+} from './components/recipe-article-waste-notice';
 import RecipeRemovedAllergensNotice, {
   findRemovedIngredientAllergens,
   type KnownIngredientAllergens,
@@ -658,6 +662,21 @@ export default function RecipesPage() {
       return;
     }
 
+    // Cambiar aquí la merma la cambia en el artículo y mueve el coste de todas
+    // sus recetas: se pide confirmarlo con la lista delante.
+    const wasteChanges = findArticleWasteChanges(ingredients);
+    if (wasteChanges.length > 0) {
+      const ok = await confirm({
+        title: wasteChanges.length === 1 ? 'Cambiar la merma del artículo' : 'Cambiar la merma de los artículos',
+        variant: 'warning',
+        description: 'La merma es del artículo: el cambio vale para todas las recetas que lo usan y recalcula su coste.',
+        confirmText: 'Guardar y cambiar la merma',
+        cancelText: 'Volver a la receta',
+        children: <ArticleWasteChangeList changes={wasteChanges} />,
+      });
+      if (!ok) return;
+    }
+
     const filledSteps = elaborationSteps.filter((s) => s.description.trim());
 
     // Rendimiento: se envía el trío ya coherente (ver formYieldWeight). El
@@ -879,7 +898,7 @@ export default function RecipesPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
           )}
         </div>
       </th>
@@ -979,7 +998,7 @@ export default function RecipesPage() {
                 setPage(1);
               }}
               className="px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] mt-1 md:mt-0 font-medium text-sm select-none
-                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-gray-400 disabled:border-line-soft
+                disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
                 dark:disabled:bg-zinc-800/40 dark:disabled:text-zinc-600 dark:disabled:border-zinc-800/50
                 enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
                 dark:enabled:bg-zinc-900 dark:enabled:hover:bg-zinc-800 dark:enabled:text-gray-300 dark:enabled:border-zinc-700
@@ -1693,6 +1712,8 @@ export default function RecipesPage() {
                           </div>
                         </div>
                       </div>
+
+                      <RecipeArticleWasteNotice changes={findArticleWasteChanges(ingredients)} />
 
                       <RecipeRemovedAllergensNotice
                         items={findRemovedIngredientAllergens(

@@ -44,6 +44,8 @@ export const NOTE_COLOR_CLASSES: Record<
   slate: {
     card: 'bg-slate-50 border-slate-200 dark:bg-slate-900/60 dark:border-slate-700',
     chip: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100',
+    // Muestra del color que elige el usuario: es el mismo en los dos temas.
+    // eslint-disable-next-line no-restricted-syntax
     swatch: 'bg-slate-400',
     label: 'Gris',
   },

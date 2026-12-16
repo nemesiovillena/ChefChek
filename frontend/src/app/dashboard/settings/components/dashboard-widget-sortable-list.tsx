@@ -68,7 +68,7 @@ export function DashboardWidgetSortableList({
       </p>
       {widgets.length === 0 ? (
         <p className="px-3 py-3 text-sm text-[var(--on-surface-variant)]">
-          Ninguna card: el inicio de este dispositivo quedará vacío.
+          Ninguna tarjeta: el inicio de este dispositivo quedará vacío.
         </p>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

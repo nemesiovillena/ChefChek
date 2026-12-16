@@ -49,7 +49,7 @@ export function RacionesDashboardCard({ fitToHeight = false }: { fitToHeight?: b
             <UtensilsCrossed aria-hidden className="h-[22px] w-[22px]" />
           </span>
           <div>
-            <h5 className="font-label-md text-label-md text-primary uppercase tracking-wide">Contador de platos</h5>
+            <h3 className="font-label-md text-label-md text-primary uppercase tracking-wide">Contador de platos</h3>
             <p className="font-label-sm text-label-sm text-on-surface-variant">Lo que queda de cada plato</p>
           </div>
         </div>

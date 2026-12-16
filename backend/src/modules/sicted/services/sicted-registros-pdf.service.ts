@@ -102,6 +102,7 @@ export class SictedRegistrosPdfService {
         itemId: string;
         outcome: string | null;
         value: number | null;
+        keptDefaultValue: boolean | null;
         reason: string | null;
         observation: string | null;
         performedByName: string;
@@ -169,8 +170,13 @@ export class SictedRegistrosPdfService {
           const ok = entry.outcome === "DONE" || entry.outcome === "OK";
           // "OK"/"NO" en vez de ✓/✗: no todas las fuentes traen esos glifos
           // y salían como carácter roto en el PDF impreso.
+          // «*»: se guardó el valor habitual de la hoja sin cambiarlo.
           const mark =
-            entry.value !== null ? String(entry.value) : ok ? "OK" : "NO";
+            entry.value !== null
+              ? `${entry.value}${entry.keptDefaultValue ? "*" : ""}`
+              : ok
+                ? "OK"
+                : "NO";
           doc.text(mark, cellX, y, { width: dayColW, align: "center" });
           const note = entry.reason || entry.observation;
           if (note) {
@@ -238,7 +244,7 @@ export class SictedRegistrosPdfService {
       .font(PDF_FONT.regular)
       .fontSize(6)
       .text(
-        "Leyenda: OK hecho/bien · NO no realizado/mal · — sin marcar · número = medición · Fecha de realización = día de la última marca",
+        "Leyenda: OK hecho/bien · NO no realizado/mal · — sin marcar · número = medición · * = valor habitual guardado sin cambiar · Fecha de realización = día de la última marca",
       );
   }
 

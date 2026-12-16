@@ -137,6 +137,12 @@ export default function AlbaranLineasPage() {
           nextStatus === 'CONFIRMADO'
             ? 'Stock actualizado y productos nuevos creados en el catálogo'
             : 'Ya puedes confirmar el albarán para asentar el stock',
+        // Confirmar no se deshace y la pantalla vuelve al listado: el aviso se
+        // queda con un enlace para revisar lo que se asentó.
+        ...(nextStatus === 'CONFIRMADO' && {
+          persistent: true,
+          action: { label: 'Ver el albarán confirmado', href: `/dashboard/albaranes/${id}` },
+        }),
       });
       // Confirmado = fin del flujo de revisión: vuelve directo al listado (o
       // al Pedido si llegó desde allí; paridad con la pestaña Resumen) en vez

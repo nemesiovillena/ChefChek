@@ -236,16 +236,6 @@ function FullSettingsPage() {
     }
   };
 
-  const handleLanguageChange = async (language: string) => {
-    // In production, save language preference to user/tenant config
-    console.log('Language changed to:', language);
-  };
-
-  const handleCurrencyChange = async (currency: string) => {
-    // In production, save currency preference to tenant config
-    console.log('Currency changed to:', currency);
-  };
-
   if (isLoading || pageLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
@@ -310,7 +300,7 @@ function FullSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="px-4 py-2 bg-gray-300 text-text-default rounded-md hover:bg-gray-400"
+                  className="px-4 py-2 bg-surface-container-high text-text-default rounded-md hover:bg-surface-container-highest"
                 >
                   Cancelar
                 </button>
@@ -338,8 +328,8 @@ function FullSettingsPage() {
                 <span className="text-text-soft">Estado:</span>
                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
                   config?.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                    ? 'bg-success/15 text-success'
+                    : 'bg-error/15 text-error'
                 }`}>
                   {config?.isActive ? 'Activo' : 'Inactivo'}
                 </span>
@@ -352,46 +342,6 @@ function FullSettingsPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Idioma */}
-        <div id="idioma" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Idioma</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Idioma por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              defaultValue="es"
-            >
-              <option value="es">Español</option>
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Moneda */}
-        <div id="moneda" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Moneda</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Moneda por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleCurrencyChange(e.target.value)}
-              defaultValue="EUR"
-            >
-              <option value="EUR">EUR (€)</option>
-              <option value="USD">USD ($)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CHF">CHF (Fr)</option>
-            </select>
-          </div>
         </div>
 
         {/* Costeo de Recetas */}
@@ -490,7 +440,7 @@ function FullSettingsPage() {
           <MailInboxConfigSection />
         </div>
 
-        {/* Asistente IA "Chefchek" */}
+        {/* Asistente IA "ChefChek" */}
         <div id="asistente" className="scroll-mt-40 mb-6">
           <AiAssistantConfigSection />
         </div>
@@ -523,7 +473,7 @@ function FullSettingsPage() {
           </div>
           <p className="text-sm text-text-muted mb-6">
             Configura las claves API de los proveedores de IA para la extracción de datos de albaranes
-            y el asistente Chefchek. La clave del motor de extracción seleccionado se guarda en el
+            y el asistente ChefChek. La clave del motor de extracción seleccionado se guarda en el
             servidor (cifrada) y se comparte entre todos tus dispositivos; el resto quedan solo en
             este navegador.
           </p>
@@ -543,11 +493,11 @@ function FullSettingsPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-text-strong">{provider.name}</span>
                       {hasKey ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">
                           <Check className="h-3 w-3" /> Configurada
                         </span>
                       ) : hasServerKey ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success ring-1 ring-inset ring-success/40">
                           <CheckCircle2 className="h-3 w-3" /> Guardada en el servidor
                         </span>
                       ) : (
@@ -586,7 +536,7 @@ function FullSettingsPage() {
                       <button
                         type="button"
                         onClick={() => toggleShowKey(provider.id)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-text-soft"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-soft"
                       >
                         {isShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -609,7 +559,7 @@ function FullSettingsPage() {
                           handleApiKeyChange(provider.id, '');
                           handleApiKeySave(provider.id);
                         }}
-                        className="px-3 py-2 border border-red-300 text-red-600 rounded-md text-sm hover:bg-red-50"
+                        className="px-3 py-2 border border-error/50 text-error rounded-md text-sm hover:bg-error/10"
                       >
                         Eliminar
                       </button>

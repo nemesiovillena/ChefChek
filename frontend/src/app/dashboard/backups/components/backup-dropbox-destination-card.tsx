@@ -21,7 +21,7 @@ export function BackupDropboxDestinationCard({ overview }: { overview: BackupDes
       status={overview.dropbox}
       available={overview.dropboxAvailable}
       keyReady={Boolean(overview.key.confirmedAt)}
-      folder="Aplicaciones › Chefchek copias"
+      folder="Aplicaciones › ChefChek copias"
       permissionNote="Dropbox te pedirá permiso: ChefChek solo tendrá acceso a su carpeta dentro de «Aplicaciones», no al resto de tu Dropbox."
       start={start}
       test={test}
