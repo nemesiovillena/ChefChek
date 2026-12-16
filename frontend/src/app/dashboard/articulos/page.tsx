@@ -918,7 +918,9 @@ export default function ArticulosPage() {
                             <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                            <span className="inline-flex items-center gap-1.5">
+                            {/* El porcentaje va debajo del precio: al lado ensanchaba la columna
+                                y la tabla dejaba de caber en la caja de la página. */}
+                            <span className="flex flex-col items-start gap-0.5">
                               {formatEuro(product.purchasePrice)}
                               <ProductPriceTrendBadge
                                 current={product.purchasePrice}
