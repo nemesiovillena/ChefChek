@@ -1,5 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import {
+  PriceSimulation,
+  PriceSimulationError,
+  simulatePriceChange,
+} from "./gestion-menu-engineering-simulation.util";
 import {
   DateRange,
   addDays,
@@ -422,6 +427,43 @@ export class GestionMenuEngineeringService {
       grayZone,
       costRatios,
     };
+  }
+
+  /**
+   * Simula un PVP distinto para un plato de la familia analizada. Solo lee:
+   * no guarda ni cambia la carta. Las unidades se mantienen (sin elasticidad).
+   */
+  async simulatePrice(
+    tenantId: string,
+    q: DateRange & {
+      scope?: MenuScope;
+      group?: string;
+      popularityFactor?: number;
+      dishKey: string;
+      price: number;
+    },
+  ): Promise<PriceSimulation & { group: string | null }> {
+    const analysis = await this.analysis(tenantId, q);
+    const rows = analysis.matrix.rows;
+    try {
+      const sim = simulatePriceChange(
+        rows.map((r) => ({
+          key: r.key,
+          units: r.units,
+          price: r.price,
+          cost: r.cost,
+        })),
+        q.dishKey,
+        q.price,
+        analysis.popularityFactor,
+      );
+      return { ...sim, group: analysis.group };
+    } catch (e) {
+      if (e instanceof PriceSimulationError) {
+        throw new BadRequestException(e.message);
+      }
+      throw e;
+    }
   }
 
   private costRatios(purchases: PurchaseRow[], grayZone: GrayZone): CostRatios {

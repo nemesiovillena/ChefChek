@@ -5,6 +5,7 @@ import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChar
 import type { MenuClass } from '../api/gestion-api';
 import { MENU_CLASSES, MENU_CLASS_INFO, type MenuEngineeringAnalysis, type MenuEngineeringRow } from '../api/gestion-menu-engineering-api';
 import { formatEuros, formatQty } from '../gestion-format';
+import { MenuEngineeringPriceSimulator } from './menu-engineering-price-simulator';
 
 const pct = (n: number) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`;
 
@@ -76,6 +77,12 @@ export function MenuEngineeringMatrix({ data, canOpenRecipes }: Props) {
           <QuadrantCard key={c} menuClass={c} rows={byClass(c)} canOpenRecipes={canOpenRecipes} />
         ))}
       </div>
+
+      {/* La clave reinicia el simulador si cambian familia, periodo o filtros. */}
+      <MenuEngineeringPriceSimulator
+        key={`${data.group}|${data.range.from}|${data.range.to}|${data.scope}|${data.popularityFactor}`}
+        data={data}
+      />
     </div>
   );
 }
@@ -97,9 +104,9 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 function QuadrantCard({ menuClass, rows, canOpenRecipes }: { menuClass: MenuClass; rows: MenuEngineeringRow[]; canOpenRecipes: boolean }) {
   const info = MENU_CLASS_INFO[menuClass];
   return (
-    <div className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4" style={{ borderLeft: `4px solid ${info.color}` }}>
+    <div className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
       <div className="flex items-center gap-2 text-sm font-semibold text-[var(--on-surface)]">
-        <info.icon aria-hidden className="h-4 w-4" />
+        <info.icon aria-hidden className="h-4 w-4" style={{ color: info.color }} />
         {info.plural} · {rows.length}
       </div>
       <div className="text-xs text-[var(--on-surface-variant)]">{info.rule}</div>

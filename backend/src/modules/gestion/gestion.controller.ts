@@ -50,6 +50,7 @@ import {
   GestionDashboardQueryDto,
   GestionRangeDto,
   GestionMenuEngineeringQueryDto,
+  GestionMenuEngineeringSimulateDto,
   GestionSeedDatesDto,
   GestionYearDto,
   GestionReportExportQueryDto,
@@ -324,6 +325,15 @@ export class GestionController {
     @Query() q: GestionMenuEngineeringQueryDto,
   ) {
     return this.menuEngineering.analysis(req.tenantId, q);
+  }
+
+  /** Simulación de precio de un plato sobre la matriz. Solo lectura. */
+  @Post("menu-engineering/simulate")
+  simulateMenuEngineeringPrice(
+    @Req() req: AuthedRequest,
+    @Body() body: GestionMenuEngineeringSimulateDto,
+  ) {
+    return this.menuEngineering.simulatePrice(req.tenantId, body);
   }
 
   /** Informes de ventas o de rentabilidad, según la clave. */

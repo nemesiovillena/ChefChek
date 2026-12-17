@@ -47,6 +47,20 @@ export class GestionMenuEngineeringQueryDto extends GestionRangeDto {
   popularityFactor?: number;
 }
 
+/** Simulación de precio: periodo y familia de la matriz más el plato y su PVP. */
+export class GestionMenuEngineeringSimulateDto extends GestionMenuEngineeringQueryDto {
+  @IsString()
+  @MaxLength(200)
+  dishKey!: string;
+
+  /** PVP sin IVA simulado. */
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  @Max(100000)
+  price!: number;
+}
+
 export class GestionDashboardQueryDto extends GestionRangeDto {
   @IsOptional()
   @IsIn(["previous", "year"])
