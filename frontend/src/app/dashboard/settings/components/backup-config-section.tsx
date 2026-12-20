@@ -30,7 +30,7 @@ export function BackupConfigSection() {
         href="/dashboard/backups#copias-propias"
         className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-[var(--primary)] underline-offset-4 hover:underline"
       >
-        Elegir dónde guardar tus copias, crearlas o restaurarlas (Herramientas → Copias de Seguridad)
+        Elegir dónde guardar tus copias, crearlas o restaurarlas (Herramientas → Copias de seguridad)
       </Link>
     </section>
   );

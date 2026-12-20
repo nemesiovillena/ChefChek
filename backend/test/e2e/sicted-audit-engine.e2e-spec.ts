@@ -1,4 +1,3 @@
-import { inflateSync } from "zlib";
 import { Test, TestingModule } from "@nestjs/testing";
 import { PrismaService } from "../../src/common/services/prisma.service";
 import { ChecklistTemplateService } from "../../src/modules/checklists/services/checklist-template.service";
@@ -10,32 +9,7 @@ import { SictedRegistrosPdfService } from "../../src/modules/sicted/services/sic
 import { SictedPlanPdfService } from "../../src/modules/sicted/services/sicted-plan-pdf.service";
 import { SictedAuditCsvService } from "../../src/modules/sicted/services/sicted-audit-csv.service";
 import { CreateChecklistTemplateDto } from "../../src/modules/checklists/dto/checklist-template.dto";
-
-/** Texto legible de un PDF de pdfkit — ver food-label-pdf.service.spec.ts (fase 5 reutiliza el mismo helper). */
-function pdfText(buf: Buffer): string {
-  const raw = buf.toString("latin1");
-  let streams = "";
-  const re = /stream\r?\n([\s\S]*?)endstream/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    try {
-      streams += inflateSync(Buffer.from(m[1], "latin1")).toString("latin1");
-    } catch {
-      streams += m[1];
-    }
-  }
-  let out = "";
-  const tok = /<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\)/g;
-  let t: RegExpExecArray | null;
-  while ((t = tok.exec(streams)) !== null) {
-    if (t[1] !== undefined) {
-      out += Buffer.from(t[1].replace(/\s+/g, ""), "hex").toString("latin1");
-    } else if (t[2] !== undefined) {
-      out += t[2].replace(/\\([()\\])/g, "$1");
-    }
-  }
-  return out;
-}
+import { pdfText } from "./pdf-text";
 
 /**
  * Fase 5 SICTED — pack de auditoría: cobertura (qué falta), PDFs
@@ -507,7 +481,7 @@ describe("E2E - Pack de auditoría SICTED (fase 5)", () => {
       );
       const lines = output.split("\n");
       expect(lines[0]).toBe(
-        "fecha,area,plantilla,periodo,item,resultado,valor,motivo_observacion,quien,es_correccion",
+        "fecha,area,plantilla,periodo,item,resultado,valor,motivo_observacion,quien,es_correccion,valor_habitual_sin_cambiar",
       );
       expect(
         lines.some((l) => l.includes("Carla") && l.includes("CSV E2E")),

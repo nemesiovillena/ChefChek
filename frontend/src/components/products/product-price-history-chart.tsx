@@ -12,6 +12,7 @@ import {
 import { Loader2 } from 'lucide-react';
 import { useProductPriceHistory, PriceHistoryEntry } from '@/hooks/use-product-price-history';
 import { normalizePrice } from '@/hooks/use-products';
+import { formatPercent } from '@/lib/utils';
 
 interface ProductPriceHistoryChartProps {
   productId: string;
@@ -48,13 +49,13 @@ export function ProductPriceHistoryChart({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-6">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-red-600">Error al cargar el historial</p>;
+    return <p className="text-sm text-error">Error al cargar el historial</p>;
   }
 
   if (!history || history.length === 0) {
@@ -118,7 +119,7 @@ export function ProductPriceHistoryChart({
                 ?.previous;
               const delta = prev && prev > 0 ? ((v - prev) / prev) * 100 : null;
               const deltaTxt =
-                delta !== null ? ` (${delta > 0 ? '+' : ''}${delta.toFixed(1)}%)` : '';
+                delta !== null ? ` (${formatPercent(delta, 1, true)})` : '';
               const unitTxt = referenceUnit ? `/${referenceUnit}` : '';
               return [`${euroShort(v)}${unitTxt}${deltaTxt}`, 'Precio ref.'];
             }}

@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { ACTIVE_CHECKLIST_ITEMS } from "../../checklists/constants/checklist-active-items";
 
@@ -29,12 +29,12 @@ export class SictedPlanPdfService {
       orderBy: [{ area: "asc" }, { name: "asc" }],
     });
 
-    const doc = new PDFDocument({ size: A4_PORTRAIT, margin: MARGIN });
+    const doc = createPdfDocument({ size: A4_PORTRAIT, margin: MARGIN });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
 
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(16)
       .text(
         area
@@ -47,7 +47,7 @@ export class SictedPlanPdfService {
     for (const template of templates) {
       if (template.area !== currentArea) {
         currentArea = template.area;
-        doc.moveDown(0.5).font("Helvetica-Bold").fontSize(12).text(currentArea);
+        doc.moveDown(0.5).font(PDF_FONT.bold).fontSize(12).text(currentArea);
         doc.moveDown(0.2);
       }
       this.renderTemplate(doc, template);
@@ -66,7 +66,7 @@ export class SictedPlanPdfService {
       .digest("hex");
     doc.moveDown(1);
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(7)
       .fillColor("#666")
       .text(
@@ -93,9 +93,9 @@ export class SictedPlanPdfService {
       }[];
     },
   ): void {
-    doc.font("Helvetica-Bold").fontSize(10).text(template.name);
+    doc.font(PDF_FONT.bold).fontSize(10).text(template.name);
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(8)
       .fillColor("#444")
       .text(
@@ -104,7 +104,7 @@ export class SictedPlanPdfService {
     doc.fillColor("#000");
     for (const item of template.items) {
       doc
-        .font("Helvetica-Bold")
+        .font(PDF_FONT.bold)
         .fontSize(8)
         .text(`• ${item.label}`, { indent: 10 });
       const details: string[] = [];
@@ -122,7 +122,7 @@ export class SictedPlanPdfService {
       }
       if (details.length) {
         doc
-          .font("Helvetica")
+          .font(PDF_FONT.regular)
           .fontSize(7.5)
           .fillColor("#333")
           .text(details.join("  ·  "), { indent: 14 });

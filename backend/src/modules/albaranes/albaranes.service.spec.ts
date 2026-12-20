@@ -1672,6 +1672,74 @@ describe("AlbaranesService", () => {
     });
   });
 
+  describe("setLineStatus: total que sale de las líneas", () => {
+    const line = (id: string, quantity: number, lineStatus = "PENDIENTE") => ({
+      id,
+      quantity,
+      unitPrice: 1,
+      vatPercent: 0,
+      totalPrice: null,
+      lineStatus,
+      matchedProductId: "p1",
+    });
+
+    it("rejecting a line lowers a total that was the sum of the lines", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(
+        albaran({
+          total: 30,
+          vatTotal: 0,
+          lines: [line("l1", 10), line("l2", 20)],
+        }),
+      );
+      prisma.albaranLine.findFirst.mockResolvedValue(line("l2", 20));
+      prisma.albaranLine.update.mockResolvedValue({ id: "l2" });
+
+      await service.setLineStatus("alb-1", "l2", "RECHAZADO", "t1");
+
+      expect(prisma.albaran.update).toHaveBeenCalledWith({
+        where: { id: "alb-1" },
+        data: { grossAmount: 10, base: 10, vatTotal: 0, total: 10 },
+      });
+    });
+
+    it("recovering a rejected line adds it back", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(
+        albaran({
+          total: 10,
+          vatTotal: 0,
+          lines: [line("l1", 10), line("l2", 20, "RECHAZADO")],
+        }),
+      );
+      prisma.albaranLine.findFirst.mockResolvedValue(
+        line("l2", 20, "RECHAZADO"),
+      );
+      prisma.albaranLine.update.mockResolvedValue({ id: "l2" });
+
+      await service.setLineStatus("alb-1", "l2", "CONFIRMADO", "t1");
+
+      expect(prisma.albaran.update).toHaveBeenCalledWith({
+        where: { id: "alb-1" },
+        data: { grossAmount: 30, base: 30, vatTotal: 0, total: 30 },
+      });
+    });
+
+    it("leaves a real paper footer alone", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(
+        albaran({
+          total: 25,
+          vatTotal: 0,
+          lines: [line("l1", 10), line("l2", 20)],
+        }),
+      );
+      prisma.albaranLine.findFirst.mockResolvedValue(line("l2", 20));
+      prisma.albaranLine.update.mockResolvedValue({ id: "l2" });
+
+      await service.setLineStatus("alb-1", "l2", "RECHAZADO", "t1");
+
+      expect(prisma.albaran.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe("dismissSuggestion", () => {
     it("throws NotFound when line does not exist", async () => {
       prisma.albaran.findFirst.mockResolvedValue(albaran());
@@ -2248,6 +2316,43 @@ describe("AlbaranesService", () => {
       expect(supplierMatching.matchSupplier).toHaveBeenCalledWith(
         expect.objectContaining({ name: "MAKRO" }),
       );
+    });
+
+    it("sums every photo's lines when no photo has its own footer (printed + handwritten note)", async () => {
+      pythonOcrService.processImage
+        .mockResolvedValueOnce({
+          success: true,
+          document: {
+            products: [
+              { name: "Nabos", quantity: 10, unit_price: 2, vat_percent: 4 },
+            ],
+            supplier_name: "FRUTAS CANDELA S.L.",
+            total_amount: 20.8,
+          },
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          document: {
+            products: [
+              { name: "Alubia", quantity: 1, unit_price: 3.9, vat_percent: 4 },
+              { name: "Trigo", quantity: 5, unit_price: 2.81, vat_percent: 4 },
+            ],
+            total_amount: 17.95,
+          },
+        });
+      supplierMatching.matchSupplier.mockResolvedValue({ supplierId: null });
+      prisma.albaran.create.mockResolvedValue({ id: "alb-notes", lines: [] });
+
+      await service.createFromUpload(
+        [file("impreso.jpg"), file("a-mano.jpg")],
+        "t1",
+      );
+
+      const { data } = prisma.albaran.create.mock.calls[0][0];
+      expect(data.total).toBe(39.47);
+      expect(data.base).toBe(37.95);
+      expect(data.vatTotal).toBe(1.52);
+      expect(data.ocrRawData.total_amount).toBe(39.47);
     });
 
     it("keeps the first sheet's total when the last sheet has none", async () => {

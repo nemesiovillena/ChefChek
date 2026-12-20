@@ -14,13 +14,21 @@ export type DestinationConfigChange =
   | "BUNNY_DISCONNECTED"
   | "DRIVE_CONNECTED"
   | "DRIVE_CHANGED"
-  | "DRIVE_DISCONNECTED";
+  | "DRIVE_DISCONNECTED"
+  | "DROPBOX_CONNECTED"
+  | "DROPBOX_CHANGED"
+  | "DROPBOX_DISCONNECTED"
+  | "S3_CONNECTED"
+  | "S3_CHANGED"
+  | "S3_DISCONNECTED";
 
-export type DestinationProvider = "BUNNY" | "GOOGLE_DRIVE";
+export type DestinationProvider = "BUNNY" | "GOOGLE_DRIVE" | "DROPBOX" | "S3";
 
 const PROVIDER_LABEL: Record<DestinationProvider, string> = {
   BUNNY: "vuestro Bunny",
   GOOGLE_DRIVE: "vuestro Google Drive",
+  DROPBOX: "vuestro Dropbox",
+  S3: "vuestro almacenamiento S3",
 };
 
 const CONFIG_MESSAGES: Record<
@@ -66,6 +74,34 @@ const CONFIG_MESSAGES: Record<
     message:
       "Las copias ya no se guardan en vuestro Google Drive. Las que ya estaban allí no se han borrado.",
   },
+  DROPBOX_CONNECTED: {
+    title: "Copias conectadas a vuestro Dropbox",
+    message: "Desde esta noche, la copia diaria se guarda también en Dropbox.",
+  },
+  DROPBOX_CHANGED: {
+    title: "Destino de las copias cambiado",
+    message: "Se ha vuelto a conectar Dropbox, quizá con otra cuenta.",
+  },
+  DROPBOX_DISCONNECTED: {
+    title: "Copias desconectadas de Dropbox",
+    message:
+      "Las copias ya no se guardan en vuestro Dropbox. Las que ya estaban allí no se han borrado.",
+  },
+  S3_CONNECTED: {
+    title: "Copias conectadas a vuestro almacenamiento S3",
+    message:
+      "Desde esta noche, la copia diaria se guarda también en vuestro bucket.",
+  },
+  S3_CHANGED: {
+    title: "Destino de las copias cambiado",
+    message:
+      "Se ha cambiado el bucket o las claves del almacenamiento S3 donde se guardan las copias.",
+  },
+  S3_DISCONNECTED: {
+    title: "Copias desconectadas del almacenamiento S3",
+    message:
+      "Las copias ya no se guardan en vuestro bucket. Las que ya estaban allí no se han borrado.",
+  },
 };
 
 /**
@@ -89,7 +125,13 @@ export class BackupDestinationAlertsService {
   ): Promise<void> {
     const { title, message } = CONFIG_MESSAGES[change];
     await this.audit(tenantId, userId, change);
-    const provider = change.startsWith("DRIVE_") ? "GOOGLE_DRIVE" : "BUNNY";
+    const provider: DestinationProvider = change.startsWith("DRIVE_")
+      ? "GOOGLE_DRIVE"
+      : change.startsWith("DROPBOX_")
+        ? "DROPBOX"
+        : change.startsWith("S3_")
+          ? "S3"
+          : "BUNNY";
     await this.notify(tenantId, provider, title, message, "WARNING", userId);
   }
 

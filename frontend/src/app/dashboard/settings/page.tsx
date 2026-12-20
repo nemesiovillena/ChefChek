@@ -1,12 +1,13 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/auth.context';
 import { useNotification } from '@/components/notification-system';
 import { useRouter } from 'next/navigation';
 import { AI_PROVIDERS, ASSISTANT_KEY_STORE_PROVIDER, OCR_MODELS, getApiKey, getApiKeyForModel, getOcrModel, getProviderForModel, sanitizeApiKey, setApiKey, setOcrModel } from '@/lib/ai-api-keys';
 import { apiClient } from '@/lib/api-client';
-import { Key, Eye, EyeOff, Check, AlertTriangle, Percent, Sparkles, CheckCircle2, MessageSquare } from 'lucide-react';
+import { Key, Eye, EyeOff, Check, AlertTriangle, Percent, ScanText, CheckCircle2, MessageSquare } from 'lucide-react';
 import { ModuleListWidget } from '@/features/modules/components/module-list-widget';
 import { RoleAccessPanel } from './components/role-access-panel';
 import { PersonalPunchAccessPanel } from './components/personal-punch-access-panel';
@@ -27,6 +28,8 @@ import { EtiquetadoConfigSection } from './components/etiquetado-config-section'
 import { ConservationDefaultsSection } from './components/conservation-defaults-section';
 import { SictedConfigSection } from './components/sicted-config-section';
 import { RacionesConfigSection } from './components/raciones-config-section';
+import { LocationsConfigSection } from './components/locations-config-section';
+import { PriceAlertConfigSection } from './components/price-alert-config-section';
 import { SettingsSectionIndex } from './components/settings-section-index';
 import { UserLabelSettings } from './components/user-label-settings';
 
@@ -119,6 +122,7 @@ function FullSettingsPage() {
     setOcrModel(modelId); // cache local
     updateOcrConfig.mutate({ model: modelId, apiKey: getApiKeyForModel(modelId) });
   };
+  const [ocrAdvancedOpen, setOcrAdvancedOpen] = useState(false);
   const selectedOcrModel = OCR_MODELS.find((m) => m.id === ocrModel);
   const ocrModelNeedsApiKey = ocrModel && ocrModel !== 'regex';
   // Hay key si está en localStorage (este navegador) o en el servidor (otro dispositivo).
@@ -178,7 +182,7 @@ function FullSettingsPage() {
   if (!isAuthenticated || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
+        <div className="text-lg">Cargando…</div>
       </div>
     );
   }
@@ -234,20 +238,10 @@ function FullSettingsPage() {
     }
   };
 
-  const handleLanguageChange = async (language: string) => {
-    // In production, save language preference to user/tenant config
-    console.log('Language changed to:', language);
-  };
-
-  const handleCurrencyChange = async (currency: string) => {
-    // In production, save currency preference to tenant config
-    console.log('Currency changed to:', currency);
-  };
-
   if (isLoading || pageLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
+        <div className="text-lg">Cargando…</div>
       </div>
     );
   }
@@ -255,7 +249,7 @@ function FullSettingsPage() {
   return (
     <div className="min-h-screen bg-surface-sunken">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="text-3xl font-bold text-text-strong mb-4">Configuración</h1>
+        <PageHeader title="Configuración" className="mb-4" />
         <SettingsSectionIndex />
 
         {/* Datos del negocio */}
@@ -308,7 +302,7 @@ function FullSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="px-4 py-2 bg-gray-300 text-text-default rounded-md hover:bg-gray-400"
+                  className="px-4 py-2 bg-surface-container-high text-text-default rounded-md hover:bg-surface-container-highest"
                 >
                   Cancelar
                 </button>
@@ -336,8 +330,8 @@ function FullSettingsPage() {
                 <span className="text-text-soft">Estado:</span>
                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
                   config?.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                    ? 'bg-success/15 text-success'
+                    : 'bg-error/15 text-error'
                 }`}>
                   {config?.isActive ? 'Activo' : 'Inactivo'}
                 </span>
@@ -352,51 +346,11 @@ function FullSettingsPage() {
           )}
         </div>
 
-        {/* Idioma */}
-        <div id="idioma" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Idioma</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Idioma por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              defaultValue="es"
-            >
-              <option value="es">Español</option>
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Moneda */}
-        <div id="moneda" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <h2 className="text-xl font-semibold mb-4">Moneda</h2>
-          <div>
-            <label className="block text-sm font-medium text-text-default mb-2">
-              Moneda por defecto
-            </label>
-            <select
-              className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-              onChange={(e) => handleCurrencyChange(e.target.value)}
-              defaultValue="EUR"
-            >
-              <option value="EUR">EUR (€)</option>
-              <option value="USD">USD ($)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CHF">CHF (Fr)</option>
-            </select>
-          </div>
-        </div>
-
         {/* Costeo de Recetas */}
         <div id="costeo" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
           <div className="flex items-center gap-2 mb-4">
             <Percent className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Costeo de Recetas</h2>
+            <h2 className="text-xl font-semibold">Costeo de recetas</h2>
           </div>
           <p className="text-sm text-text-muted mb-4">
             Coste objetivo máximo aplicado por defecto al escandallo de las recetas, y multiplicador usado para calcular el PVP teórico (coste × multiplicador).
@@ -406,6 +360,10 @@ function FullSettingsPage() {
             initialTargetCostPercentage={costingConfig?.targetCostPercentage ?? 30}
             initialTheoreticalPriceMultiplier={costingConfig?.theoreticalPriceMultiplier ?? 4}
           />
+        </div>
+
+        <div id="avisos-precio" className="scroll-mt-40">
+          <PriceAlertConfigSection />
         </div>
 
         <div id="etiquetas" className="scroll-mt-40">
@@ -424,50 +382,93 @@ function FullSettingsPage() {
           <RacionesConfigSection />
         </div>
 
-        {/* Motor de extracción (OCR de albaranes) */}
+        <div id="locales" className="scroll-mt-40">
+          <LocationsConfigSection />
+        </div>
+
+        {/* Lectura de albaranes: básica (sin IA) o con IA; el modelo concreto va plegado en «Avanzado». */}
         <div id="ocr" className="scroll-mt-40 bg-surface-raised shadow rounded-lg mb-6 p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Motor de extracción</h2>
+          <div className="flex items-center gap-2 mb-2">
+            <ScanText className="h-5 w-5 text-primary" strokeWidth={1.5} aria-hidden />
+            <h2 className="text-xl font-semibold">Lectura de albaranes</h2>
           </div>
-          <p className="text-sm text-text-muted mb-4">
-            Modelo IA usado para extraer los productos al subir un albarán.
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
-            {OCR_MODELS.map((model) => (
-              <button
-                key={model.id}
-                type="button"
-                onClick={() => handleOcrModelChange(model.id)}
-                className={`p-2 rounded-lg border text-left transition-colors ${
-                  ocrModel === model.id
-                    ? 'border-primary bg-surface-subtle ring-1 ring-primary'
-                    : 'border-line-soft hover:border-primary/60'
-                }`}
-              >
-                <div className="text-xs font-medium text-text-strong truncate">{model.name}</div>
-                <div className="text-[11px] text-text-muted">{model.cost}/img</div>
-              </button>
-            ))}
+          <p className="text-sm text-text-muted mb-4">Cómo lee ChefChek las fotos de albaranes que subes.</p>
+          <div role="radiogroup" aria-label="Lectura de albaranes" className="grid gap-2 sm:grid-cols-2">
+            {[
+              { ai: false, title: 'Básica, sin IA', text: 'Gratis. Lee el texto tal cual y puede dejar líneas sin reconocer.' },
+              { ai: true, title: 'Con IA', text: 'Reconoce artículos, cantidades y precios. Cuesta céntimos por albarán y necesita la clave del servicio de IA.' },
+            ].map((opt) => {
+              const selected = opt.ai === Boolean(ocrModelNeedsApiKey);
+              return (
+                <button
+                  key={opt.title}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    if (!opt.ai) handleOcrModelChange('regex');
+                    else if (!ocrModelNeedsApiKey) setOcrAdvancedOpen(true);
+                  }}
+                  className={`min-h-[44px] rounded-lg border p-3 text-left transition-colors cursor-pointer ${
+                    selected ? 'border-primary bg-surface-subtle ring-1 ring-primary' : 'border-line-soft hover:border-primary/60'
+                  }`}
+                >
+                  <div className="text-sm font-semibold text-text-strong">{opt.title}</div>
+                  <div className="mt-1 text-sm text-text-muted">{opt.text}</div>
+                </button>
+              );
+            })}
           </div>
-          {selectedOcrModel && (
-            <p className="text-xs text-text-muted mt-3">{selectedOcrModel.desc}</p>
-          )}
           {ocrModelNeedsApiKey && (
-            <p className="text-xs mt-1 flex items-center gap-1">
+            <p className="text-sm mt-3 flex items-center gap-1.5">
               {ocrModelHasApiKey ? (
-                <span className="text-green-600 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  API Key configurada
+                <span className="text-success flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  Funcionando con {selectedOcrModel?.name ?? ocrModel}
                 </span>
               ) : (
-                <span className="text-amber-600 flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" />
-                  Configura la clave en Claves API, más abajo
+                <span className="text-warning flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  Falta la clave: añádela en «Claves de IA», más abajo
                 </span>
               )}
             </p>
           )}
+          <details
+            className="mt-4 rounded-lg border border-line-soft"
+            open={ocrAdvancedOpen}
+            onToggle={(e) => setOcrAdvancedOpen(e.currentTarget.open)}
+          >
+            <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-text-strong">
+              Avanzado: modelo de IA
+            </summary>
+            <div className="px-3 pb-3">
+              {!ocrModelNeedsApiKey && (
+                <p className="mb-3 text-sm text-text-muted">Para leer con IA, elige un modelo.</p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {OCR_MODELS.filter((m) => m.id !== 'regex').map((model) => (
+                  <button
+                    key={model.id}
+                    type="button"
+                    aria-pressed={ocrModel === model.id}
+                    onClick={() => handleOcrModelChange(model.id)}
+                    className={`min-h-[44px] p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                      ocrModel === model.id
+                        ? 'border-primary bg-surface-subtle ring-1 ring-primary'
+                        : 'border-line-soft hover:border-primary/60'
+                    }`}
+                  >
+                    <div className="text-xs font-medium text-text-strong truncate">{model.name}</div>
+                    <div className="text-xs text-text-muted">{model.cost} por albarán</div>
+                  </button>
+                ))}
+              </div>
+              {selectedOcrModel && ocrModelNeedsApiKey && (
+                <p className="text-xs text-text-muted mt-3">{selectedOcrModel.desc}</p>
+              )}
+            </div>
+          </details>
         </div>
 
         {/* SMTP para envío de pedidos (módulo Compras) */}
@@ -480,7 +481,7 @@ function FullSettingsPage() {
           <MailInboxConfigSection />
         </div>
 
-        {/* Asistente IA "Chefchek" */}
+        {/* Asistente IA "ChefChek" */}
         <div id="asistente" className="scroll-mt-40 mb-6">
           <AiAssistantConfigSection />
         </div>
@@ -505,15 +506,16 @@ function FullSettingsPage() {
           />
         </div>
 
-        {/* Claves API */}
-        <div id="claves-api" className="scroll-mt-40 bg-surface-raised shadow rounded-lg p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Key className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Claves API</h2>
-          </div>
-          <p className="text-sm text-text-muted mb-6">
+        {/* Claves de los servicios de IA: configuración técnica, plegada por defecto. */}
+        <details id="claves-api" className="scroll-mt-40 bg-surface-raised shadow rounded-lg p-6">
+          <summary className="flex min-h-[44px] cursor-pointer items-center gap-2">
+            <Key className="h-5 w-5 text-primary" strokeWidth={1.5} aria-hidden />
+            <h2 className="text-xl font-semibold">Claves de IA</h2>
+            <span className="text-sm font-normal text-text-muted">(avanzado)</span>
+          </summary>
+          <p className="text-sm text-text-muted mb-6 mt-4">
             Configura las claves API de los proveedores de IA para la extracción de datos de albaranes
-            y el asistente Chefchek. La clave del motor de extracción seleccionado se guarda en el
+            y el asistente ChefChek. La clave del motor de extracción seleccionado se guarda en el
             servidor (cifrada) y se comparte entre todos tus dispositivos; el resto quedan solo en
             este navegador.
           </p>
@@ -533,11 +535,11 @@ function FullSettingsPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-text-strong">{provider.name}</span>
                       {hasKey ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">
                           <Check className="h-3 w-3" /> Configurada
                         </span>
                       ) : hasServerKey ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success ring-1 ring-inset ring-success/40">
                           <CheckCircle2 className="h-3 w-3" /> Guardada en el servidor
                         </span>
                       ) : (
@@ -576,7 +578,7 @@ function FullSettingsPage() {
                       <button
                         type="button"
                         onClick={() => toggleShowKey(provider.id)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-text-soft"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-soft"
                       >
                         {isShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -599,7 +601,7 @@ function FullSettingsPage() {
                           handleApiKeyChange(provider.id, '');
                           handleApiKeySave(provider.id);
                         }}
-                        className="px-3 py-2 border border-red-300 text-red-600 rounded-md text-sm hover:bg-red-50"
+                        className="px-3 py-2 border border-error/50 text-error rounded-md text-sm hover:bg-error/10"
                       >
                         Eliminar
                       </button>
@@ -609,7 +611,7 @@ function FullSettingsPage() {
               );
             })}
           </div>
-        </div>
+        </details>
 
         {/* Module Configuration */}
         <div id="modulos" className="scroll-mt-40 mt-6">

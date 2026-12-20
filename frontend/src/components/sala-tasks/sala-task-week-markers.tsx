@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { salaTaskDayLabel, type SalaTask } from '@/hooks/use-sala-tasks';
+import { SALA_MEAL_SERVICE_LABELS, salaTaskDayLabel, type SalaTask } from '@/hooks/use-sala-tasks';
 
 /** «HOY», «MAÑANA», «JUEVES»… para esta semana y la que viene (lunes a domingo); nada para el resto. */
 export function SalaTaskDayChip({ task }: { task: SalaTask }) {
@@ -11,6 +11,16 @@ export function SalaTaskDayChip({ task }: { task: SalaTask }) {
   return (
     <span className="font-label-sm text-label-sm font-bold uppercase tracking-wide bg-primary text-primary-foreground rounded px-1.5 py-px whitespace-nowrap">
       {label}
+    </span>
+  );
+}
+
+/** «MEDIODÍA» o «NOCHE» en el mismo recuadro que el día; nada si no tiene servicio. */
+export function SalaTaskServiceChip({ task, className = '' }: { task: SalaTask; className?: string }) {
+  if (!task.mealService) return null;
+  return (
+    <span className={`font-label-sm text-label-sm font-bold uppercase tracking-wide bg-primary text-primary-foreground rounded px-1.5 py-px whitespace-nowrap ${className}`}>
+      {SALA_MEAL_SERVICE_LABELS[task.mealService]}
     </span>
   );
 }

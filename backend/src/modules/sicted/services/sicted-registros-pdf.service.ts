@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { PrismaService } from "../../../common/services/prisma.service";
 import {
   frequencyOfPeriodKey,
@@ -61,7 +61,7 @@ export class SictedRegistrosPdfService {
     });
 
     const fingerprint = this.fingerprint(template.name, monthKey, runs, items);
-    const doc = new PDFDocument({ size: A4_LANDSCAPE, margin: MARGIN });
+    const doc = createPdfDocument({ size: A4_LANDSCAPE, margin: MARGIN });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
 
@@ -81,11 +81,11 @@ export class SictedRegistrosPdfService {
     monthKey: string,
   ): void {
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(14)
       .text(`Registro de limpieza/revisión: ${name}`, { align: "left" });
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(9)
       .text(`Área: ${area}  ·  Periodo: ${monthKey}`);
     doc.moveDown(0.5);
@@ -102,6 +102,7 @@ export class SictedRegistrosPdfService {
         itemId: string;
         outcome: string | null;
         value: number | null;
+        keptDefaultValue: boolean | null;
         reason: string | null;
         observation: string | null;
         performedByName: string;
@@ -113,7 +114,7 @@ export class SictedRegistrosPdfService {
     const obsColW = 90;
     if (runs.length === 0) {
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(9)
         .text("No hay ninguna hoja de este registro en el periodo.");
       doc.moveDown(0.5);
@@ -133,7 +134,7 @@ export class SictedRegistrosPdfService {
     let y = doc.y + 4;
     const startX = MARGIN;
 
-    doc.font("Helvetica-Bold").fontSize(7);
+    doc.font(PDF_FONT.bold).fontSize(7);
     doc.text("Elemento", startX, y, { width: labelColW });
     runs.forEach((run, i) => {
       const dayLabel =
@@ -155,7 +156,7 @@ export class SictedRegistrosPdfService {
       .stroke();
 
     for (const item of items) {
-      doc.font("Helvetica").fontSize(6.5);
+      doc.font(PDF_FONT.regular).fontSize(6.5);
       doc.text(item.label, startX, y, {
         width: labelColW,
         height: rowH,
@@ -167,10 +168,15 @@ export class SictedRegistrosPdfService {
         const cellX = startX + labelColW + i * dayColW;
         if (entry) {
           const ok = entry.outcome === "DONE" || entry.outcome === "OK";
-          // "OK"/"NO" en vez de ✓/✗: la fuente Helvetica estándar (WinAnsi) no
-          // tiene esos glifos — salían como carácter roto en el PDF impreso.
+          // "OK"/"NO" en vez de ✓/✗: no todas las fuentes traen esos glifos
+          // y salían como carácter roto en el PDF impreso.
+          // «*»: se guardó el valor habitual de la hoja sin cambiarlo.
           const mark =
-            entry.value !== null ? String(entry.value) : ok ? "OK" : "NO";
+            entry.value !== null
+              ? `${entry.value}${entry.keptDefaultValue ? "*" : ""}`
+              : ok
+                ? "OK"
+                : "NO";
           doc.text(mark, cellX, y, { width: dayColW, align: "center" });
           const note = entry.reason || entry.observation;
           if (note) {
@@ -201,10 +207,10 @@ export class SictedRegistrosPdfService {
 
     y += 6;
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(6.5)
       .text("Fecha de realización", startX, y, { width: labelColW });
-    doc.font("Helvetica").fontSize(allDaily ? 5.5 : 6.5);
+    doc.font(PDF_FONT.regular).fontSize(allDaily ? 5.5 : 6.5);
     runs.forEach((run, i) => {
       doc.text(
         this.performedOn(run.entries),
@@ -218,7 +224,7 @@ export class SictedRegistrosPdfService {
     });
     y += rowH;
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(6.5)
       .text("Validado por (supervisor)", startX, y, { width: labelColW });
     runs.forEach((run, i) => {
@@ -235,10 +241,10 @@ export class SictedRegistrosPdfService {
     doc.x = startX;
     doc.y = y + rowH + 4;
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(6)
       .text(
-        "Leyenda: OK hecho/bien · NO no realizado/mal · — sin marcar · número = medición · Fecha de realización = día de la última marca",
+        "Leyenda: OK hecho/bien · NO no realizado/mal · — sin marcar · número = medición · * = valor habitual guardado sin cambiar · Fecha de realización = día de la última marca",
       );
   }
 
@@ -249,7 +255,7 @@ export class SictedRegistrosPdfService {
   ): void {
     doc.moveDown(1);
     doc
-      .font("Helvetica")
+      .font(PDF_FONT.regular)
       .fontSize(6)
       .fillColor("#666")
       .text(

@@ -131,7 +131,7 @@ export function CategoriesManagementModal({ isOpen, onClose, context }: Props) {
             </p>
 
             {isLoading ? (
-              <p className="text-center py-8">Cargando...</p>
+              <p className="text-center py-8">Cargando…</p>
             ) : (
               <div className="border rounded-lg p-4 bg-surface-raised">
                 <CategoryTreeView

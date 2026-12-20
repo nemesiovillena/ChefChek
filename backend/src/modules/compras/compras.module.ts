@@ -12,11 +12,14 @@ import { OrderReconciliationService } from "./services/order-reconciliation.serv
 import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
 import { OfferResolutionService } from "./services/offer-resolution.service";
+import { CheaperSupplierService } from "./services/cheaper-supplier.service";
+import { DoubtfulOfferFormatAlertService } from "./services/doubtful-offer-format-alert.service";
 import { CatalogImportService } from "./services/catalog-import.service";
 import { CatalogComparisonService } from "./services/catalog-comparison.service";
 import { PurchaseScheduleService } from "./services/purchase-schedule.service";
 import { PurchaseAnalyticsService } from "./services/purchase-analytics.service";
 import { StalePartialOrderAlertService } from "./services/stale-partial-order-alert.service";
+import { PurchaseOrderIncidentService } from "./services/purchase-order-incident.service";
 import { LineMatchingService } from "../albaranes/services/line-matching.service";
 import { PrismaModule } from "../../common/services/prisma.module";
 import { AuthModule } from "../auth/auth.module";
@@ -55,6 +58,8 @@ import { OcrModule } from "../ocr/ocr.module";
     InvoiceService,
     PriceAgreementService,
     OfferResolutionService,
+    CheaperSupplierService,
+    DoubtfulOfferFormatAlertService,
     // Reutilizada de AlbaranesModule (mismo algoritmo de matching, sin
     // importar el módulo entero: AlbaranesModule ya importa ComprasModule y
     // eso crearía un ciclo).
@@ -64,6 +69,7 @@ import { OcrModule } from "../ocr/ocr.module";
     PurchaseScheduleService,
     PurchaseAnalyticsService,
     StalePartialOrderAlertService,
+    PurchaseOrderIncidentService,
   ],
   exports: [
     LocationsService,

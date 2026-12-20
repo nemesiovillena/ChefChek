@@ -44,7 +44,7 @@ export default function BackupsPage() {
   if (!isAuthenticated || isLoading || !canManage) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando copias de seguridad...
+        Cargando copias de seguridad…
       </div>
     );
   }
@@ -95,7 +95,7 @@ export default function BackupsPage() {
         <div>
           <h1 className="flex items-center gap-2 font-display text-3xl tracking-tight text-[var(--on-surface)]">
             <DatabaseBackup className="h-7 w-7 text-primary " />
-            Copias de Seguridad
+            Copias de seguridad
           </h1>
           <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
             Exporta e importa los datos de {user?.role === 'SUPERADMIN' ? 'todo el ecosistema' : 'tu organización'}. Las restauraciones crean siempre una copia previa automática por seguridad.
@@ -139,6 +139,10 @@ export default function BackupsPage() {
         </div>
       )}
 
+      <h2 className="mb-1 text-lg font-semibold text-[var(--on-surface)]">Copias manuales</h2>
+      <p className="mb-3 text-sm text-[var(--on-surface-variant)]">
+        Las que creas con «Crear copia» y las que se guardan solas antes de restaurar.
+      </p>
       <BackupList
         baseUrl={baseUrl}
         backups={list}

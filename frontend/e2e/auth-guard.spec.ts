@@ -9,6 +9,6 @@ test("unauthenticated /dashboard redirects to /login", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/login/);
   await expect(
-    page.getByRole("heading", { name: "Iniciar Sesión" }),
+    page.getByRole("heading", { name: "Iniciar sesión" }),
   ).toBeVisible();
 });

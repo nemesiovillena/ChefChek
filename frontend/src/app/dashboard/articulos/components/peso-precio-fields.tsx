@@ -40,7 +40,7 @@ interface PesoPrecioFieldsProps {
 const UNIT_LABELS: Record<string, { size: string; sizePlaceholder: string; total: string }> = {
   kg: { size: 'Kilos por unidad', sizePlaceholder: 'Ej: 25', total: 'kg' },
   L:  { size: 'Litros por unidad', sizePlaceholder: 'Ej: 1.5', total: 'L' },
-  und: { size: '', sizePlaceholder: '', total: 'und' },
+  und: { size: 'Cantidad por unidad', sizePlaceholder: '1', total: 'und' },
 };
 
 
@@ -48,8 +48,11 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
   const update = (field: string, value: string) => {
     const updates: Record<string, string> = { [field]: value };
 
-    // When referenceUnit changes to "und", hide referenceUnitSize and force to 1
-    if (field === 'referenceUnit' && value === 'und') {
+    // Al pasar a unidades el campo «Cantidad por unidad» se oculta: se pone a 1
+    // para que no quede escondido el tamaño anterior (0,75 de litros → precio
+    // por botella dividido entre 0,75). El selector envía el símbolo guardado
+    // en la BD («unidad»), no «und»: por eso se normaliza.
+    if (field === 'referenceUnit' && normalizeUnitSymbol(value) === 'und') {
       updates.referenceUnitSize = '1';
     }
     setFormData({ ...formData, ...updates });
@@ -82,6 +85,9 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
     total: formData.referenceUnit || 'unidad',
   };
   const isUnd = unitLabelKey === 'und';
+  // En unidades el tamaño debe ser 1. Si un artículo guardado trae otro valor,
+  // se enseña el campo para que se vea y se pueda corregir en vez de esconderlo.
+  const showSizeField = !isUnd || Math.abs(referenceUnitSize - 1) > 0.0005;
 
   // Etiquetas del selector de base: "por unidad/kilo/litro" vs "por Caja".
   const unitNoun =
@@ -135,8 +141,8 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* referenceUnitSize field — hidden when referenceUnit is "und" */}
-        {!isUnd && (
+        {/* Cantidad por unidad: oculta en unidades salvo que no valga 1 */}
+        {showSizeField && (
           <div>
             <label className="block text-sm font-medium text-text-default mb-1">{unitLabels.size}</label>
             <input
@@ -146,8 +152,14 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
               value={formData.referenceUnitSize}
               onChange={(e) => update('referenceUnitSize', e.target.value)}
               placeholder={unitLabels.sizePlaceholder}
+              aria-describedby={isUnd ? 'cantidad-por-unidad-aviso' : undefined}
               className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
             />
+            {isUnd && (
+              <p id="cantidad-por-unidad-aviso" className="mt-1 text-xs text-warning">
+                Al contar por unidades debería ser 1.
+              </p>
+            )}
           </div>
         )}
         <div>
@@ -205,7 +217,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           )}
         </div>
         <div>
-          <label className="block text-sm font-medium text-text-default mb-1">% Descuento <span className="text-gray-400">(opcional)</span></label>
+          <label className="block text-sm font-medium text-text-default mb-1">% Descuento <span className="text-text-muted">(opcional)</span></label>
           <input
             type="number"
             step="any"
@@ -272,7 +284,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-text-default mb-1">Marca <span className="text-gray-400">(opcional)</span></label>
+          <label className="block text-sm font-medium text-text-default mb-1">Marca <span className="text-text-muted">(opcional)</span></label>
           <input
             type="text"
             value={formData.brand}

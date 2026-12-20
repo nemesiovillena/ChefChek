@@ -18,7 +18,7 @@ import {
   GenerateSheetDto,
   GenerateBatchDto,
 } from "./dto/technical-sheets.dto";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../common/pdf/pdf-document";
 import * as fs from "fs";
 import * as path from "path";
 import { euAllergenName } from "../../common/constants/eu-allergens";
@@ -362,7 +362,7 @@ export class TechnicalSheetsService {
     template: any,
     options: GenerateSheetDto,
   ): Promise<Buffer> {
-    const doc = new PDFDocument({
+    const doc = createPdfDocument({
       size: options.format === "LETTER" ? [612, 792] : [595.28, 841.89],
       margins: { top: 36, bottom: 36, left: 40, right: 40 },
     });
@@ -443,11 +443,11 @@ export class TechnicalSheetsService {
     styles: any,
     recipeCardOnly?: boolean,
   ): void {
-    doc.fontSize(styles.headerFontSize || 18).font("Helvetica-Bold");
+    doc.fontSize(styles.headerFontSize || 18).font(PDF_FONT.bold);
     doc.text(recipeCardOnly ? "RECETA" : "FICHA TÉCNICA", { align: "center" });
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
-    doc.fontSize(20).font("Helvetica-Bold");
+    doc.fontSize(20).font(PDF_FONT.bold);
     doc.text(recipe.name, { align: "center" });
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
@@ -455,7 +455,7 @@ export class TechnicalSheetsService {
     // (izquierda, con su etiqueta); solo la "Receta" de cocina, que no tiene
     // esa sección, las mantiene aquí bajo el título.
     if (recipeCardOnly && recipe.description) {
-      doc.fontSize(this.bodyFontSize(styles)).font("Helvetica");
+      doc.fontSize(this.bodyFontSize(styles)).font(PDF_FONT.regular);
       doc.text(recipe.description, { align: "center" });
       doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
     }
@@ -467,11 +467,11 @@ export class TechnicalSheetsService {
     template: any,
     styles: any,
   ): void {
-    doc.fontSize(16).font("Helvetica-Bold");
+    doc.fontSize(16).font(PDF_FONT.bold);
     doc.text("INFORMACIÓN GENERAL");
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
-    doc.fontSize(this.bodyFontSize(styles)).font("Helvetica");
+    doc.fontSize(this.bodyFontSize(styles)).font(PDF_FONT.regular);
 
     // Código: solo si la receta tiene uno asignado; no hay valor "N/A" que mostrar.
     const info: Array<[string, string | number]> = [];
@@ -513,10 +513,10 @@ export class TechnicalSheetsService {
     const left = doc.page.margins.left;
     info.forEach(([label, value]) => {
       const y = doc.y;
-      doc.font("Helvetica-Bold").text(String(label), left, y, {
+      doc.font(PDF_FONT.bold).text(String(label), left, y, {
         width: labelWidth,
       });
-      doc.font("Helvetica").text(String(value), left + labelWidth, y);
+      doc.font(PDF_FONT.regular).text(String(value), left + labelWidth, y);
       doc.moveDown(0.3);
     });
 
@@ -531,11 +531,11 @@ export class TechnicalSheetsService {
     styles: any,
     options: GenerateSheetDto,
   ): void {
-    doc.fontSize(16).font("Helvetica-Bold");
+    doc.fontSize(16).font(PDF_FONT.bold);
     doc.text("INGREDIENTES");
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
-    doc.fontSize(this.bodyFontSize(styles)).font("Helvetica");
+    doc.fontSize(this.bodyFontSize(styles)).font(PDF_FONT.regular);
 
     let totalCost = 0;
     let index = 0;
@@ -626,9 +626,9 @@ export class TechnicalSheetsService {
 
     if (options.includeCosts) {
       doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
-      doc.font("Helvetica-Bold");
+      doc.font(PDF_FONT.bold);
       doc.text(`Costo Total: ${this.formatEuro(totalCost)}`);
-      doc.font("Helvetica");
+      doc.font(PDF_FONT.regular);
     }
 
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
@@ -640,11 +640,11 @@ export class TechnicalSheetsService {
     template: any,
     styles: any,
   ): void {
-    doc.fontSize(16).font("Helvetica-Bold");
+    doc.fontSize(16).font(PDF_FONT.bold);
     doc.text("ELABORACIÓN");
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
-    doc.fontSize(this.bodyFontSize(styles)).font("Helvetica");
+    doc.fontSize(this.bodyFontSize(styles)).font(PDF_FONT.regular);
 
     const steps = this.parsePreparationSteps(recipe.elaboration);
     steps.forEach((step, index) => {
@@ -693,11 +693,11 @@ export class TechnicalSheetsService {
     },
     styles: any,
   ): void {
-    doc.fontSize(16).font("Helvetica-Bold");
+    doc.fontSize(16).font(PDF_FONT.bold);
     doc.text("INFORMACIÓN NUTRICIONAL (Estimada)");
     doc.moveDown(TechnicalSheetsService.COMPACT_LINE_GAP);
 
-    doc.fontSize(this.bodyFontSize(styles)).font("Helvetica");
+    doc.fontSize(this.bodyFontSize(styles)).font(PDF_FONT.regular);
 
     const info = [
       [`Energía:`, `${nutrition.calories || 0} kcal`],
@@ -712,10 +712,10 @@ export class TechnicalSheetsService {
     const left = doc.page.margins.left;
     info.forEach(([label, value]) => {
       const y = doc.y;
-      doc.font("Helvetica-Bold").text(String(label), left, y, {
+      doc.font(PDF_FONT.bold).text(String(label), left, y, {
         width: labelWidth,
       });
-      doc.font("Helvetica").text(String(value), left + labelWidth, y);
+      doc.font(PDF_FONT.regular).text(String(value), left + labelWidth, y);
       doc.moveDown(0.3);
     });
 
@@ -729,7 +729,9 @@ export class TechnicalSheetsService {
     styles: any,
     options: GenerateSheetDto,
   ): void {
-    doc.fontSize(TechnicalSheetsService.MIN_BODY_FONT_SIZE).font("Helvetica");
+    doc
+      .fontSize(TechnicalSheetsService.MIN_BODY_FONT_SIZE)
+      .font(PDF_FONT.regular);
 
     if (options.branding?.companyName) {
       doc.text(options.branding.companyName, { align: "center" });
@@ -833,7 +835,7 @@ export class TechnicalSheetsService {
     return {
       primaryColor: "#1f2937",
       secondaryColor: "#6b7280",
-      fontFamily: "Helvetica",
+      fontFamily: PDF_FONT.regular,
       fontSize: 12,
       headerFontSize: 18,
       lineWidth: 1,

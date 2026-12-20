@@ -15,6 +15,7 @@ import {
   ResolveAlertDto,
   AlertsQueryDto,
 } from "./dto/dashboard.dto";
+import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 @Injectable()
 export class DashboardService {
@@ -81,7 +82,7 @@ export class DashboardService {
     // Stock bajo - productos con quantity <= minimumStock en algún almacén
     // (un artículo cuenta una vez aunque esté bajo en varios almacenes)
     const stocks = await this.prisma.stock.findMany({
-      where: { tenantId },
+      where: { tenantId, state: STOCK_RAW },
       select: { productId: true, quantity: true, minimumStock: true },
     });
     const lowStockCount = new Set(

@@ -11,11 +11,15 @@ export interface MermasFormData {
   grossWeight: string;
   netWeight: string;
   wastePercentage: string;
+  /** «Puede guardarse limpio»: además del stock sucio lleva stock limpio. */
+  storedClean: boolean;
 }
 
 interface TabMermasProps {
   formData: MermasFormData;
   setFormData: (data: MermasFormData) => void;
+  /** Queda stock limpio: no se puede quitar la marca hasta dejarlo a 0. */
+  hasCleanStock?: boolean;
 }
 
 /**
@@ -26,8 +30,8 @@ interface TabMermasProps {
  * Merma queda editable; en cuanto Peso Bruto y Peso Neto están rellenos, pasa
  * a mostrar (no-editable) la merma real calculada, que manda sobre la manual.
  */
-export default function TabMermas({ formData, setFormData }: TabMermasProps) {
-  const update = (field: keyof MermasFormData, value: string) => {
+export default function TabMermas({ formData, setFormData, hasCleanStock }: TabMermasProps) {
+  const update = (field: Exclude<keyof MermasFormData, 'storedClean'>, value: string) => {
     setFormData({ ...formData, [field]: value });
   };
 
@@ -127,6 +131,29 @@ export default function TabMermas({ formData, setFormData }: TabMermasProps) {
           </div>
         </div>
       )}
+
+      {/* Sin merma no hay limpio que distinguir; marcado y con stock limpio, no
+          se puede quitar (ese stock se quedaría sin enseñar ni valorar). */}
+      <div className="flex items-start gap-3 p-3 bg-surface-sunken rounded-lg">
+        <input
+          type="checkbox"
+          id="storedClean"
+          checked={formData.storedClean}
+          disabled={formData.storedClean ? hasCleanStock : !hasAnyYieldInfo}
+          onChange={(e) => setFormData({ ...formData, storedClean: e.target.checked })}
+          className="mt-0.5 h-4 w-4 text-primary border-line rounded focus:ring-ring disabled:opacity-50"
+        />
+        <label htmlFor="storedClean" className="text-sm text-text-default">
+          Puede guardarse limpio
+          <span className="block text-xs text-text-muted">
+            {formData.storedClean && hasCleanStock
+              ? 'Hay stock limpio de este artículo: déjalo a 0 antes de quitar la marca.'
+              : hasAnyYieldInfo
+                ? 'Además del stock sucio (como se compra) tendrá stock limpio, ya sin la merma. No obliga a limpiarlo antes de guardarlo.'
+                : 'Indica antes la merma: el limpio es lo que queda al quitarla.'}
+          </span>
+        </label>
+      </div>
     </div>
   );
 }

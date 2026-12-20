@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useState, type FormEvent } from 'react';
 import { Loader2, Paperclip, Save } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
@@ -76,7 +77,7 @@ export function SictedMaintenanceRecordForm({ planId, onSaved, onCancel }: Sicte
       />
       <label className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--outline-variant)] px-3 text-sm text-[var(--on-surface-variant)]">
         <Paperclip className="h-4 w-4 shrink-0" />
-        {files.length > 0 ? `${files.length} adjunto(s) elegido(s)` : 'Adjuntar certificado (PDF, foto)…'}
+        {files.length > 0 ? plural(files.length, 'adjunto elegido', 'adjuntos elegidos') : 'Adjuntar certificado (PDF, foto)…'}
         <input
           type="file"
           multiple

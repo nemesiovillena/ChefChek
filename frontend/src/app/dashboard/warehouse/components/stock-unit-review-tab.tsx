@@ -34,7 +34,7 @@ export default function StockUnitReviewTab() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-2xl font-bold">Revisar unidades</h2>
+        <h2 className="text-lg font-semibold text-text-strong">Revisar unidades</h2>
         <p className="mt-1 text-sm text-text-muted">
           El stock se guarda en la unidad de las recetas (kilos, litros o unidades). Estos artículos recibieron
           cantidades en otra unidad. Cada cambio queda apuntado en Movimientos con la cantidad de antes.
@@ -169,7 +169,7 @@ function ReviewCard({
         })}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-error">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button onClick={handleConfirm} disabled={!ready || saving}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

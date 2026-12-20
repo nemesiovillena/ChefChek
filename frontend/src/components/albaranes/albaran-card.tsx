@@ -2,126 +2,45 @@
 
 import Link from 'next/link';
 import { AlbaranStatusBadge } from './albaran-status-badge';
-import { deleteAlbaran, type Albaran } from '@/lib/api-albaran';
-import { useNotification } from '@/components/notification-system';
-import { useConfirm } from '@/contexts/confirm.context';
-import { FileText, Building2, Calendar, Euro, Layers, Trash2 } from 'lucide-react';
+import { AlbaranRowActions } from './albaran-row-actions';
+import type { Albaran } from '@/lib/api-albaran';
+import { supplierAlbaranNumber } from '@/lib/albaran-display-number';
+import { formatAlbaranDate, formatEuros } from '@/lib/albaran-list-format';
 
 interface AlbaranCardProps {
   albaran: Albaran;
   onDelete?: (id: string) => void;
 }
 
+/**
+ * Tarjeta del listado en móvil y tablet. Toda la tarjeta abre el albarán (el
+ * enlace se estira con after:inset-0) y el menú «⋯» queda por encima, fuera
+ * del enlace.
+ */
 export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
-  // El backend rechaza borrar albaranes confirmados/archivados (stock ya asentado)
-  const canDelete = albaran.status === 'PENDIENTE' || albaran.status === 'REVISADO';
-  const addNotification = useNotification();
-  const confirm = useConfirm();
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(amount);
-  };
-
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Prevent navigation from Link
-    e.stopPropagation();
-    const number = albaran.albaranNumber || albaran.internalNumber || '';
-    const ok = await confirm({
-      title: 'Eliminar albarán',
-      description: number
-        ? `¿Estás seguro de eliminar el albarán ${number}? Esta acción no se puede deshacer.`
-        : '¿Estás seguro de eliminar este albarán? Esta acción no se puede deshacer.',
-      confirmText: 'Eliminar',
-      variant: 'destructive',
-    });
-    if (!ok) return;
-    try {
-      await deleteAlbaran(albaran.id);
-      onDelete?.(albaran.id);
-    } catch (err) {
-      addNotification({
-        type: 'error',
-        title: 'No se pudo eliminar',
-        message: err instanceof Error ? err.message : 'Error al eliminar albarán',
-      });
-    }
-  };
-
+  const number = supplierAlbaranNumber(albaran.albaranNumber) || 'Sin número';
   return (
-    <Link href={`/dashboard/albaranes/${albaran.id}`} className="block min-w-0">
-      <div className="bg-surface-raised rounded-xl border border-line-soft shadow-sm hover:shadow-md transition-shadow duration-200 p-5 cursor-pointer group relative">
-        {/* min-w-0 + truncate: un número de albarán largo empujaba el estado y
-            la papelera fuera de la tarjeta en móvil */}
-        <div className="flex items-start justify-between gap-2 mb-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="w-10 h-10 shrink-0 rounded-lg bg-secondary-container/50 flex items-center justify-center">
-              <FileText className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="truncate font-semibold text-text-strong">
-                {albaran.albaranNumber || 'Sin número'}
-              </h3>
-              {albaran.internalNumber && (
-                <p className="text-xs text-text-muted">Ref: {albaran.internalNumber}</p>
-              )}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <AlbaranStatusBadge status={albaran.status} />
-            {canDelete ? (
-              <button
-                onClick={handleDelete}
-                className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-red-50 text-gray-400 hover:text-red-500"
-                title="Eliminar albarán"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            ) : (
-              // No borrable: el stock ya está asentado (CONFIRMADO/ARCHIVADO).
-              // Se muestra deshabilitado con tooltip en vez de oculto, para que se entienda por qué.
-              <button
-                type="button"
-                disabled
-                title="No se puede eliminar: el stock ya está asentado (albarán confirmado o archivado)"
-                className="p-1 rounded-md text-gray-300 cursor-not-allowed"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-2 text-sm text-text-soft">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-gray-400" />
-            <span>{albaran.supplier?.name || 'Proveedor desconocido'}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-gray-400" />
-            <span>{formatDate(albaran.date)}</span>
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-            <div className="flex items-center gap-2">
-              <Euro className="h-4 w-4 text-gray-400" />
-              <span className="font-semibold text-text-strong">{formatCurrency(albaran.total)}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-gray-400" />
-              <span>{albaran._count?.lines || 0} líneas</span>
-            </div>
-          </div>
-        </div>
+    <div className="relative flex flex-col gap-2 rounded-xl border border-line-soft bg-surface-raised py-3 pl-4 pr-2 transition-colors hover:border-line has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+      {/* min-w-0 + truncate: un número largo no empuja el estado ni el menú fuera */}
+      <div className="flex items-center gap-2">
+        <Link
+          href={`/dashboard/albaranes/${albaran.id}`}
+          className="min-w-0 flex-1 truncate font-semibold text-text-strong outline-none after:absolute after:inset-0 after:rounded-xl"
+        >
+          {number}
+        </Link>
+        <AlbaranStatusBadge status={albaran.status} />
+        <AlbaranRowActions albaran={albaran} onDeleted={onDelete} />
       </div>
-    </Link>
+      <p className={`pr-2 text-sm ${albaran.supplier ? 'text-text-soft' : 'text-warning'}`}>
+        {albaran.supplier?.name || 'Falta el proveedor: ábrelo para elegirlo'}
+      </p>
+      <div className="flex items-center justify-between border-t border-line-soft pr-2 pt-2 text-sm text-text-soft">
+        <span>
+          {formatAlbaranDate(albaran.date)} · {albaran._count?.lines ?? 0} líneas
+        </span>
+        <span className="font-semibold tabular-nums text-text-strong">{formatEuros(albaran.total)}</span>
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { ProductStock } from '@/hooks/use-products';
+import { isCleanStock } from '@/lib/stock-state';
 
 export type ProductStockStatus = 'ok' | 'low' | 'empty';
 
@@ -8,33 +9,40 @@ export interface StockLevelDraft {
   maximumStock: string;
 }
 
+/** Filas de stock sucio (como se compra): las que llevan mínimo y máximo. */
+export const rawStocks = (stocks: ProductStock[] | undefined) => (stocks ?? []).filter((s) => !isCleanStock(s));
+
 /**
- * Stock total del artículo (suma de todos sus almacenes) y su estado, con la
- * misma regla que el backend: sin stock si el total es ≤ 0; bajo si algún
- * almacén con mínimo definido está en su mínimo o por debajo.
+ * Stock del artículo sumando sus almacenes, sucio y limpio por separado (nunca
+ * se suman entre sí), y su estado con la misma regla que el backend: sin stock
+ * si no queda nada; bajo si algún almacén con mínimo está en su mínimo o por
+ * debajo.
  */
 export function summarizeProductStock(stocks: ProductStock[] | undefined): {
   total: number;
+  clean: number;
   status: ProductStockStatus;
 } {
   const rows = stocks ?? [];
-  const total = rows.reduce((sum, s) => sum + s.quantity, 0);
-  if (total <= 0) {
-    return { total, status: 'empty' };
+  const total = rawStocks(rows).reduce((sum, s) => sum + s.quantity, 0);
+  const clean = rows.filter(isCleanStock).reduce((sum, s) => sum + s.quantity, 0);
+  if (total + clean <= 0) {
+    return { total, clean, status: 'empty' };
   }
-  const belowMin = rows.some((s) => s.minimumStock > 0 && s.quantity <= s.minimumStock);
-  return { total, status: belowMin ? 'low' : 'ok' };
+  const belowMin = rawStocks(rows).some((s) => s.minimumStock > 0 && s.quantity <= s.minimumStock);
+  return { total, clean, status: belowMin ? 'low' : 'ok' };
 }
 
-/** Fila de stock del almacén predeterminado (o la primera, si no hay datos de almacén). */
+/** Fila de stock sucio del almacén predeterminado (o la primera, si no hay datos de almacén). */
 export function defaultWarehouseStock(stocks: ProductStock[] | undefined): ProductStock | undefined {
-  return stocks?.find((s) => s.warehouse?.isDefault) ?? stocks?.[0];
+  const rows = rawStocks(stocks);
+  return rows.find((s) => s.warehouse?.isDefault) ?? rows[0];
 }
 
 /** Borradores de mínimo/máximo de los almacenes que no son el predeterminado. */
 export function otherWarehouseLevels(stocks: ProductStock[] | undefined): Record<string, StockLevelDraft> {
   const levels: Record<string, StockLevelDraft> = {};
-  for (const s of stocks ?? []) {
+  for (const s of rawStocks(stocks)) {
     if (s.warehouseId && !s.warehouse?.isDefault) {
       levels[s.warehouseId] = {
         minimumStock: s.minimumStock ? String(s.minimumStock) : '',

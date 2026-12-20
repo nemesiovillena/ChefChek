@@ -38,7 +38,7 @@ export function SupplierOffersFichaDialog({ supplierId, supplierName, onClose }:
       <div className="relative top-8 mx-auto p-6 border w-full max-w-3xl shadow-xl rounded-lg bg-surface-raised border-line-soft mb-8">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-xl font-semibold text-text-strong">{supplierName}</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-text-muted dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="text-text-muted hover:text-text-muted transition-colors">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -55,7 +55,7 @@ export function SupplierOffersFichaDialog({ supplierId, supplierName, onClose }:
                 className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
                   activeTab === tab.id
                     ? 'border-primary text-primary '
-                    : 'border-transparent text-text-muted hover:text-text-default dark:hover:text-gray-300 hover:border-line dark:hover:border-zinc-700'
+                    : 'border-transparent text-text-muted hover:text-text-default hover:border-line'
                 }`}
               >
                 {tab.label}
@@ -67,7 +67,7 @@ export function SupplierOffersFichaDialog({ supplierId, supplierName, onClose }:
         <div className="min-h-[200px] max-h-[60vh] overflow-y-auto">
           {activeTab === 'precios' && (
             <div>
-              {isLoading && <p className="text-sm text-text-muted">Cargando ofertas...</p>}
+              {isLoading && <p className="text-sm text-text-muted">Cargando ofertas…</p>}
               {!isLoading && (offers?.length ?? 0) === 0 && (
                 <p className="text-sm text-text-muted">Este proveedor no tiene productos asociados todavía.</p>
               )}

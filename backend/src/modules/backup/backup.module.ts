@@ -15,6 +15,8 @@ import { BackupDestinationsService } from "./destinations/backup-destinations.se
 import { BackupDestinationRunnerService } from "./destinations/backup-destination-runner.service";
 import { BackupDestinationAlertsService } from "./destinations/backup-destination-alerts.service";
 import { BackupGoogleDriveService } from "./destinations/backup-google-drive.service";
+import { BackupDropboxService } from "./destinations/backup-dropbox.service";
+import { BackupS3Service } from "./destinations/backup-s3.service";
 import { BackupTenantFilesService } from "./destinations/backup-tenant-files.service";
 
 @Module({
@@ -35,6 +37,8 @@ import { BackupTenantFilesService } from "./destinations/backup-tenant-files.ser
     BackupDestinationRunnerService,
     BackupDestinationAlertsService,
     BackupGoogleDriveService,
+    BackupDropboxService,
+    BackupS3Service,
     BackupTenantFilesService,
   ],
   exports: [BackupService],

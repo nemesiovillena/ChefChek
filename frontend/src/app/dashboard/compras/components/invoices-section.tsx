@@ -125,7 +125,7 @@ export function InvoicesSection({ order }: { order: PurchaseOrder }) {
 
       {isLoading ? (
         <div className="flex items-center gap-2 text-sm text-[var(--on-surface-variant)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando facturas...
+          <Loader2 className="h-4 w-4 animate-spin" /> Cargando facturas…
         </div>
       ) : (invoices ?? []).length === 0 ? (
         <p className="text-sm text-[var(--on-surface-variant)]">Sin facturas registradas.</p>

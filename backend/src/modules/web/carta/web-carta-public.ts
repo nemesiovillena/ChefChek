@@ -46,6 +46,10 @@ export function toPublicCarta(
     });
     byCategory.set(d.categoryId, list);
   }
+  // Los platos salen por orden alfabético; el orden manual solo afecta al panel.
+  for (const list of byCategory.values()) {
+    list.sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }
 
   const build = (c: WebDishCategory): PublicCategory => ({
     name: c.name,

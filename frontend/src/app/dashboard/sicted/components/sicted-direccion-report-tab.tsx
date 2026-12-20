@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useState } from 'react';
 import { AlertTriangle, Download, FileBarChart, Loader2 } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
@@ -121,7 +122,7 @@ export function SictedDireccionReportTab() {
             <p className="text-2xl font-semibold text-[var(--primary)]">
               {report.training.actionsDone}/{report.training.actionsTotal}
             </p>
-            <p className="text-sm text-[var(--on-surface-variant)]">acciones hechas · {report.training.plansCount} plan(es)</p>
+            <p className="text-sm text-[var(--on-surface-variant)]">acciones hechas · {plural(report.training.plansCount, 'plan', 'planes')}</p>
           </div>
 
           <div className={cardCls}>
@@ -131,7 +132,7 @@ export function SictedDireccionReportTab() {
               {report.feedback.overdue > 0 && <span className="text-[var(--error)]"> · {report.feedback.overdue} vencidas</span>}
             </p>
             <p className="text-sm text-[var(--on-surface-variant)]">
-              Satisfacción: {report.satisfaction.samplesCount} muestra(s)
+              Satisfacción: {plural(report.satisfaction.samplesCount, 'muestra', 'muestras')}
               {report.satisfaction.averageScore !== null ? ` · media ${report.satisfaction.averageScore.toFixed(1)}/5` : ''}
             </p>
           </div>

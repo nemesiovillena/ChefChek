@@ -5,6 +5,8 @@ import type { BackupDestinationProvider, BackupDestinationUpload } from '@/hooks
 const PROVIDER_LABEL: Record<BackupDestinationProvider, string> = {
   BUNNY: 'Bunny',
   GOOGLE_DRIVE: 'Google Drive',
+  DROPBOX: 'Dropbox',
+  S3: 'S3',
 };
 
 const STATUS_LABEL: Record<BackupDestinationUpload['status'], string> = {

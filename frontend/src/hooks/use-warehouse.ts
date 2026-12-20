@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api-client';
+import type { StockState } from '@/lib/stock-state';
 
 export interface WarehouseResponse {
   id: string;
@@ -23,6 +24,8 @@ export interface StockMovementResponse {
   type: 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
   quantity: number;
   unit: string;
+  /** Sucio (RAW) o limpio (CLEAN). */
+  state?: StockState;
   reason?: string;
   createdAt: string;
 }
@@ -34,6 +37,7 @@ export interface TransferStockData {
   quantity: number;
   unit: string;
   reason?: string;
+  state?: StockState;
 }
 
 export interface CreateWarehouseData {
@@ -50,7 +54,7 @@ interface RawWarehouse {
   isActive: boolean;
   isDefault?: boolean;
   createdAt: string;
-  stocks?: { quantity: number }[];
+  stocks?: { productId: string; quantity: number }[];
 }
 
 export function useWarehouse() {
@@ -114,6 +118,7 @@ export function useWarehouse() {
       quantity: number;
       unit: string;
       reason?: string;
+      state?: StockState;
     }) => {
       const response = await apiClient.post<StockMovementResponse>('/v1/almacenes/movimientos', data);
       return response.data;
@@ -132,7 +137,8 @@ export function useWarehouse() {
     isActive: w.isActive,
     isDefault: w.isDefault ?? false,
     createdAt: w.createdAt,
-    productsWithStock: (w.stocks || []).filter((s) => s.quantity !== 0).length,
+    // Un artículo sucio y limpio en el mismo almacén cuenta una vez.
+    productsWithStock: new Set((w.stocks || []).filter((s) => s.quantity !== 0).map((s) => s.productId)).size,
   }));
 
   return {

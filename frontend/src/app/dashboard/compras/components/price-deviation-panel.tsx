@@ -12,6 +12,7 @@ import {
   type PriceDeviation,
   type PriceDeviationStatus,
 } from '@/hooks/use-price-deviations';
+import { formatPercent } from '@/lib/utils';
 
 const euro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
@@ -140,7 +141,7 @@ export function PriceDeviationPanel({ canManage }: { canManage: boolean }) {
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
-          <Loader2 className="h-5 w-5 animate-spin" /> Cargando desviaciones...
+          <Loader2 className="h-5 w-5 animate-spin" /> Cargando desviaciones…
         </div>
       ) : error ? (
         <div className="rounded-2xl bg-[var(--error-container)] p-6 text-[var(--on-error-container)]">
@@ -185,7 +186,7 @@ export function PriceDeviationPanel({ canManage }: { canManage: boolean }) {
                       {euro.format(deviation.receivedPrice)}
                     </td>
                     <td className="px-4 py-2 text-right font-medium text-[var(--error)]">
-                      +{deviation.deviationPercent.toFixed(1)}%
+                      {formatPercent(deviation.deviationPercent, 1, true)}
                     </td>
                     <td className="px-4 py-2 text-[var(--on-surface-variant)]">
                       {deviation.albaran?.albaranNumber || deviation.albaran?.internalNumber || deviation.purchaseOrder?.orderNumber || '—'}

@@ -22,6 +22,7 @@ import {
   type SalaTask,
   type SalaTaskStatus,
 } from '@/hooks/use-sala-tasks';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { SalaTaskColumn } from './sala-task-column';
 import { SalaTaskModal } from '@/components/sala-tasks/sala-task-modal';
 
@@ -60,6 +61,10 @@ export default function SalaNotificacionesPage() {
   const reorderTasks = useReorderSalaTasks();
   const [editingTask, setEditingTask] = useState<SalaTask | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  // En móvil la columna de completadas no se monta: oculta con CSS seguiría
+  // siendo destino al arrastrar y completaría notificaciones sin verlo.
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const visibleColumns = isDesktop ? COLUMNS : COLUMNS.filter((c) => c.status !== 'COMPLETADO');
   const dndSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -114,13 +119,13 @@ export default function SalaNotificacionesPage() {
     <div className="px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 pt-8">
       <Button variant="ghost" onClick={() => router.push('/dashboard')} className="mb-4">
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <div className="flex items-center justify-between mb-stack-xl">
         <div>
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">Sala</span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">Notificaciones de Sala</h2>
+          <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">Notificaciones de Sala</h1>
         </div>
         <Button onClick={() => setIsCreating(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -135,7 +140,7 @@ export default function SalaNotificacionesPage() {
       ) : (
         <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter">
-            {COLUMNS.map((column) => (
+            {visibleColumns.map((column) => (
               <SalaTaskColumn
                 key={column.status}
                 status={column.status}

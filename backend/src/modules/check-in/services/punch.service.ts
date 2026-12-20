@@ -30,6 +30,7 @@ import {
   EmployeeWorkStatus,
   allowedNextTypes,
   isAllowedTransition,
+  isStaleSession,
   statusAfter,
 } from "./punch-state.util";
 import { currentPositionTitles } from "../../users/current-position-titles";
@@ -451,7 +452,8 @@ export class PunchService {
         .find((entry) => entry.occurredAt <= occurredAt);
       const status = statusAfter(previous?.type);
       const review = [...input.review];
-      if (!isAllowedTransition(status, input.type)) {
+      const stale = isStaleSession(previous, occurredAt);
+      if (!isAllowedTransition(status, input.type, stale)) {
         if (input.enforceSequence) {
           throw new ConflictException(transitionMessage(status));
         }
@@ -465,7 +467,14 @@ export class PunchService {
           pending && (!stored || pending.occurredAt < stored.occurredAt)
             ? pending
             : stored;
-        if (next && !isAllowedTransition(statusAfter(input.type), next.type)) {
+        if (
+          next &&
+          !isAllowedTransition(
+            statusAfter(input.type),
+            next.type,
+            isStaleSession({ type: input.type, occurredAt }, next.occurredAt),
+          )
+        ) {
           review.push("SECUENCIA");
         }
       }
@@ -594,6 +603,7 @@ export class PunchService {
     });
     const last = await this.lastEffective(tenantId, employee.id);
     const status = statusAfter(last?.type);
+    const missingExit = isStaleSession(last, new Date());
     const canPunch = employee.punchEnabled && employee.allowPersonalPunch;
 
     return {
@@ -607,8 +617,11 @@ export class PunchService {
       canPunch,
       status,
       since: last?.occurredAt ?? null,
+      missingExit,
       // Sin permiso no se ofrece ningún botón; el estado y el registro siguen visibles.
-      allowedTypes: canPunch ? allowedNextTypes(status, allowBreaks) : [],
+      allowedTypes: canPunch
+        ? allowedNextTypes(status, allowBreaks, missingExit)
+        : [],
       allowBreaks,
       display,
       recentPunches: recentPunches.map(toPunchView),
@@ -666,7 +679,12 @@ export class PunchService {
         hasPin: e.hasPin,
         credentialType: e.credentialType,
         status: e.status,
-        allowedTypes: allowedNextTypes(e.status, settings.allowBreaks),
+        missingExit: e.missingExit,
+        allowedTypes: allowedNextTypes(
+          e.status,
+          settings.allowBreaks,
+          e.missingExit,
+        ),
       })),
       legalTexts,
     };
@@ -716,6 +734,7 @@ export class PunchService {
       }
     }
 
+    const now = new Date();
     return employees.map((employee) => {
       const last = lastByEmployee.get(employee.id);
       const lastEffective = effective.get(employee.id)?.at(-1);
@@ -734,6 +753,8 @@ export class PunchService {
           : ("PIN" as const),
         status: statusAfter(lastEffective?.type),
         since: lastEffective?.occurredAt ?? null,
+        // Sigue abierta desde hace demasiado: probable salida olvidada.
+        missingExit: isStaleSession(lastEffective, now),
         lastPunch: last ? toPunchView(last) : null,
       };
     });

@@ -25,7 +25,7 @@ export default function TabAlergenos({ allergens, setAllergens, hideAllergens, s
   return (
     <div className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-text-default mb-3">Seleccionar Alérgenos</label>
+        <label className="block text-sm font-medium text-text-default mb-3">Seleccionar alérgenos</label>
         <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
           {allergenCatalog.map((allergen) => {
             const isSelected = allergens.includes(allergen.id);
@@ -60,7 +60,7 @@ export default function TabAlergenos({ allergens, setAllergens, hideAllergens, s
         <label htmlFor="hideAllergens" className="text-sm text-text-default">
           Ocultar en etiquetado
         </label>
-        <span className="text-xs text-gray-400 ml-2">Los alérgenos no se mostrarán en el etiquetado</span>
+        <span className="text-xs text-text-muted ml-2">Los alérgenos no se mostrarán en el etiquetado</span>
       </div>
     </div>
   );

@@ -16,12 +16,14 @@ import {
   setPreferredZebraDeviceUid,
 } from '@/hooks/use-food-labels';
 
-function testZpl(widthDots: number, heightDots: number): string {
+/** Modo continuo y paso etiqueta + hueco, igual que las etiquetas reales (backend). */
+function testZpl(widthDots: number, stepDots: number): string {
   return [
     '^XA',
     '^CI28',
+    '^MNN',
     `^PW${widthDots}`,
-    `^LL${heightDots}`,
+    `^LL${stepDots}`,
     '^FO20,20^A0N,26,26^FDPrueba ChefChek^FS',
     '^FO20,56^A0N,18,18^FDZebra Browser Print OK^FS',
     '^XZ',
@@ -101,7 +103,7 @@ export function ZebraPrinterStatus() {
     setTesting(true);
     try {
       const device = devices.find((d) => d.uid === selectedUid);
-      await sendZpl(testZpl(480, 320), device);
+      await sendZpl(testZpl(480, 328), device);
       addNotification({ type: 'success', title: 'Etiqueta de prueba enviada', message: '' });
     } catch (e: unknown) {
       addNotification({
@@ -254,24 +256,20 @@ export function ZebraPrinterStatus() {
           )}
         </div>
       )}
-      {/* Al imprimir, si la medida de la impresora no es la del formato
-          elegido, la app calibra sola con sensor de raya negra (^MNM + ~JC,
-          ver zebra-printer-readiness.ts). La calibración remota en modo hueco
-          (^MNY) dejó una ZD220d en error (commit cdf522f): no usarla. */}
+      {/* Las etiquetas van en modo continuo con su medida (^MNN + ^LL, ver
+          food-label-zpl.service.ts): la Zebra de cocina no detecta bien ni la
+          raya ni el hueco de los rollos, así que no se calibra nunca. */}
       <div className="rounded-md border border-line-soft p-3 text-xs text-text-soft">
         <p className="mb-1 font-semibold text-text-default">
           ¿Cambias de rollo (60×40 ↔ 57×32)?
         </p>
         <ol className="list-decimal space-y-0.5 pl-4">
           <li>Pon el rollo, centrado y con las guías ajustadas a su ancho, y cierra la tapa hasta el clic.</li>
-          <li>Elige su formato arriba y pulsa Guardar.</li>
+          <li>Corta la tira justo por el hueco entre dos etiquetas.</li>
+          <li>Elige su formato arriba y pulsa Guardar. No hace falta calibrar.</li>
           <li>
-            Al imprimir, ChefChek ve que la impresora tiene la medida del otro rollo y la
-            ajusta sola: sacará unas etiquetas en blanco y después la tuya.
-          </li>
-          <li>
-            No uses el botón FEED para calibrar (2º parpadeo): puede dejarla en modo
-            continuo y en rojo. Tampoco restaures fábrica (4º parpadeo).
+            No uses el botón FEED para calibrar (2º parpadeo) ni restaures fábrica
+            (4º parpadeo).
           </li>
           <li>
             Luz roja con la tapa abierta es normal: ciérrala hasta el clic y pulsa

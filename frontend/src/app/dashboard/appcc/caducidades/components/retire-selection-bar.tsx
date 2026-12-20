@@ -59,7 +59,7 @@ export function RetireSelectionBar({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-40 z-40 mx-auto flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-highest)] p-3 shadow-lg md:bottom-6">
+    <div className="viewport-anchored fixed inset-x-0 bottom-40 z-40 mx-auto flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container-highest)] p-3 shadow-lg md:bottom-6">
       <span className="text-sm font-semibold">
         {selectedIds.length} {selectedIds.length === 1 ? 'seleccionada' : 'seleccionadas'}
       </span>

@@ -17,6 +17,7 @@ import { resolveAlbaranLineCost } from "../../common/utils/albaran-line-cost.uti
 import {
   TOTAL_TOLERANCE,
   headerFromLines,
+  multiPhotoTotalsFromLines,
   paperTotalFollowsLines,
 } from "./albaran-paper-total-follows-lines";
 import { CreateAlbaranDto } from "./dto/create-albaran.dto";
@@ -29,6 +30,7 @@ import {
   CorrectAlbaranLineQuantityDto,
 } from "./dto/update-albaran.dto";
 import { AlbaranQueryDto } from "./dto/albaran-query.dto";
+import { albaranListOrder } from "./albaran-list-order";
 import {
   listActiveWarehouseOptions,
   resolveDefaultWarehouseId,
@@ -356,7 +358,7 @@ export class AlbaranesService {
       this.prisma.albaran.findMany({
         where,
         include: { supplier: true, _count: { select: { lines: true } } },
-        orderBy: { createdAt: "desc" },
+        orderBy: albaranListOrder(query),
         skip,
         take: limit,
       }),
@@ -1183,7 +1185,7 @@ export class AlbaranesService {
     status: "CONFIRMADO" | "RECHAZADO",
     tenantId: string,
   ) {
-    await this.findOne(albaranId, tenantId);
+    const albaran = await this.findOne(albaranId, tenantId);
 
     const line = await this.prisma.albaranLine.findFirst({
       where: { id: lineId, albaranId },
@@ -1198,10 +1200,26 @@ export class AlbaranesService {
       );
     }
 
-    return this.prisma.albaranLine.update({
+    const updated = await this.prisma.albaranLine.update({
       where: { id: lineId },
       data: { lineStatus: status },
     });
+
+    // Si el total salió de las líneas (papel sin total, varias fotos, manual),
+    // rechazar una línea la quita del total y recuperarla la vuelve a sumar.
+    // Un total de pie de verdad no se toca: el aviso «No cuadra» lo explica.
+    const follows = paperTotalFollowsLines(albaran);
+    if (follows && line.lineStatus !== status) {
+      const lines = albaran.lines.map((l) =>
+        l.id === lineId ? { ...l, lineStatus: status } : l,
+      );
+      await this.prisma.albaran.update({
+        where: { id: albaranId },
+        data: headerFromLines(lines, follows),
+      });
+    }
+
+    return updated;
   }
 
   /** Transition albaran status */
@@ -1437,8 +1455,8 @@ export class AlbaranesService {
             // La confianza solo es una medida real cuando leyó EasyOCR; la IA
             // no devuelve ninguna, así que no se muestra un porcentaje inventado
             ((document as any).extraction_method === "ai"
-              ? "Importado desde OCR (leído con IA)"
-              : `Importado desde OCR (confianza: ${((document.confidence || 0) * 100).toFixed(0)}%)`) +
+              ? "Leído de la foto"
+              : `Leído de la foto con la lectura básica: revisa las líneas (seguridad ${((document.confidence || 0) * 100).toFixed(0)} %)`) +
             (failedFiles.length > 0
               ? ` Aviso: ${failedFiles.length} de ${files.length} archivo(s) no se pudieron procesar (${failedFiles.map((f) => `${f.filename}: ${f.reason}`).join("; ")}). Revisa si faltan líneas.`
               : ""),
@@ -1576,6 +1594,17 @@ export class AlbaranesService {
         .reverse()
         .find((d) => d.document[field]);
       merged[field] = withValue ? withValue.document[field] : merged[field];
+    }
+
+    // Si ninguna foto trae un pie propio no son hojas de un mismo documento
+    // sino papeles distintos (impreso y nota a mano): el total es la suma de
+    // todas las líneas, no el de la última foto.
+    const totalsFromAllLines = multiPhotoTotalsFromLines(
+      successfulDocuments.map((d) => d.document),
+    );
+    if (totalsFromAllLines) {
+      Object.assign(merged, totalsFromAllLines);
+      merged.vat_breakdown = null;
     }
 
     const confidences = successfulDocuments.map(

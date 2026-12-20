@@ -47,7 +47,7 @@ function SictedClientesPageContent() {
         <ArrowLeft className="h-4 w-4" />
         Volver a SICTED
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">Cliente</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">Cliente</h1>
 
       <div
         role="tablist"

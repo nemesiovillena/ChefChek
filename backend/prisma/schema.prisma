@@ -105,6 +105,7 @@ model Tenant {
   foodLabels                 FoodLabel[]
   labelPrintLogs             LabelPrintLog[]
   recipeCaptures             RecipeCapture[]
+  navigationUsage            NavigationUsage[]
 
   @@map("tenants")
 }
@@ -215,8 +216,11 @@ model Product {
   discountPercentage    Float @default(0) // Descuento fijo del proveedor: descuenta sobre purchasePrice en el cálculo de coste (bruto × (1 − dto/100))
 
   // Rendimiento
-  wastePercentage Float @default(0)
-  yieldFactor     Float @default(1.0)
+  wastePercentage Float   @default(0)
+  yieldFactor     Float   @default(1.0)
+  // «Puede guardarse limpio»: además del stock sucio (como se compra) tiene
+  // stock limpio, ya sin la merma. No obliga a limpiar antes de guardar.
+  storedClean     Boolean @default(false)
 
   // Prueba de rendimiento (Peso Bruto/Neto → deriva yieldFactor/wastePercentage) + ración
   grossWeight   Float? // Peso Bruto (kg) de la prueba de rendimiento
@@ -269,6 +273,7 @@ model Product {
   priceHistory             ProductPriceHistory[]
   supplierOffers           ProductSupplierOffer[]
   purchaseOrderLines       PurchaseOrderLine[]
+  purchaseOrderIncidents   PurchaseOrderIncident[]
   purchaseListItems        PurchaseListItem[]
   catalogImportLines       CatalogImportLine[]
   lots                     Lot[]
@@ -1049,6 +1054,8 @@ model StockMovement {
   // La conversión no se pudo confirmar (unidad desconocida, precio que no
   // aclara si era caja o unidad suelta…): sale en la lista de dudas.
   unitUncertain    Boolean  @default(false)
+  // Estado del stock que mueve: RAW (sucio, como se compra) o CLEAN (limpio).
+  state            String   @default("RAW")
   reason           String?
   createdAt        DateTime @default(now())
 
@@ -1378,6 +1385,10 @@ model ChecklistEntry {
   value            Float?
   withinRange      Boolean? // calculado contra expectedRangeMin/Max, nunca del cliente
   correctiveAction String?
+  // true = se guardó el valor habitual con el que viene rellena la hoja diaria,
+  // sin que nadie lo cambiara; false = lo escribió quien registra. null en
+  // marcas que no son de medición y en las anteriores a este campo.
+  keptDefaultValue Boolean?
 
   note            String?
   correctsEntryId String?
@@ -2395,12 +2406,15 @@ model Stock {
   // Cuándo se confirmó que la cantidad está en la unidad de referencia del
   // artículo (revisión de unidades). Null en el stock anterior a la conversión.
   unitsReviewedAt DateTime?
+  // RAW (sucio, como se compra) o CLEAN (limpio, sin la merma). El mismo
+  // artículo puede tener las dos filas en un almacén; nunca se suman.
+  state           String    @default("RAW")
 
   product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([productId, warehouseId])
+  @@unique([productId, warehouseId, state])
   @@index([tenantId])
   @@index([productId])
   @@index([warehouseId])
@@ -2423,6 +2437,9 @@ model Inventory {
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   createdBy   String
+  // Valor de lo contado al cerrar (Σ líneas). null en inventarios cerrados
+  // antes de valorarse y en los abiertos.
+  totalValue  Float?
 
   warehouse Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
   tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2445,11 +2462,16 @@ model InventoryItem {
   difference          Float    @default(0)
   condition           String   @default("GOOD") // GOOD, DAMAGED, EXPIRED
   notes               String?
+  // RAW (sucio) o CLEAN (limpio): un artículo puede contarse en los dos.
+  state               String   @default("RAW")
+  // Precio por unidad de referencia y valor, congelados al cerrar.
+  unitCost            Float?
+  value               Float?
   createdAt           DateTime @default(now())
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
-  @@unique([inventoryId, productId])
+  @@unique([inventoryId, productId, state])
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")
@@ -3299,9 +3321,10 @@ model BackupDestination {
   tenantId         String
   provider         BackupDestinationProvider
   // Bunny: región y nombre de la zona. Google Drive: "google" y el correo de la cuenta.
+  // S3: región y bucket.
   region           String
   zoneName         String
-  // Google Drive: carpeta creada por ChefChek donde se guardan las copias.
+  // Google Drive: carpeta creada por ChefChek donde se guardan las copias. S3: host del proveedor.
   folderId         String?
   // Huella de las imágenes y adjuntos ya subidos: si no cambian, no se suben otra vez.
   filesFingerprint String?
@@ -3352,6 +3375,8 @@ model BackupDestinationUpload {
 enum BackupDestinationProvider {
   BUNNY
   GOOGLE_DRIVE
+  DROPBOX
+  S3
 }
 
 enum BackupType {
@@ -3439,14 +3464,15 @@ model PurchaseOrder {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  supplier        Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  location        Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier        Supplier                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  location        Location?               @relation(fields: [locationId], references: [id], onDelete: SetNull)
   lines           PurchaseOrderLine[]
   events          PurchaseOrderEvent[]
   albaranes       Albaran[]
   invoices        Invoice[]
   priceDeviations PriceDeviation[]
+  incidents       PurchaseOrderIncident[]
 
   @@unique([tenantId, orderNumber])
   @@index([tenantId, status])
@@ -3565,6 +3591,37 @@ model PurchaseSchedule {
 }
 
 // Auditoría del pedido: creación, cambios de estado, envíos por canal
+/// Incidencia de un pedido (producto que no llegó, mal estado…) con su
+/// solución. Queda ABIERTA hasta que alguien la cierra (llegó, abono
+/// recibido…), para que lo pendiente no se olvide. Una fila por producto;
+/// productId null = incidencia general del pedido.
+model PurchaseOrderIncident {
+  id             String    @id @default(cuid())
+  tenantId       String
+  orderId        String
+  productId      String?
+  kind           String // NO_LLEGADO, CANTIDAD, MAL_ESTADO, EQUIVOCADO, OTRO
+  resolution     String? // LO_TRAEN, ABONO, DEVUELTO, OTRA (null = sin decidir)
+  note           String?
+  photoUrl       String?
+  status         String    @default("ABIERTA") // ABIERTA, RESUELTA
+  createdBy      String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolutionNote String?
+  // Dedup del aviso de incidencia abierta demasiado tiempo.
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  order   PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([tenantId, status])
+  @@map("purchase_order_incidents")
+}
+
 model PurchaseOrderEvent {
   id      String  @id @default(cuid())
   orderId String
@@ -5092,4 +5149,22 @@ model WebSite {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("web_sites")
+}
+
+// Cuántas veces se abre cada sección del panel, por tipo de cuenta y día.
+// Agregado: no guarda quién la abrió. Ordena la barra inferior del móvil con
+// lo que más usa cada rol. audience = rol, o SHARED para cuentas compartidas.
+model NavigationUsage {
+  id       String   @id @default(cuid())
+  tenantId String
+  audience String
+  href     String
+  day      DateTime @db.Date
+  count    Int      @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, audience, href, day])
+  @@index([tenantId, audience, day])
+  @@map("navigation_usage")
 }

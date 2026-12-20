@@ -69,9 +69,10 @@ function buildRun(mode: Mode) {
   };
 }
 
-async function openDailySheet(page: Page, mode: Mode) {
+async function openDailySheet(page: Page, mode: Mode, sent: unknown[] = []) {
   const run = buildRun(mode);
   await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
     const path = new URL(route.request().url()).pathname;
     const ok = (data: unknown) =>
       route.fulfill({
@@ -89,6 +90,11 @@ async function openDailySheet(page: Page, mode: Mode) {
     }
     if (path.endsWith("/checklists/runs/today")) {
       return ok([{ ...run, entriesCount: 0 }]);
+    }
+    if (path.endsWith("/runs/run1/entries") && request.method() === "POST") {
+      const { entries } = request.postDataJSON() as { entries: unknown[] };
+      sent.push(...entries);
+      return ok({ ...run, entries: [], currentByItem: {} });
     }
     if (path.endsWith("/checklists/runs/run1")) {
       return ok({ ...run, entries: [], currentByItem: {} });
@@ -149,4 +155,38 @@ test("hoja diaria de medición: sigue proponiendo el valor habitual", async ({
   }
   await expect(page.getByText(/valor habitual/).first()).toBeVisible();
   await expect(saveButton(page)).toBeEnabled();
+});
+
+test("una tarea a medias no se descarta en silencio: dice qué falta y no guarda", async ({
+  page,
+}) => {
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().includes("/checklists/runs/")) posts += 1;
+  });
+  await openDailySheet(page, "EXECUTION");
+
+  await page.getByRole("button", { name: "No realizado", exact: true }).first().click();
+  await saveButton(page).click();
+
+  await expect(page.getByText("Escribe por qué no se hizo.")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "No se ha guardado nada" })).toBeVisible();
+  await expect(page.getByPlaceholder("Motivo (obligatorio)…").first()).toBeFocused();
+  expect(posts).toBe(0);
+});
+
+test("hoja diaria de medición: el registro dice qué valores se guardaron sin cambiar", async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  await openDailySheet(page, "MEASUREMENT", sent);
+
+  await page.getByPlaceholder("Valor").nth(1).fill("4");
+  await saveButton(page).click();
+
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent).toEqual([
+    expect.objectContaining({ itemId: "i1", value: 3, keptDefaultValue: true }),
+    expect.objectContaining({ itemId: "i2", value: 4, keptDefaultValue: false }),
+  ]);
 });

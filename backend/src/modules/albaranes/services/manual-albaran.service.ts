@@ -3,7 +3,9 @@ import { PrismaService } from "../../../common/services/prisma.service";
 import { AlbaranNumberService } from "./albaran-number.service";
 import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
+import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
+import { withSupplierFormat } from "./supplier-stock-format";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
@@ -11,6 +13,11 @@ import {
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
+import { STOCK_RAW } from "../../../common/utils/stock-state.util";
+import {
+  detectChargeChange,
+  previousChargeAmounts,
+} from "./service-charge-price";
 
 /**
  * Alta manual de albarán: crea/actualiza productos, genera un Albarán en
@@ -34,6 +41,7 @@ export class ManualAlbaranService {
     private readonly notificationsService: NotificationsService,
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly lotService: LotService,
+    private readonly costingConfigService: CostingConfigService,
   ) {}
 
   async process(
@@ -68,6 +76,9 @@ export class ManualAlbaranService {
       line: ManualAlbaranDto["lines"][number];
       productId: string | null;
     }[] = [];
+
+    const alertPercentage =
+      await this.costingConfigService.getPriceChangeAlertPercentage(tenantId);
 
     for (const line of dto.lines) {
       let productId = line.productId || null;
@@ -111,7 +122,31 @@ export class ManualAlbaranService {
               undefined,
               true,
             );
-            if (offer.isPreferred && priceChangePercentage > 10) {
+            if (!existing.tracksInventory) {
+              const change = detectChargeChange(
+                line.price,
+                await previousChargeAmounts(this.prisma, {
+                  tenantId,
+                  productId: existing.id,
+                  supplierId,
+                }),
+                alertPercentage,
+              );
+              if (change) {
+                await this.notificationsService.notifyPriceChange(
+                  tenantId,
+                  existing.name,
+                  change.previousAmount,
+                  line.price,
+                  change.percentageChange,
+                  existing.id,
+                  dto.supplierName,
+                );
+              }
+            } else if (
+              offer.isPreferred &&
+              priceChangePercentage > alertPercentage
+            ) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,
@@ -126,7 +161,7 @@ export class ManualAlbaranService {
               data: { purchasePrice: line.price, netPrice: line.price },
             });
 
-            if (priceChangePercentage > 10) {
+            if (priceChangePercentage > alertPercentage) {
               await this.notifyPriceChange(
                 tenantId,
                 existing,
@@ -306,10 +341,20 @@ export class ManualAlbaranService {
       // Stock en la unidad de referencia del artículo («2 cajas» de 24 → 48 ud).
       const product = await this.prisma.product.findFirst({
         where: { id: productId, tenantId },
-        select: STOCK_UNIT_PRODUCT_FIELDS,
+        select: { id: true, ...STOCK_UNIT_PRODUCT_FIELDS },
       });
       const entry = product
-        ? toStockEntry(product, line.quantity, line.unit, line.price)
+        ? toStockEntry(
+            await withSupplierFormat(
+              this.prisma,
+              product,
+              supplierId,
+              tenantId,
+            ),
+            line.quantity,
+            line.unit,
+            line.price,
+          )
         : {
             quantity: line.quantity,
             movement: { quantity: line.quantity, unit: line.unit },
@@ -328,7 +373,7 @@ export class ManualAlbaranService {
 
       // Update stock quantity
       const stock = await this.prisma.stock.findFirst({
-        where: { productId, tenantId, warehouseId },
+        where: { productId, tenantId, warehouseId, state: STOCK_RAW },
       });
       if (stock) {
         await this.prisma.stock.update({

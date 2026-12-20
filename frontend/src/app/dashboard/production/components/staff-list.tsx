@@ -28,7 +28,7 @@ export default function StaffList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Personal</h2>
+        <h2 className="text-2xl font-bold">Equipo de producción</h2>
         <Button onClick={() => setIsCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
           Nuevo miembro

@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -79,19 +80,14 @@ export default function ProductionPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Gestión de Producción</h1>
-        <p className="text-muted-foreground mt-1">
-          Lotes de producción y órdenes de trabajo de cocina
-        </p>
-      </div>
+      <PageHeader title="Producción" />
 
       <div role="tablist" className="mb-6 flex gap-2 overflow-x-auto border-b">
         <button
           role="tab"
           aria-selected={activeTab === 'batches'}
           onClick={() => setActiveTab('batches')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'batches' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
@@ -101,7 +97,7 @@ export default function ProductionPage() {
           role="tab"
           aria-selected={activeTab === 'history'}
           onClick={() => setActiveTab('history')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
@@ -111,11 +107,11 @@ export default function ProductionPage() {
           role="tab"
           aria-selected={activeTab === 'staff'}
           onClick={() => setActiveTab('staff')}
-          className={`shrink-0 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center px-4 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'staff' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'
           }`}
         >
-          Personal
+          Equipo de producción
         </button>
       </div>
 

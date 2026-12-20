@@ -162,7 +162,7 @@ export class PurchaseOrderStatusService {
             unit: true,
             receivedQuantity: true,
             receivedSourceUnit: true,
-            product: { select: { name: true } },
+            product: { select: { name: true, referenceUnit: true } },
           },
         },
       },

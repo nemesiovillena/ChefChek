@@ -1,38 +1,19 @@
-import { inflateSync } from "zlib";
+import PDFDocument from "pdfkit";
 import { FoodLabelForPdf, FoodLabelPdfService } from "./food-label-pdf.service";
 import { A4_BUILTIN_PRESETS, LabelSpec } from "../constants/label-presets";
 
 /**
- * Texto legible de un PDF de pdfkit: los streams van comprimidos (Flate) y
- * el texto se escribe como cadenas hex <...> (WinAnsi) dentro de operadores
- * TJ/Tj, con cortes por palabra. Se inflan los streams y se decodifican y
- * concatenan las cadenas en orden. La imagen del QR no es deflate y su
- * contenido binario es irrelevante para las aserciones.
+ * Texto que el servicio escribe en la etiqueta, en orden y concatenado. Se
+ * recoge de las llamadas a text(): con la fuente embebida el PDF guarda
+ * glifos, no letras, y no se puede leer el texto del fichero.
  */
-function pdfText(buf: Buffer): string {
-  const raw = buf.toString("latin1");
-  let streams = "";
-  const re = /stream\r?\n([\s\S]*?)endstream/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    try {
-      streams += inflateSync(Buffer.from(m[1], "latin1")).toString("latin1");
-    } catch {
-      streams += m[1];
-    }
-  }
-  let out = "";
-  const tok = /<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\)/g;
-  let t: RegExpExecArray | null;
-  while ((t = tok.exec(streams)) !== null) {
-    if (t[1] !== undefined) {
-      out += Buffer.from(t[1].replace(/\s+/g, ""), "hex").toString("latin1");
-    } else if (t[2] !== undefined) {
-      out += t[2].replace(/\\([()\\])/g, "$1");
-    }
-  }
-  return out;
-}
+let textSpy: jest.SpyInstance;
+beforeEach(() => {
+  textSpy = jest.spyOn(PDFDocument.prototype, "text");
+});
+afterEach(() => textSpy.mockRestore());
+const printedText = () =>
+  textSpy.mock.calls.map((call) => String(call[0] ?? "")).join("");
 
 const a4 = (id: "a4-70x37" | "a4-63x38"): LabelSpec => {
   const { name: _n, ...spec } = A4_BUILTIN_PRESETS[id];
@@ -106,8 +87,8 @@ describe("FoodLabelPdfService", () => {
   });
 
   it("prints allergen names in text, one bold Consumir, lowercase ingredients with lot", async () => {
-    const buf = await service.generate(makeLabel(), a4("a4-70x37"), 1);
-    const text = pdfText(buf);
+    await service.generate(makeLabel(), a4("a4-70x37"), 1);
+    const text = printedText();
     expect(text).toContain("Gluten");
     expect(text).toContain("Leche");
     expect(text).toContain("Consumir:");
@@ -119,7 +100,7 @@ describe("FoodLabelPdfService", () => {
   });
 
   it("frozen label merges freeze date and temps into one line", async () => {
-    const buf = await service.generate(
+    await service.generate(
       makeLabel({
         frozenAt: new Date("2026-08-31T10:00:00.000Z"),
         frozenUseByDate: new Date("2026-11-29T11:00:00.000Z"),
@@ -131,7 +112,7 @@ describe("FoodLabelPdfService", () => {
       a4("a4-70x37"),
       1,
     );
-    const text = pdfText(buf);
+    const text = printedText();
     expect(text).toContain("congelado");
     expect(text).toContain("31/08/26");
     // La palabra CONGELADO (línea de conservación) ya no se imprime
@@ -139,7 +120,7 @@ describe("FoodLabelPdfService", () => {
   });
 
   it("HANDLED without a lot: prints 'LOTE compra <fecha>' and the supplier", async () => {
-    const buf = await service.generate(
+    await service.generate(
       makeLabel({
         labelType: "HANDLED",
         recipeId: null,
@@ -155,7 +136,7 @@ describe("FoodLabelPdfService", () => {
       a4("a4-70x37"),
       1,
     );
-    const text = pdfText(buf);
+    const text = printedText();
     expect(text).toContain("compra 02/09/26");
     expect(text).not.toContain("RODA-C020926");
     expect(text).toContain("Prov.: Makro");

@@ -35,7 +35,7 @@ export function AgreedPriceCell({ agreedPrice, currentPrice, isSaving, onSave, r
   if (readOnly) {
     return (
       <div className="mt-1.5 flex items-center gap-2 pl-6">
-        <Tags className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+        <Tags className="h-3.5 w-3.5 shrink-0 text-text-muted" />
         <span className="text-xs text-text-muted">
           {agreedPrice != null ? `Pactado: ${formatEuro(agreedPrice)}` : 'Sin pactar'}
         </span>
@@ -45,7 +45,7 @@ export function AgreedPriceCell({ agreedPrice, currentPrice, isSaving, onSave, r
 
   return (
     <div className="mt-1.5 flex items-center gap-2 pl-6">
-      <Tags className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+      <Tags className="h-3.5 w-3.5 shrink-0 text-text-muted" />
       {isEditing ? (
         <>
           <input
@@ -62,10 +62,10 @@ export function AgreedPriceCell({ agreedPrice, currentPrice, isSaving, onSave, r
             placeholder="Sin pactar"
             className="w-24 rounded border border-line px-1.5 py-0.5 text-xs focus:outline-none focus:ring-ring focus:border-ring"
           />
-          <button type="button" onClick={handleSave} disabled={isSaving} className="text-green-600 hover:text-green-700" title="Guardar">
+          <button type="button" onClick={handleSave} disabled={isSaving} className="text-success hover:text-success" title="Guardar">
             <Check className="h-3.5 w-3.5" />
           </button>
-          <button type="button" onClick={() => setIsEditing(false)} className="text-gray-400 hover:text-text-soft" title="Cancelar">
+          <button type="button" onClick={() => setIsEditing(false)} className="text-text-muted hover:text-text-soft" title="Cancelar">
             <X className="h-3.5 w-3.5" />
           </button>
         </>
@@ -78,7 +78,7 @@ export function AgreedPriceCell({ agreedPrice, currentPrice, isSaving, onSave, r
             type="button"
             onClick={() => onSave(currentPrice)}
             disabled={isSaving}
-            className="shrink-0 text-gray-400 hover:text-primary disabled:opacity-50"
+            className="shrink-0 text-text-muted hover:text-primary disabled:opacity-50"
             title={`Usar precio actual (${formatEuro(currentPrice)})`}
           >
             <Copy className="h-3.5 w-3.5" />

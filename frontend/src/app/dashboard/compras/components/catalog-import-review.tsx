@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, X, Loader2, CircleAlert, CircleCheck, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatPercent } from '@/lib/utils';
 import {
   useCatalogImport,
   useUpdateCatalogImportLine,
@@ -61,7 +61,7 @@ function PriceComparison({ line }: { line: CatalogImportLine }) {
           }`}
         >
           {deltaPct < 0 ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
-          {deltaPct > 0 ? '+' : ''}{deltaPct.toFixed(1)}%
+          {formatPercent(deltaPct, 1, true)}
         </span>
       )}
     </p>
@@ -102,7 +102,7 @@ export function CatalogImportReview({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-[var(--on-surface-variant)]">
-        <Loader2 className="h-5 w-5 animate-spin" /> Cargando catálogo...
+        <Loader2 className="h-5 w-5 animate-spin" /> Cargando catálogo…
       </div>
     );
   }

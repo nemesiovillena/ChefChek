@@ -189,7 +189,7 @@ export function EtiquetadoConfigSection() {
             className="mt-1 w-24 rounded-md border border-line px-3 py-2 text-base dark:bg-zinc-800"
           />
           <span className="mt-1 block text-xs text-text-muted">
-            Panel de Caducidades (APPCC) y la card del dashboard marcan una
+            Panel de Caducidades (APPCC) y la tarjeta del inicio marcan una
             etiqueta como &quot;próxima a caducar&quot; cuando falten menos de
             estos días. Entre 1 y 30.
           </span>

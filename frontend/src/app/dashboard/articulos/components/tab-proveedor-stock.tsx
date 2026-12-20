@@ -20,16 +20,13 @@ import { useProductWarehouseOptions, type ProductStock } from '@/hooks/use-produ
 import type { StockLevelDraft } from '@/lib/product-stock';
 import SupplierQuickCreateDialog from '@/components/shared/supplier-quick-create-dialog';
 import { AgreedPriceCell } from './agreed-price-cell';
+import {
+  offerEditPayload,
+  startOfferEdit,
+  type OfferFormatState,
+  type SupplierOfferEdit,
+} from './supplier-offer-edit';
 import { SupplierOffersFichaDialog } from '@/app/dashboard/proveedores/components/supplier-offers-ficha-dialog';
-
-/** Formato/cantidad por unidad + precio: mismo shape para alta y edición de oferta. */
-interface OfferFormatState {
-  purchasePrice: string;
-  purchaseFormat: string;
-  referenceUnit: string;
-  unitsPerFormat: string;
-  referenceUnitSize: string;
-}
 
 const emptyOfferFormat = (referenceUnit = ''): OfferFormatState => ({
   purchasePrice: '',
@@ -134,6 +131,8 @@ export interface ProveedorStockFormData {
   /** Mínimo/máximo del resto de almacenes, por id de almacén. */
   stockLevels: Record<string, StockLevelDraft>;
   tracksInventory: boolean;
+  /** «Puede guardarse limpio» (se marca en Mermas): enseña el stock limpio. */
+  storedClean?: boolean;
 }
 
 interface TabProveedorStockProps {
@@ -150,6 +149,9 @@ interface TabProveedorStockProps {
   basePurchasePrice?: string;
   /** Unidad de referencia del artículo (pestaña "Formato y Precio"), por defecto para nuevas ofertas. */
   baseReferenceUnit?: string;
+  /** Oferta abierta con el lápiz. Vive en el modal: no se pierde al cambiar de pestaña y el Guardar general la incluye. */
+  offerEdit: SupplierOfferEdit | null;
+  onOfferEditChange: (edit: SupplierOfferEdit | null) => void;
 }
 
 export default function TabProveedorStock({
@@ -162,6 +164,8 @@ export default function TabProveedorStock({
   onSupplierCreated,
   basePurchasePrice,
   baseReferenceUnit,
+  offerEdit,
+  onOfferEditChange,
 }: TabProveedorStockProps) {
   const update = (field: string, value: string) => setFormData({ ...formData, [field]: value });
   const [showCreateSupplier, setShowCreateSupplier] = useState(false);
@@ -184,6 +188,8 @@ export default function TabProveedorStock({
           onSupplierCreated={onSupplierCreated}
           basePurchasePrice={basePurchasePrice}
           baseReferenceUnit={baseReferenceUnit}
+          offerEdit={offerEdit}
+          onOfferEditChange={onOfferEditChange}
         />
       ) : (
         // Alta de artículo: todavía no existe un producto al que asociar
@@ -229,7 +235,7 @@ export default function TabProveedorStock({
         <label htmlFor="tracksInventory" className="text-sm text-text-default">
           No genera stock (servicio)
         </label>
-        <span className="text-xs text-gray-400 ml-2">Ej: portes, gastos de logística. Al confirmar un albarán no crea lote ni movimiento de stock.</span>
+        <span className="text-xs text-text-muted ml-2">Ej: portes, gastos de logística. Al confirmar un albarán no crea lote ni movimiento de stock.</span>
       </div>
 
       {/* Stock limits */}
@@ -240,6 +246,7 @@ export default function TabProveedorStock({
           formData={formData}
           setFormData={setFormData}
           disabled={!formData.tracksInventory}
+          storedClean={formData.storedClean}
         />
       ) : (
       <div className={`grid grid-cols-2 gap-4 ${!formData.tracksInventory ? 'opacity-50 pointer-events-none' : ''}`}>
@@ -251,9 +258,9 @@ export default function TabProveedorStock({
             min="0"
             value={formData.minimumStock}
             onChange={(e) => update('minimumStock', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAtMin ? 'border-red-500 bg-red-50' : 'border-line'}`}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAtMin ? 'border-error bg-error/10' : 'border-line'}`}
           />
-          {isAtMin && <p className="text-xs text-red-600 mt-1">Stock en mínimo</p>}
+          {isAtMin && <p className="text-xs text-error mt-1">Stock en mínimo</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-text-default mb-1">Stock máximo</label>
@@ -263,9 +270,9 @@ export default function TabProveedorStock({
             min="0"
             value={formData.maximumStock}
             onChange={(e) => update('maximumStock', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAboveMax ? 'border-red-500 bg-red-50' : 'border-line'}`}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-ring focus:border-ring ${isAboveMax ? 'border-error bg-error/10' : 'border-line'}`}
           />
-          {isAboveMax && <p className="text-xs text-red-600 mt-1">Stock por encima del máximo</p>}
+          {isAboveMax && <p className="text-xs text-error mt-1">Stock por encima del máximo</p>}
         </div>
       </div>
       )}
@@ -292,10 +299,12 @@ interface SupplierOffersSectionProps {
   onSupplierCreated?: (supplier: SupplierOption) => void;
   basePurchasePrice?: string;
   baseReferenceUnit?: string;
+  offerEdit: SupplierOfferEdit | null;
+  onOfferEditChange: (edit: SupplierOfferEdit | null) => void;
 }
 
 /** Lista de ofertas de proveedor de un artículo existente: precio por proveedor + preferente. */
-function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePurchasePrice, baseReferenceUnit }: SupplierOffersSectionProps) {
+function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePurchasePrice, baseReferenceUnit, offerEdit, onOfferEditChange }: SupplierOffersSectionProps) {
   const { data: offers, isLoading } = useProductSupplierOffers(productId);
   const createOffer = useCreateSupplierOffer();
   const deleteOffer = useDeleteSupplierOffer();
@@ -311,9 +320,6 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
   const [showCreateSupplier, setShowCreateSupplier] = useState(false);
   const [newSupplierId, setNewSupplierId] = useState('');
   const [newOffer, setNewOffer] = useState<OfferFormatState>(() => emptyOfferFormat(baseReferenceUnit));
-  // Edición inline de formato/cantidad-por-unidad/precio de una oferta ya creada
-  const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
-  const [editOffer, setEditOffer] = useState<OfferFormatState>(emptyOfferFormat());
   // Ficha de proveedor (precios pactados + productos/histórico), abierta desde el nombre del proveedor
   const [fichaSupplier, setFichaSupplier] = useState<{ id: string; name: string } | null>(null);
 
@@ -361,34 +367,15 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
     setShowAdd(false);
   };
 
-  const startEditOffer = (offer: ProductSupplierOffer) => {
-    setEditingOfferId(offer.id);
-    setEditOffer({
-      purchasePrice: String(offer.purchasePrice),
-      purchaseFormat: offer.purchaseFormat || '',
-      referenceUnit: offer.referenceUnit || baseReferenceUnit || '',
-      unitsPerFormat: String(offer.unitsPerFormat || 1),
-      referenceUnitSize: String(offer.referenceUnitSize || 1),
-    });
-  };
-
-  const handleSaveOfferEdit = async (offer: ProductSupplierOffer) => {
-    const price = parseFloat(editOffer.purchasePrice);
-    if (isNaN(price) || price < 0) {
+  const handleSaveOfferEdit = async (edit: SupplierOfferEdit) => {
+    const payload = offerEditPayload(edit);
+    if (!payload) {
       addNotification({ type: 'error', title: 'Error', message: 'Precio inválido' });
       return;
     }
     try {
-      await updateOffer.mutateAsync({
-        productId,
-        offerId: offer.id,
-        purchasePrice: price,
-        purchaseFormat: editOffer.purchaseFormat || undefined,
-        referenceUnit: editOffer.referenceUnit || undefined,
-        unitsPerFormat: parseInt(editOffer.unitsPerFormat) || undefined,
-        referenceUnitSize: parseFloat(editOffer.referenceUnitSize) || undefined,
-      });
-      setEditingOfferId(null);
+      await updateOffer.mutateAsync({ productId, ...payload });
+      onOfferEditChange(null);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al actualizar la oferta';
       addNotification({ type: 'error', title: 'Error', message });
@@ -404,6 +391,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
     if (!ok) return;
     try {
       await deleteOffer.mutateAsync({ productId, offerId });
+      if (offerEdit?.offerId === offerId) onOfferEditChange(null);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al eliminar la oferta';
       addNotification({ type: 'error', title: 'Error', message });
@@ -437,7 +425,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
     <div>
       <label className="block text-sm font-medium text-text-default mb-1">Proveedores</label>
       <div className="space-y-2">
-        {isLoading && <p className="text-sm text-text-muted">Cargando ofertas...</p>}
+        {isLoading && <p className="text-sm text-text-muted">Cargando ofertas…</p>}
         {!isLoading && (offers?.length ?? 0) === 0 && (
           <p className="text-sm text-text-muted">Este artículo no tiene proveedores asignados todavía.</p>
         )}
@@ -452,7 +440,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                 onClick={() => handleSetPreferred(offer.id)}
                 disabled={offer.isPreferred || setPreferred.isPending}
                 title={offer.isPreferred ? 'Proveedor preferente' : 'Marcar como preferente'}
-                className={`shrink-0 ${offer.isPreferred ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'}`}
+                className={`shrink-0 ${offer.isPreferred ? 'text-warning' : 'text-text-muted hover:text-warning'}`}
               >
                 <Star className="h-4 w-4" fill={offer.isPreferred ? 'currentColor' : 'none'} />
               </button>
@@ -467,8 +455,8 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
               <span className="text-sm text-text-soft">{formatEuro(offer.purchasePrice)}</span>
               <button
                 type="button"
-                onClick={() => (editingOfferId === offer.id ? setEditingOfferId(null) : startEditOffer(offer))}
-                className="shrink-0 text-gray-400 hover:text-primary"
+                onClick={() => onOfferEditChange(offerEdit?.offerId === offer.id ? null : startOfferEdit(offer, baseReferenceUnit))}
+                className="shrink-0 text-text-muted hover:text-primary"
                 title="Editar formato/precio"
               >
                 <Pencil className="h-4 w-4" />
@@ -477,7 +465,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                 type="button"
                 onClick={() => handleDelete(offer.id)}
                 disabled={deleteOffer.isPending}
-                className="shrink-0 text-gray-400 hover:text-red-600"
+                className="shrink-0 text-text-muted hover:text-error"
                 title="Eliminar oferta"
               >
                 <Trash2 className="h-4 w-4" />
@@ -488,13 +476,16 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                 sincroniza "Formato y Precio" (eso es solo del preferente).
                 Sin esto no había forma de comparar €/ref.unit entre
                 proveedores con distinto formato (ej. caja 6x2L vs botella 2L). */}
-            {editingOfferId === offer.id ? (
+            {offerEdit?.offerId === offer.id ? (
               <div className="mt-2 pl-6 space-y-2">
-                <OfferFormatFields value={editOffer} onChange={setEditOffer} />
+                <OfferFormatFields
+                  value={offerEdit.values}
+                  onChange={(values) => onOfferEditChange({ ...offerEdit, values })}
+                />
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => handleSaveOfferEdit(offer)}
+                    onClick={() => handleSaveOfferEdit(offerEdit)}
                     disabled={updateOffer.isPending}
                     className="px-2 py-1 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
                   >
@@ -502,7 +493,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditingOfferId(null)}
+                    onClick={() => onOfferEditChange(null)}
                     className="px-2 py-1 text-xs text-text-soft hover:text-text-strong"
                   >
                     Cancelar

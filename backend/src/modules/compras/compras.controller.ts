@@ -31,6 +31,11 @@ import { LocationsService } from "./services/locations.service";
 import { PurchaseListService } from "./services/purchase-list.service";
 import { PurchaseOrderService } from "./services/purchase-order.service";
 import { PurchaseOrderStatusService } from "./services/purchase-order-status.service";
+import {
+  isIncidentKind,
+  isIncidentResolution,
+  PurchaseOrderIncidentService,
+} from "./services/purchase-order-incident.service";
 import { PurchaseOrderPdfService } from "./services/purchase-order-pdf.service";
 import { PurchaseOrderConfigService } from "./services/purchase-order-config.service";
 import { OrderSendingService } from "./services/order-sending.service";
@@ -39,6 +44,7 @@ import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
 import { OfferResolutionService } from "./services/offer-resolution.service";
 import { CatalogImportService } from "./services/catalog-import.service";
+import { CheaperSupplierService } from "./services/cheaper-supplier.service";
 import { CatalogComparisonService } from "./services/catalog-comparison.service";
 import { PurchaseScheduleService } from "./services/purchase-schedule.service";
 import { PurchaseAnalyticsService } from "./services/purchase-analytics.service";
@@ -73,6 +79,7 @@ import {
   RevertPurchaseOrderDto,
   TransitionPurchaseOrderDto,
   UpdatePurchaseOrderDto,
+  UpdatePurchaseOrderIncidentDto,
 } from "./dto/purchase-order.dto";
 import { UpdatePurchaseOrderConfigDto } from "./dto/purchase-order-config.dto";
 import { Roles } from "../../decorators/roles.decorator";
@@ -128,6 +135,7 @@ export class ComprasController {
     private readonly invoiceService: InvoiceService,
     private readonly priceAgreementService: PriceAgreementService,
     private readonly offerResolutionService: OfferResolutionService,
+    private readonly cheaperSupplierService: CheaperSupplierService,
     private readonly catalogImportService: CatalogImportService,
     private readonly catalogComparisonService: CatalogComparisonService,
     private readonly purchaseScheduleService: PurchaseScheduleService,
@@ -135,6 +143,7 @@ export class ComprasController {
     private readonly mailService: MailService,
     private readonly bunny: BunnyStorageService,
     private readonly purchaseListScope: PurchaseListScopeService,
+    private readonly purchaseOrderIncidentService: PurchaseOrderIncidentService,
   ) {}
 
   /** Alcance de quien entra solo con «compras-pedidos»; null = sin límite. */
@@ -282,6 +291,25 @@ export class ComprasController {
   async findOneList(@Req() req: any, @Param("id") id: string) {
     this.purchaseListScope.assertList(await this.scopeOf(req), id);
     const data = await this.purchaseListService.findOne(req.tenantId, id);
+    return { success: true, data };
+  }
+
+  @Get("listas/:id/mas-baratos")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @RequireSectionAny(...PEDIDOS_SECTIONS)
+  @ApiOperation({
+    summary:
+      "Artículos del proveedor de la lista que otro proveedor tiene más baratos",
+  })
+  async findCheaperForList(@Req() req: any, @Param("id") id: string) {
+    const scope = await this.scopeOf(req);
+    this.purchaseListScope.assertList(scope, id);
+    const list = await this.purchaseListService.findOne(req.tenantId, id);
+    const data = await this.cheaperSupplierService.findCheaper(
+      req.tenantId,
+      list.supplierId,
+      scope?.supplierIds,
+    );
     return { success: true, data };
   }
 
@@ -509,7 +537,7 @@ export class ComprasController {
   @RequireSectionAny(...PEDIDOS_SECTIONS)
   @ApiOperation({
     summary:
-      "Reportar una incidencia/error del pedido (texto + foto opcional); no cambia el estado",
+      "Anotar una incidencia del pedido (productos, qué pasó, solución, nota y foto); queda abierta hasta cerrarla y no cambia el estado",
   })
   @ApiConsumes("multipart/form-data")
   @UseInterceptors(
@@ -518,29 +546,73 @@ export class ComprasController {
   async reportOrderIncident(
     @Req() req: any,
     @Param("id") id: string,
-    @Body("description") description: string,
+    @Body("description") description: string | undefined,
+    @Body("productIds") productIdsRaw: string | string[] | undefined,
+    @Body("kind") kind: string | undefined,
+    @Body("resolution") resolution: string | undefined,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     await this.assertOrderScope(req, id);
-    if (!description || description.trim().length < 10) {
+    // Multipart: productIds llega como campo repetido o como JSON.
+    const productIds = parseIdList(productIdsRaw);
+    const note = description?.trim() || null;
+    // Sin producto elegido, el texto es lo único que explica el error.
+    if (productIds.length === 0 && (!note || note.length < 10)) {
       throw new BadRequestException(
-        "Describe el error (mínimo 10 caracteres).",
+        "Elige el producto o describe el error (mínimo 10 caracteres).",
       );
     }
+    if (kind && !isIncidentKind(kind)) {
+      throw new BadRequestException("Tipo de incidencia no válido.");
+    }
+    if (resolution && !isIncidentResolution(resolution)) {
+      throw new BadRequestException("Solución no válida.");
+    }
 
-    let photoUrl: string | undefined;
+    let photoUrl: string | null = null;
     if (file) {
       assertAllowedImageType(file);
       photoUrl = await storeUploadedImage(this.bunny, "pedidos-compra", file);
     }
 
-    const data = await this.purchaseOrderService.reportIncident(
+    await this.purchaseOrderIncidentService.create(
       req.tenantId,
       id,
       req.user?.id,
-      description.trim(),
-      photoUrl,
+      {
+        productIds,
+        kind: kind && isIncidentKind(kind) ? kind : "OTRO",
+        resolution:
+          resolution && isIncidentResolution(resolution) ? resolution : null,
+        note,
+        photoUrl,
+      },
     );
+    const data = await this.purchaseOrderService.findOne(req.tenantId, id);
+    return { success: true, data };
+  }
+
+  @Patch("pedidos/:id/incidencias/:incidentId")
+  @Roles("ADMIN", "USER")
+  @RequireSectionAny(...PEDIDOS_SECTIONS)
+  @ApiOperation({
+    summary: "Cambiar la solución de una incidencia del pedido o cerrarla",
+  })
+  async updateOrderIncident(
+    @Req() req: any,
+    @Param("id") id: string,
+    @Param("incidentId") incidentId: string,
+    @Body() dto: UpdatePurchaseOrderIncidentDto,
+  ) {
+    await this.assertOrderScope(req, id);
+    await this.purchaseOrderIncidentService.update(
+      req.tenantId,
+      id,
+      incidentId,
+      req.user?.id,
+      { ...dto, resolutionNote: dto.resolutionNote?.trim() || null },
+    );
+    const data = await this.purchaseOrderService.findOne(req.tenantId, id);
     return { success: true, data };
   }
 
@@ -1075,4 +1147,29 @@ export class ComprasController {
     const data = await this.locationsService.remove(req.tenantId, id);
     return { success: true, data };
   }
+}
+
+/** Lista de ids de un campo multipart: repetido, JSON o separado por comas. */
+function parseIdList(raw: string | string[] | undefined): string[] {
+  if (!raw) {
+    return [];
+  }
+  if (Array.isArray(raw)) {
+    return raw.filter(Boolean);
+  }
+  const text = raw.trim();
+  if (text.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return Array.isArray(parsed)
+        ? parsed.filter((v): v is string => typeof v === "string" && !!v)
+        : [];
+    } catch {
+      throw new BadRequestException("Lista de productos no válida.");
+    }
+  }
+  return text
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 }

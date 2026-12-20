@@ -14,6 +14,25 @@ export function formatEuro(value: number, decimals = 2): string {
   return `${n} €`;
 }
 
+// Porcentaje en formato español ("8,1 %", "+8,1 %" con signed).
+export function formatPercent(value: number, decimals = 1, signed = false): string {
+  const n = (value ?? 0).toLocaleString('es-ES', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `${signed && value > 0 ? '+' : ''}${n} %`;
+}
+
+// Cantidad en formato español: sin decimales si es entera, hasta 2 si no ("1.250", "2,5").
+export function formatQuantity(value: number): string {
+  return (value ?? 0).toLocaleString('es-ES', { maximumFractionDigits: 2 });
+}
+
+// Fecha corta española ("10 dic 2026"), la misma en todo el grupo Almacén.
+export function formatShortDate(date: string | Date): string {
+  return new Date(date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 // Convierte un texto en slug URL-safe: minúsculas, sin acentos, guiones.
 // El backend exige slug único por tenant+context al crear categorías.
 export function slugify(text: string): string {
@@ -53,4 +72,9 @@ export function formatBytes(bytes: number | string | null | undefined): string {
   const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
   const v = n / Math.pow(1024, i);
   return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+// Número con su palabra en singular o plural: «1 marca», «5 marcas».
+export function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }

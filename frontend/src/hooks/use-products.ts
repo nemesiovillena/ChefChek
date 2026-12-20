@@ -3,6 +3,7 @@ import { useCrud as createCrudHooks, useApiMutation, useApiQuery } from './use-a
 import apiClient from '@/lib/api-client';
 import { formatEuro } from '@/lib/utils';
 import { PaginatedResponse } from '@/types/api.types';
+import type { StockState } from '@/lib/stock-state';
 
 export interface PurchaseFormat {
   id: string;
@@ -32,6 +33,8 @@ export interface NutritionalInfo {
 export interface ProductStock {
   id: string;
   quantity: number;
+  /** Sucio (RAW, por defecto) o limpio (CLEAN). */
+  state?: StockState;
   minimumStock: number;
   maximumStock?: number | null;
   warehouseId?: string | null;
@@ -97,6 +100,8 @@ export interface Product {
   imageUrl?: string;
   isActive: boolean;
   tracksInventory: boolean;
+  /** «Puede guardarse limpio»: además del stock sucio tiene stock limpio. */
+  storedClean?: boolean;
   secondaryShelfLifeDays?: number | null;
   shelfLifeFrozenDays?: number | null;
   storageCondition?: string | null;
@@ -157,6 +162,7 @@ export interface CreateProductData {
   hideAllergens?: boolean;
   imageUrl?: string;
   tracksInventory?: boolean;
+  storedClean?: boolean;
   nutritionalInfo?: NutritionalInfoInput;
   minimumStock?: number;
   maximumStock?: number;

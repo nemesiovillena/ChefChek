@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { resolveErrorMessage } from '@/hooks/use-api';
+import { formatEuro } from '@/lib/utils';
 import { MODE_LABEL, useInventories, type InventoryMode } from '@/hooks/use-inventory';
 import type { WarehouseResponse } from '@/hooks/use-warehouse';
 import InventoryCount from './inventory-count';
@@ -108,7 +109,7 @@ export default function InventoryTab({ warehouses }: { warehouses: WarehouseResp
               </p>
             )}
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-error">{error}</p>}
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowNew(false)}>
               Cancelar
@@ -149,6 +150,9 @@ export default function InventoryTab({ warehouses }: { warehouses: WarehouseResp
                 {inv.warehouse.name} · {MODE_LABEL[inv.mode]} · {inv._count.items} contados ·{' '}
                 {new Date(inv.completedAt ?? inv.createdAt).toLocaleDateString('es-ES')}
               </p>
+              {inv.totalValue !== null && (
+                <p className="mt-1 text-sm font-semibold">{formatEuro(inv.totalValue)}</p>
+              )}
             </button>
           ))}
         </div>

@@ -11,11 +11,16 @@ import { useAlbaranes, useAlbaranStatusCounts } from '@/hooks/use-albaranes';
 import { useSuppliers } from '@/hooks/use-suppliers';
 import { useProducts, Product } from '@/hooks/use-products';
 import { AlbaranCard } from '@/components/albaranes/albaran-card';
+import { AlbaranesTable, type AlbaranSort } from '@/components/albaranes/albaranes-table';
+import { Label } from '@/components/ui/label';
 import ManualAlbaranForm from '@/components/albaranes/manual-albaran-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import PageContainer from '@/components/shared/page-container';
+import PageHeader from '@/components/shared/page-header';
+import SectionTabs from '@/components/shared/section-tabs';
 import { Input } from '@/components/ui/input';
-import { Loader2, Plus, Search, ChevronLeft, ChevronRight, FileUp, FileText, Archive, X } from 'lucide-react';
+import { Loader2, Plus, Search, ChevronLeft, ChevronRight, FileUp, FileText, Archive, X, CircleCheck, SearchX } from 'lucide-react';
 
 /**
  * Hoy hace dos meses en YYYY-MM-DD: frontera de la ventana que muestra la
@@ -60,9 +65,18 @@ export default function AlbaranesPage() {
     setDateTo('');
     setStatusView('todos');
   };
+  // Orden de la tabla. Se pide al servidor para que valga en todas las páginas
+  const [sort, setSort] = useState<AlbaranSort | null>(null);
+  const changeSort = (next: AlbaranSort) => {
+    setSort(next);
+    setFilters({ sortBy: next.by, sortDir: next.dir });
+  };
   const [showManualModal, setShowManualModal] = useState(false);
   // Los archivados no aparecen en el listado general; viven en su propia pestaña
   const [activeTab, setActiveTab] = useState<'activos' | 'archivados'>('activos');
+  // Vacío porque ya está todo confirmado, no porque falten albaranes
+  const onlyPendingView =
+    activeTab === 'activos' && statusView === 'pendientes' && !searchTerm && !dateFrom && !dateTo;
 
   // Datos para el formulario de albarán manual
   const { data: suppliersData } = useSuppliers({ isActive: true });
@@ -108,35 +122,36 @@ export default function AlbaranesPage() {
   if (authLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-on-surface-variant" />
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
-      <div className="mb-6">
-        {/* En móvil el título y los dos botones no caben en una fila: se apilan
-            y los botones se reparten el ancho */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-2">
-          <h1 className="text-3xl font-bold text-text-strong">Albaranes</h1>
-          <div className="flex gap-2">
+    <PageContainer>
+      {/* En móvil el título y los dos botones no caben en una fila: se apilan
+          y los botones se reparten el ancho */}
+      <PageHeader
+        title="Albaranes"
+        subtitle="Albaranes de proveedores: subir, revisar y confirmar la mercancía."
+        className="mb-6"
+        actions={
+          <div className="flex w-full gap-2 sm:w-auto">
             <Button
               variant="outline"
               className="flex-1 sm:flex-none"
               onClick={() => router.push('/dashboard/albaranes/subir')}
             >
               <FileUp className="mr-2 h-4 w-4" />
-              Subir Albarán
+              Subir albarán
             </Button>
             <Button className="flex-1 sm:flex-none" onClick={() => setShowManualModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Nuevo Albarán
+              Nuevo albarán
             </Button>
           </div>
-        </div>
-        <p className="text-text-soft">Gestión de albaranes de proveedores</p>
-      </div>
+        }
+      />
 
       {/* Alta manual de albarán */}
       <Dialog open={showManualModal} onOpenChange={setShowManualModal}>
@@ -156,29 +171,16 @@ export default function AlbaranesPage() {
       </Dialog>
 
       {/* Pestañas: activos vs archivados */}
-      <div role="tablist" className="flex gap-2 border-b border-line-soft mb-2">
-        {(
-          [
-            { key: 'activos', label: 'Activos', icon: FileText },
-            { key: 'archivados', label: 'Archivados', icon: Archive },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            role="tab"
-            aria-selected={activeTab === tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
-              activeTab === tab.key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-text-muted hover:text-text-default hover:border-line'
-            }`}
-          >
-            <tab.icon className="h-4 w-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        label="Albaranes activos o archivados"
+        className="mb-2"
+        tabs={[
+          { id: 'activos', label: 'Activos', icon: FileText },
+          { id: 'archivados', label: 'Archivados', icon: Archive },
+        ]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* Botones de estado: un clic para ver lo que falta por confirmar */}
       {activeTab === 'activos' && (
@@ -208,7 +210,7 @@ export default function AlbaranesPage() {
                     statusView === view.key
                       ? 'bg-primary-foreground/20'
                       : view.key === 'pendientes' && view.count > 0
-                        ? 'bg-amber-500 text-white'
+                        ? 'bg-warning text-on-warning'
                         : 'bg-muted'
                   }`}
                 >
@@ -233,28 +235,28 @@ export default function AlbaranesPage() {
 
       {/* Filters */}
       <div className="bg-surface-raised rounded-xl border border-line-soft shadow-sm p-4 mb-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              placeholder="Buscar por nº, proveedor o nota..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="albaranes-buscar">Buscar</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" strokeWidth={1.5} aria-hidden="true" />
+              <Input
+                id="albaranes-buscar"
+                placeholder="Nº, proveedor o nota"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
           </div>
-          <Input
-            type="date"
-            placeholder="Desde"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-          />
-          <Input
-            type="date"
-            placeholder="Hasta"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-          />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="albaranes-desde">Desde</Label>
+            <Input id="albaranes-desde" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="albaranes-hasta">Hasta</Label>
+            <Input id="albaranes-hasta" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          </div>
         </div>
         {hasActiveFilters && (
           <div className="mt-3 flex justify-end">
@@ -268,8 +270,9 @@ export default function AlbaranesPage() {
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-          <p className="text-red-800">{error}</p>
+        <div className="bg-error/10 border border-error/30 rounded-lg p-4 mb-6">
+          <p className="text-error">No se pudieron cargar los albaranes. Comprueba la conexión y vuelve a intentarlo.</p>
+          <p className="mt-1 text-xs text-text-muted">Detalle: {error}</p>
           <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
             Reintentar
           </Button>
@@ -279,32 +282,50 @@ export default function AlbaranesPage() {
       {/* Loading State */}
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+          <Loader2 className="h-8 w-8 animate-spin text-on-surface-variant" />
         </div>
       )}
 
-      {/* Empty State */}
-      {!loading && albaranes.length === 0 && (
-        <div className="bg-surface-raised rounded-xl border border-line-soft shadow-sm p-12 text-center">
-          <div className="w-16 h-16 rounded-full bg-surface-subtle flex items-center justify-center mx-auto mb-4">
+      {/* Vacío: distingue «todo confirmado», «los filtros no encuentran nada» y «aún no hay» */}
+      {!loading && !error && albaranes.length === 0 && (
+        <div className="rounded-xl border border-line-soft bg-surface-raised p-12 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-subtle">
             {activeTab === 'archivados' ? (
-              <Archive className="h-8 w-8 text-gray-400" />
+              <Archive className="h-8 w-8 text-text-muted" strokeWidth={1.5} aria-hidden="true" />
+            ) : onlyPendingView ? (
+              <CircleCheck className="h-8 w-8 text-success" strokeWidth={1.5} aria-hidden="true" />
+            ) : hasActiveFilters ? (
+              <SearchX className="h-8 w-8 text-text-muted" strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <FileUp className="h-8 w-8 text-gray-400" />
+              <FileUp className="h-8 w-8 text-text-muted" strokeWidth={1.5} aria-hidden="true" />
             )}
           </div>
-          {activeTab === 'archivados' ? (
+          {activeTab === 'archivados' && !searchTerm && !dateFrom && !dateTo ? (
             <>
-              <h3 className="text-lg font-semibold text-text-strong mb-2">No hay albaranes archivados</h3>
-              <p className="text-text-soft">Los albaranes con más de dos meses y los que archives aparecerán aquí</p>
+              <h2 className="mb-2 text-lg font-semibold text-text-strong">No hay albaranes archivados</h2>
+              <p className="text-text-soft">Los albaranes con más de dos meses y los que archives aparecerán aquí.</p>
+            </>
+          ) : onlyPendingView ? (
+            <>
+              <h2 className="mb-2 text-lg font-semibold text-text-strong">Todo confirmado</h2>
+              <p className="text-text-soft">No queda ningún albarán por revisar ni por confirmar.</p>
+            </>
+          ) : hasActiveFilters || activeTab === 'archivados' ? (
+            <>
+              <h2 className="mb-2 text-lg font-semibold text-text-strong">Ningún albarán con estos filtros</h2>
+              <p className="mb-4 text-text-soft">Prueba con otras fechas u otra búsqueda.</p>
+              <Button variant="outline" onClick={clearFilters}>
+                <X className="mr-2 h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                Limpiar filtros
+              </Button>
             </>
           ) : (
             <>
-              <h3 className="text-lg font-semibold text-text-strong mb-2">No hay albaranes</h3>
-              <p className="text-text-soft mb-4">Sube tu primer albarán para empezar a gestionarlos</p>
+              <h2 className="mb-2 text-lg font-semibold text-text-strong">Aún no hay albaranes</h2>
+              <p className="mb-4 text-text-soft">Sube la foto o el PDF de un albarán y ChefChek leerá sus líneas.</p>
               <Button onClick={() => router.push('/dashboard/albaranes/subir')}>
-                <FileUp className="mr-2 h-4 w-4" />
-                Subir Albarán
+                <FileUp className="mr-2 h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                Subir albarán
               </Button>
             </>
           )}
@@ -314,7 +335,16 @@ export default function AlbaranesPage() {
       {/* Albaranes Grid */}
       {!loading && albaranes.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          {/* Desde 1024 px, tabla ordenable; por debajo, tarjetas en el mismo orden */}
+          <div className="mb-6 hidden lg:block">
+            <AlbaranesTable
+              albaranes={albaranes}
+              sort={sort}
+              onSortChange={changeSort}
+              onDeleted={handleAlbaranDelete}
+            />
+          </div>
+          <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden">
             {albaranes.map((albaran) => (
               <AlbaranCard key={albaran.id} albaran={albaran} onDelete={handleAlbaranDelete} />
             ))}
@@ -348,6 +378,6 @@ export default function AlbaranesPage() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

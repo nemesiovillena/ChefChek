@@ -44,7 +44,7 @@ export default function SictedHubPage() {
         className="mb-4 flex min-h-[40px] items-center gap-2 text-[var(--on-surface-variant)]"
       >
         <ArrowLeft className="h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </button>
 
       <header className="mb-6">
@@ -146,9 +146,9 @@ export default function SictedHubPage() {
       </div>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--on-surface-variant)]">
           Progreso de hoy por área
-        </h3>
+        </h2>
         {Object.keys(byArea).length === 0 ? (
           <p className="text-sm text-[var(--on-surface-variant)]">Sin hojas generadas para hoy.</p>
         ) : (

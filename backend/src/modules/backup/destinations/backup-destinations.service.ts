@@ -22,6 +22,7 @@ import {
   isValidZoneName,
   sha256Hex,
 } from "./tenant-bunny-storage.client";
+import { S3_SERVICES } from "./tenant-s3-storage.client";
 
 /** Salt propio: un secreto filtrado de otro módulo no sirve para este. */
 export const BUNNY_DESTINATION_SECRET_SALT =
@@ -47,7 +48,11 @@ export class BackupDestinationsService {
   ) {}
 
   /** Estado para la pantalla. Nunca incluye contraseñas ni permisos. */
-  async getOverview(tenantId: string, googleDriveAvailable = false) {
+  async getOverview(
+    tenantId: string,
+    googleDriveAvailable = false,
+    dropboxAvailable = false,
+  ) {
     const [key, destinations, uploads, totals] = await Promise.all([
       this.prisma.backupEncryptionKey.findUnique({ where: { tenantId } }),
       this.prisma.backupDestination.findMany({ where: { tenantId } }),
@@ -72,6 +77,8 @@ export class BackupDestinationsService {
       return {
         region: destination.region,
         zoneName: destination.zoneName,
+        // Solo S3: host del proveedor (sin claves); en Drive es un id interno.
+        endpoint: provider === "S3" ? destination.folderId : null,
         alertEmail: destination.alertEmail,
         running: Boolean(destination.runningSince),
         lastAttemptAt: destination.lastAttemptAt?.toISOString() ?? null,
@@ -89,6 +96,11 @@ export class BackupDestinationsService {
         id,
         label: r.label,
       })),
+      s3Services: Object.entries(S3_SERVICES).map(([id, s]) => ({
+        id,
+        label: s.label,
+        regionHint: s.regionHint,
+      })),
       key: {
         recipient: key?.confirmedAt ? key.recipient : null,
         confirmedAt: key?.confirmedAt?.toISOString() ?? null,
@@ -97,6 +109,9 @@ export class BackupDestinationsService {
       bunny: describe("BUNNY"),
       googleDrive: describe("GOOGLE_DRIVE"),
       googleDriveAvailable,
+      dropbox: describe("DROPBOX"),
+      dropboxAvailable,
+      s3: describe("S3"),
       running: destinations.some((d) => Boolean(d.runningSince)),
       uploads: uploads.map((u) => ({
         id: u.id,
@@ -213,7 +228,6 @@ export class BackupDestinationsService {
       );
     }
     const recipient = await this.requireRecipient(tenantId);
-    await this.requireNoOtherDestination(tenantId, "BUNNY");
     const existing = await this.prisma.backupDestination.findUnique({
       where: { tenantId_provider: { tenantId, provider: "BUNNY" } },
     });
@@ -305,26 +319,6 @@ export class BackupDestinationsService {
       );
     }
     return key.recipient;
-  }
-
-  /**
-   * Cada restaurante guarda sus copias en un único sitio: para cambiar, antes
-   * se desconecta el otro (sus copias ya subidas se quedan donde están).
-   */
-  async requireNoOtherDestination(
-    tenantId: string,
-    provider: BackupDestinationProvider,
-  ): Promise<void> {
-    const other = await this.prisma.backupDestination.findFirst({
-      where: { tenantId, provider: { not: provider } },
-      select: { provider: true },
-    });
-    if (other) {
-      const name = other.provider === "BUNNY" ? "Bunny" : "Google Drive";
-      throw new BadRequestException(
-        `Ya guardas las copias en ${name}. Desconéctalo antes de cambiar de sitio.`,
-      );
-    }
   }
 
   private async requireDestination(tenantId: string) {

@@ -353,6 +353,7 @@ describe("WarehousesService", () => {
       prismaService.product.findFirst.mockResolvedValue({
         id: "prod-1",
         name: "Cerveza",
+        storedClean: false,
       });
       prismaService.warehouse.findFirst.mockImplementation(async (args: any) =>
         args.where.id === "wh-general"
@@ -384,6 +385,7 @@ describe("WarehousesService", () => {
           tenantId,
           productId: "prod-1",
           warehouseId: "wh-barra",
+          state: "RAW",
           quantity: 4,
         },
       });
@@ -401,6 +403,58 @@ describe("WarehousesService", () => {
           quantity: 4,
         }),
       });
+    });
+
+    it("moves clean stock only between clean rows", async () => {
+      prismaService.product.findFirst.mockResolvedValue({
+        id: "prod-1",
+        name: "Chipirón",
+        storedClean: true,
+      });
+      prismaService.stock.findFirst
+        .mockResolvedValueOnce({ id: "s-general-limpio" })
+        .mockResolvedValueOnce(null);
+      prismaService.stock.update.mockResolvedValue({
+        id: "s-general-limpio",
+        quantity: 4,
+        reservedStock: 0,
+      });
+      prismaService.stock.create.mockResolvedValue({ id: "s-barra-limpio" });
+
+      const result = await service.transferStock(tenantId, {
+        ...dto,
+        state: "CLEAN",
+      });
+
+      expect(result.message).toBe("Traspaso (limpio) General → Barra");
+      expect(prismaService.stock.findFirst).toHaveBeenNthCalledWith(1, {
+        where: expect.objectContaining({
+          warehouseId: "wh-general",
+          state: "CLEAN",
+        }),
+        select: { id: true },
+      });
+      expect(prismaService.stock.findFirst).toHaveBeenNthCalledWith(2, {
+        where: expect.objectContaining({
+          warehouseId: "wh-barra",
+          state: "CLEAN",
+        }),
+        select: { id: true },
+      });
+      expect(prismaService.stock.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ state: "CLEAN" }),
+      });
+      expect(prismaService.stockMovement.create).toHaveBeenCalledTimes(2);
+      for (const [args] of prismaService.stockMovement.create.mock.calls) {
+        expect(args.data.state).toBe("CLEAN");
+      }
+    });
+
+    it("rejects clean stock for an article that is not stored clean", async () => {
+      await expect(
+        service.transferStock(tenantId, { ...dto, state: "CLEAN" }),
+      ).rejects.toThrow("no está marcado «Puede guardarse limpio»");
+      expect(prismaService.stock.findFirst).not.toHaveBeenCalled();
     });
 
     it("rejects (and rolls back) when the origin does not have enough", async () => {

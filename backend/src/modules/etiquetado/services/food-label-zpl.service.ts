@@ -36,6 +36,12 @@ function sanitizeZplText(text: string): string {
   return text.replace(/[\^~]/g, "");
 }
 
+/**
+ * Hueco entre etiquetas del rollo (mm). La Zebra de cocina mide un paso
+ * (etiqueta + hueco) de 264-266 puntos en el 57×32 y 324-330 en el 60×40.
+ */
+const LABEL_GAP_MM = 1;
+
 @Injectable()
 export class FoodLabelZplService {
   /** Genera el ZPL (texto plano) de una etiqueta térmica Zebra. Sin dependencias de hardware. */
@@ -60,6 +66,7 @@ export class FoodLabelZplService {
       qrModules,
       hasHandledExtra: !!extra,
       hasAllergens: !!allergens,
+      allergens,
       productName: label.itemName,
       ingredients: ingredients || null,
     });
@@ -68,7 +75,12 @@ export class FoodLabelZplService {
       "^XA",
       "^CI28",
       `^PW${layout.widthDots}`,
-      `^LL${layout.heightDots}`,
+      // Modo continuo: la impresora no busca el hueco con el sensor (en la
+      // ZD220d de cocina no lo detecta bien y saca etiquetas en blanco); avanza
+      // siempre etiqueta + hueco. Así cada formato lleva su medida y cambiar
+      // de rollo no obliga a calibrar.
+      "^MNN",
+      `^LL${layout.heightDots + toDots(LABEL_GAP_MM, spec.dpi)}`,
       "^LH0,0",
     ];
 
@@ -95,8 +107,9 @@ export class FoodLabelZplService {
 
     if (label.voidedAt) {
       const vH = toDots(3.2, spec.dpi);
-      const contentH = layout.heightDots - layout.padDots * 2;
-      const vY = layout.padDots + Math.round(contentH / 2) - Math.round(vH / 2);
+      const contentH = layout.heightDots - layout.padYDots * 2;
+      const vY =
+        layout.padYDots + Math.round(contentH / 2) - Math.round(vH / 2);
       const vW = layout.widthDots - layout.padDots * 2;
       out.push(
         `^FO${layout.padDots},${vY}^A0N,${vH},${vH}^FB${vW},1,0,C,0^FD${sanitizeZplText("ANULADA")}^FS`,

@@ -176,16 +176,16 @@ export default function CaducidadesPage() {
         className="mb-4 hidden md:inline-flex"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <div className="mb-4 md:mb-6">
         <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">
           APPCC
         </span>
-        <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
+        <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
           Caducidades<span className="hidden md:inline"> y trazabilidad</span>
-        </h2>
+        </h1>
       </div>
 
       {/* Filtros. En móvil: sin Tipo; lote a lo ancho y Estado + "Solo

@@ -61,7 +61,7 @@ export default function ArticuloQuickAdd({ tree, onCreated, onOpenFull }: Articu
     return (
       <button
         onClick={() => setExpanded(true)}
-        className="w-full px-4 py-2.5 border border-dashed border-line rounded-lg text-sm text-gray-400 hover:border-primary/60 hover:text-primary hover:bg-secondary-container/60 transition-colors flex items-center gap-2"
+        className="w-full px-4 py-2.5 border border-dashed border-line rounded-lg text-sm text-text-muted hover:border-primary/60 hover:text-primary hover:bg-secondary-container/60 transition-colors flex items-center gap-2"
       >
         <Plus className="h-4 w-4" />
         Añadir artículo rápido...

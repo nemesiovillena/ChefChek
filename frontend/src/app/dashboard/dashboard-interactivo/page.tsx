@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChartColumn, CircleAlert, LayoutGrid, Percent, Truck, type LucideIcon } from 'lucide-react';
@@ -25,7 +26,7 @@ export const dynamic = 'force-dynamic';
 type TabId = 'resumen' | 'compras' | 'margenes' | 'alertas' | 'menu';
 
 /**
- * Dashboard interactivo: visión de dirección con datos reales de la app
+ * Cifras de dirección: visión de dirección con datos reales de la app
  * (albaranes confirmados, escandallos con PVP, alertas registradas y la
  * ingeniería de menú de Gestión). Las cifras de coste exigen `recipes.cost`.
  */
@@ -52,10 +53,7 @@ export default function DashboardInteractivoPage() {
 
   return (
     <div className="content-container space-y-6 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-primary">Dashboard interactivo</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">Compras, márgenes de la carta, alertas y rendimiento de los platos, con los datos que ya registra ChefChek.</p>
-      </div>
+      <PageHeader title="Cifras de dirección" subtitle="Compras, márgenes de la carta, alertas y rendimiento de los platos, con los datos que ya registra ChefChek." />
 
       <div role="tablist" aria-label="Secciones del dashboard" className="flex gap-1 overflow-x-auto border-b border-outline-variant">
         {visibleTabs.map(({ id, label, icon: Icon }) => (

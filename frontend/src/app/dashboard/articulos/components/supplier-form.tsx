@@ -90,7 +90,7 @@ export function SupplierForm({ supplier, initialName, onSubmit, onCancel, isSubm
       <div>
         <label className="block text-sm font-medium mb-1">Nombre *</label>
         <Input {...register('name', { required: 'Nombre requerido' })} placeholder="Proveedor S.L." />
-        {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message as string}</p>}
+        {errors.name && <p className="text-error text-xs mt-1">{errors.name.message as string}</p>}
       </div>
 
       <div className="pt-2 border-t">
@@ -219,7 +219,7 @@ export function SupplierForm({ supplier, initialName, onSubmit, onCancel, isSubm
         </div>
         <input type="hidden" {...register('orderMethods')} />
         {unmarkedContactMethods.length > 0 && (
-          <p className="mt-2 text-xs text-amber-600">
+          <p className="mt-2 text-xs text-warning">
             Tienes {unmarkedContactMethods.join(' y ')} guardado pero no marcado como método de
             pedido. El proveedor no mostrará esta opción al enviar pedidos.
           </p>

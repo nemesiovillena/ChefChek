@@ -23,18 +23,6 @@ export const DASHBOARD_WIDGETS = [
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGETS)[number]['id'];
 
-export const WIDGET_LABELS = new Map<string, string>(DASHBOARD_WIDGETS.map((w) => [w.id, w.label]));
-
-/** Datos personales: solo en pantallas de administración, nunca en dispositivos compartidos. */
-export const ADMIN_ONLY_WIDGETS = new Set<string>(['personal']);
-
-/** Cards que admite una pantalla según el tipo de cuenta. */
-export const allowedWidgets = (widgets: DashboardWidgetSlot[], kind: SharedDeviceLayout['kind']) =>
-  kind === 'admin' ? widgets : widgets.filter((w) => !ADMIN_ONLY_WIDGETS.has(w.id));
-
-/** El botón va en la cabecera, no en la rejilla: no tiene tamaño. */
-export const HEADER_ONLY_WIDGETS = new Set<string>(['crear-orden']);
-
 /** Rejilla del inicio configurado: 3 columnas; cada card ocupa 1-3 de ancho y 1-2 de alto. */
 export const DASHBOARD_MAX_COLS = 3;
 export const DASHBOARD_MAX_ROWS = 2;
@@ -74,82 +62,31 @@ export interface SharedDeviceLayout {
   layout: DashboardLayout | null;
 }
 
-const slot = (id: string, cols = 1, rows = 1): DashboardWidgetSlot => ({ id, cols, rows });
-
-/** Cards de la pantalla completa (sin configurar): Raciones y Fichar solo salen en pantallas configuradas. */
-export const FULL_DASHBOARD_WIDGETS: DashboardWidgetSlot[] = [
-  slot('prep-tasks', 2, 2),
-  slot('sala-notificaciones', 1, 2),
-  slot('pedidos-pendientes'),
-  slot('alertas'),
-  slot('caducidades'),
-  slot('sicted', 2),
-  slot('recetas'),
-  slot('etiquetado'),
-  slot('compras'),
-  slot('crear-orden'),
-];
-
 /** Título del dashboard cuando el dispositivo no tiene configuración. */
 export const DEFAULT_DASHBOARD_TITLE = 'Cocina Principal';
 
-/** Plantillas de arranque en el editor (pensadas para caber en una pantalla). */
-export const DASHBOARD_TEMPLATES: { name: string; layout: DashboardLayout }[] = [
-  {
-    name: 'Cocina',
-    // Lo de siempre más Raciones; se ficha en el kiosco.
-    layout: {
-      title: 'Cocina',
-      widgets: [
-        slot('prep-tasks', 2, 2),
-        slot('sala-notificaciones', 1, 2),
-        slot('pedidos-pendientes'),
-        slot('alertas'),
-        slot('caducidades'),
-        slot('sicted', 2),
-        slot('raciones'),
-        slot('recetas'),
-        slot('etiquetado'),
-        slot('compras'),
-        slot('crear-orden'),
-      ],
-    },
-  },
-  {
-    name: 'Administración',
-    // Gestión primero: pedidos, alertas y compras a la vista.
-    layout: {
-      title: 'Administración',
-      widgets: [
-        slot('personal', 3),
-        slot('alertas', 1, 2),
-        slot('prep-tasks', 2, 2),
-        slot('pedidos-pendientes'),
-        slot('caducidades'),
-        slot('sala-notificaciones'),
-        slot('sicted', 2),
-        slot('raciones'),
-        slot('compras'),
-        slot('recetas'),
-        slot('crear-orden'),
-      ],
-    },
-  },
-  {
-    name: 'Sala',
-    layout: {
-      title: 'Sala',
-      widgets: [slot('sala-notificaciones', 2, 2), slot('raciones', 1, 2), slot('sicted', 2), slot('fichar')],
-    },
-  },
-];
-
-/** Copia profunda: el editor modifica slots sin tocar la plantilla. */
 export const cloneLayout = (layout: DashboardLayout): DashboardLayout => ({
   title: layout.title,
   widgets: layout.widgets.map((w) => ({ ...w })),
   view: layout.view ?? 'cards',
 });
 
-/** Slot nuevo al activar una card: tamaño por defecto 1×1. */
-export const newSlot = (id: string): DashboardWidgetSlot => slot(id);
+/** Roles que, con cuenta propia, ven el inicio de gerencia si no tienen pantalla configurada. */
+const MANAGEMENT_HOME_ROLES = ['SUPERADMIN', 'OWNER', 'ADMIN', 'GESTION'];
+
+/**
+ * Qué inicio ve una cuenta: hay dos, la lista del personal (tareas en grande)
+ * y la de gerencia (avisos y Sala de la semana). Los dos se adaptan al ancho
+ * sin cambiar de estructura, así que la misma persona ve lo mismo en el
+ * ordenador y en la tablet. Una pantalla configurada como lista manda; si no
+ * (sin configurar o de las antiguas de tarjetas), decide el rol.
+ */
+export function homeView(
+  layout: DashboardLayout | null | undefined,
+  user: { role?: string; isSharedAccount?: boolean } | null | undefined,
+): Exclude<DashboardView, 'cards'> {
+  if (layout?.view === 'kitchen-list' || layout?.view === 'manager-list') return layout.view;
+  return MANAGEMENT_HOME_ROLES.includes(user?.role ?? '') && user?.isSharedAccount !== true
+    ? 'manager-list'
+    : 'kitchen-list';
+}

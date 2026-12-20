@@ -203,7 +203,12 @@ describe("CuinerStockService.apply", () => {
     const prisma = makePrisma({ warehouseId: null, lines: [line("l1")] });
     await serviceWith(prisma).apply("t1");
     expect(prisma.stock.findFirst).toHaveBeenCalledWith({
-      where: { tenantId: "t1", productId: "carne", warehouseId: "w-general" },
+      where: {
+        tenantId: "t1",
+        productId: "carne",
+        warehouseId: "w-general",
+        state: "RAW",
+      },
     });
     expect(prisma.stockMovement.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ warehouseId: "w-general" }),

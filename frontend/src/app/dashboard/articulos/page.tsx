@@ -1,17 +1,26 @@
 'use client';
 
+import { PageLoading, PageError } from '@/components/shared/page-states';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useProducts, useProduct, Product, ProductsQuery, useDeleteProduct, useUpdateProduct, getReferencePrice, formatRefPrice, getRealPrice, getProductUsage, ProductUsageRecipe, useBackfillProductImages } from '@/hooks/use-products';
+import { formatEuro, formatShortDate } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { BulkActionsBar } from './components/bulk-actions-bar';
+import SectionTabs from '@/components/shared/section-tabs';
+import { PriceHistoryPanel } from '@/app/dashboard/historico-precios/components/price-history-panel';
+import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCategoryTree, useCategories, CategoryTreeNode, Category } from '@/hooks/use-categories';
 import { useApiQuery } from '@/hooks/use-api';
 import apiClient from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api.types';
 import { useQRCodes, QRCodeResponse } from '@/hooks/use-qr-codes';
 import { useConfirm } from '@/contexts/confirm.context';
-import { Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles } from 'lucide-react';
+import { Info, Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ArticuloModal from './components/articulo-modal';
 import ImportModal from './components/import-modal';
 import ImageThumbnail from '@/components/image-thumbnail';
@@ -33,6 +42,11 @@ export default function ArticulosPage() {
   const { isLoading, isAuthenticated, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { canSee } = useSectionAccess();
+  // El histórico de precios es una pestaña de esta página (?vista=historico).
+  const canSeeHistory = canSee('historico-precios');
+  const view: 'articulos' | 'historico' =
+    canSeeHistory && searchParams.get('vista') === 'historico' ? 'historico' : 'articulos';
   const addNotification = useNotification();
   const confirm = useConfirm();
   const backfillMutation = useBackfillProductImages();
@@ -49,6 +63,8 @@ export default function ArticulosPage() {
   const suppliers: Supplier[] = Array.isArray(suppliersResponse) ? suppliersResponse : [];
 
   const updateProductMutation = useUpdateProduct();
+  // Selección para acciones en bloque (solo los artículos de la página visible).
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const deleteProductMutation = useDeleteProduct();
   const { generateQRCode, deleteQRCode, isLoading: qrLoading } = useQRCodes();
   const [productQRCodes, setProductQRCodes] = useState<Map<string, QRCodeResponse>>(new Map());
@@ -58,6 +74,9 @@ export default function ArticulosPage() {
   const [showImportModal, setShowImportModal] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
+  // En el móvil solo se ve la búsqueda; el resto de filtros, al pulsar «Filtros».
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersClass = moreFiltersOpen ? '' : 'max-md:hidden';
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedParentCategory, setSelectedParentCategory] = useState('');
@@ -70,6 +89,12 @@ export default function ArticulosPage() {
   const [dateFilterType, setDateFilterType] = useState<'createdAt' | 'lastPurchaseDate'>('createdAt');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const activeFilterCount = [
+    selectedParentCategory,
+    selectedSubcategory,
+    selectedSupplier,
+    startDate || endDate,
+  ].filter(Boolean).length;
 
   // Paginación server-side
   const [page, setPage] = useState(1);
@@ -248,8 +273,8 @@ export default function ArticulosPage() {
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${product.name}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${getCategoryDisplay(product.categoryId)}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">${product.supplier?.name || '-'}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">&euro;${product.purchasePrice.toFixed(2)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${getRealPrice(product) !== null ? '&euro;' + getRealPrice(product)!.toFixed(2) : '-'}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formatEuro(product.purchasePrice)}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${getRealPrice(product) !== null ? formatRefPrice(getRealPrice(product)!, product.referenceUnit) : '-'}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: center;">${product.isActive ? 'Activo' : 'Desactivado'}</td>
       </tr>
@@ -258,7 +283,7 @@ export default function ArticulosPage() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Listado de Artículos - ChefChek</title>
+          <title>Listado de artículos - ChefChek</title>
           <style>
             body { font-family: sans-serif; color: #333; margin: 20px; }
             h2 { color: #4F46E5; margin-bottom: 5px; }
@@ -277,9 +302,9 @@ export default function ArticulosPage() {
                 <th>Nombre</th>
                 <th>Categoría</th>
                 <th>Proveedor</th>
-                <th style="text-align: right;">P. Compra</th>
-                <th style="text-align: right;">P. Real</th>
-                <th style="text-align: right;">P. Ref.</th>
+                <th style="text-align: right;">Precio compra</th>
+                <th style="text-align: right;">Precio limpio</th>
+                <th style="text-align: right;">Precio referencia</th>
                 <th style="text-align: center;">Estado</th>
               </tr>
             </thead>
@@ -528,8 +553,7 @@ export default function ArticulosPage() {
 
   const formatLastPurchaseDate = (dateStr: string | null | undefined): string => {
     if (!dateStr) return '-';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return formatShortDate(dateStr);
   };
 
   const toDateInputValue = (iso?: string | null): string =>
@@ -553,14 +577,22 @@ export default function ArticulosPage() {
     }
   };
 
-  const renderSortableHeader = (label: string, field: string) => {
+  // Categoría y Última compra solo caben a partir de 1280 px; por debajo se
+  // ocultan para que Acciones no quede escondida a la derecha.
+  const renderSortableHeader = (label: string, field: string, hint?: string, highlight = false, extraClass = '') => {
     const isActive = sortField === field;
     return (
       <th
-        onClick={() => handleSort(field)}
-        className={thSortableClass}
+        className={`${thSortableClass} ${highlight ? 'bg-primary/10 text-[var(--on-surface)]' : ''} ${extraClass}`}
+        aria-sort={isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
       >
-        <div className="flex items-center space-x-1">
+        <span className="flex items-center gap-1">
+        {/* Botón dentro de la cabecera: así se ordena también con teclado. */}
+        <button
+          type="button"
+          onClick={() => handleSort(field)}
+          className="flex min-h-6 items-center space-x-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+        >
           <span>{label}</span>
           {isActive ? (
             sortDirection === 'asc' ? (
@@ -569,9 +601,12 @@ export default function ArticulosPage() {
               <ChevronDown className="h-3.5 w-3.5 text-primary" />
             )
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
           )}
-        </div>
+        </button>
+        {/* La explicación en un globo que se abre al tocar: el title no se ve en táctil */}
+        {hint && <ColumnHint label={label} hint={hint} />}
+        </span>
       </th>
     );
   };
@@ -579,48 +614,43 @@ export default function ArticulosPage() {
   // Guard: not authenticated or loading
   if (!isAuthenticated || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-lg">Cargando...</div>
-      </div>
+      <PageLoading label="Cargando artículos…" />
     );
   }
 
   if (productsError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
-        <div className="text-red-600">Error al cargar artículos: {productsError.message}</div>
-      </div>
+      <PageError
+        title="No se pudieron cargar los artículos"
+        detail={productsError instanceof Error ? productsError.message : undefined}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
   const headerActions = (
     <>
-      <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors">
+      <Button variant="outline" onClick={() => setShowImportModal(true)}>
         Importar
-      </button>
-      <div className="relative group">
-        <button disabled={isExporting} className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors flex items-center gap-1 disabled:opacity-50">
+      </Button>
+      {/* Menú de verdad (clic, teclado, táctil), no uno que solo se abre al pasar el ratón. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" disabled={isExporting} />}>
           {isExporting ? 'Exportando…' : 'Exportar'}
           <ChevronDown className="h-4 w-4" />
-        </button>
-        <div className="absolute right-0 mt-1 w-40 bg-surface-raised border border-line-soft shadow-lg rounded-md overflow-hidden z-50 hidden group-focus-within:block group-hover:block">
-          <button onClick={exportToCSV} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a CSV
-          </button>
-          <button onClick={exportToExcel} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a Excel
-          </button>
-          <button onClick={exportToPDF} disabled={isExporting} className="w-full px-4 py-2 text-left text-sm text-text-default hover:bg-surface-hover transition-colors disabled:opacity-50">
-            Exportar a PDF
-          </button>
-        </div>
-      </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={exportToCSV}>Exportar a CSV</DropdownMenuItem>
+          <DropdownMenuItem onClick={exportToExcel}>Exportar a Excel</DropdownMenuItem>
+          <DropdownMenuItem onClick={exportToPDF}>Exportar a PDF</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {canManageArticles && (
         <button
           onClick={handleBackfillImages}
           disabled={!!backfillStatus}
           title="Busca en internet (Pexels) y asigna la primera imagen candidata a cada artículo sin imagen"
-          className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-text-strong rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-transparent px-4 text-sm font-medium text-text-strong transition-colors hover:bg-surface-hover disabled:opacity-50"
         >
           <Sparkles className="h-4 w-4" />
           {backfillStatus?.running
@@ -628,301 +658,412 @@ export default function ArticulosPage() {
             : 'Rellenar imágenes'}
         </button>
       )}
-      <button onClick={handleCreate} className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
-        Crear Artículo
-      </button>
+      <Button onClick={handleCreate}>Crear artículo</Button>
     </>
   );
 
   return (
     <div className="w-full">
       <PageContainer>
-        <PageHeader title="Artículos" subtitle="Gestión de artículos e inventario" actions={headerActions} />
+        <PageHeader
+          title="Artículos"
+          subtitle={view === 'historico' ? 'Cambios de precio de compra, más recientes primero.' : 'Artículos que compras, con sus precios y su stock.'}
+          actions={view === 'articulos' ? headerActions : undefined}
+        />
 
-        {/* Chained Filters */}
-        <div className="bg-surface-raised border border-line-soft shadow rounded-lg p-4 mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
-              <input type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-            </div>
-            <div className="flex items-end">
+        {canSeeHistory && (
+          <SectionTabs
+            label="Secciones de artículos"
+            tabs={[
+              { id: 'articulos', label: 'Artículos', icon: Package },
+              { id: 'historico', label: 'Histórico de precios', icon: TrendingUp },
+            ]}
+            active={view}
+            onChange={(next) =>
+              router.replace(next === 'historico' ? '/dashboard/articulos?vista=historico' : '/dashboard/articulos', {
+                scroll: false,
+              })
+            }
+          />
+        )}
+
+        {view === 'historico' ? (
+          <PriceHistoryPanel />
+        ) : (
+          <>
+          {/* Chained Filters */}
+          <div className="bg-surface-raised border border-line-soft shadow rounded-lg p-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
+                <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              </div>
               <button
                 type="button"
-                disabled={
-                  !searchTerm &&
-                  !selectedParentCategory &&
-                  !selectedSubcategory &&
-                  !selectedSupplier &&
-                  dateFilterType === 'createdAt' &&
-                  !startDate &&
-                  !endDate
-                }
-                onClick={() => {
-                  if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                  setSearchTerm('');
-                  setDebouncedSearch('');
-                  setSelectedParentCategory('');
-                  setSelectedSubcategory('');
-                  setSelectedSupplier('');
-                  setDateFilterType('createdAt');
-                  setStartDate('');
-                  setEndDate('');
-                  setPage(1);
-                }}
-                className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
-                  disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-gray-400 disabled:border-line-soft
-                  dark:disabled:bg-zinc-800/40 dark:disabled:text-zinc-600 dark:disabled:border-zinc-800/50
-                  enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
-                  dark:enabled:bg-zinc-900 dark:enabled:hover:bg-zinc-800 dark:enabled:text-gray-300 dark:enabled:border-zinc-700
-                  enabled:cursor-pointer"
+                onClick={() => setMoreFiltersOpen((open) => !open)}
+                aria-expanded={moreFiltersOpen}
+                className="flex min-h-11 items-center justify-between rounded-md border border-line px-3 text-sm text-text-default md:hidden"
               >
-                <RotateCcw className="h-4 w-4" />
-                Limpiar filtros
+                <span>
+                  Filtros
+                  {activeFilterCount > 0 && <span className="ml-1 text-text-muted">({activeFilterCount})</span>}
+                </span>
+                {moreFiltersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
-              <select value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="">Todas</option>
-                {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
-              <select value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-gray-400 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600">
-                <option value="">Todas</option>
-                {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
-              <select value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="">Todos</option>
-                {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
-              <select value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
-                <option value="createdAt">Registro</option>
-                <option value="lastPurchaseDate">Última Compra</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
-              <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
-              <div className="flex gap-2">
-                <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
-                {(startDate || endDate) && (
-                  <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-gray-200 text-text-soft dark:hover:bg-zinc-700 rounded-md transition-colors" title="Limpiar fechas">
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
+                <select aria-label="Categoría" value={selectedParentCategory} onChange={(e) => { setSelectedParentCategory(e.target.value); setSelectedSubcategory(''); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="">Todas</option>
+                  {tree.map((cat) => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                </select>
+              </div>
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Subcategoría</label>
+                <select aria-label="Subcategoría" value={selectedSubcategory} onChange={(e) => { setSelectedSubcategory(e.target.value); setPage(1); }} disabled={!selectedParentCategory} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring disabled:bg-surface-subtle disabled:text-text-muted">
+                  <option value="">Todas</option>
+                  {availableSubcategories.map((sub) => (<option key={sub.id} value={sub.id}>{sub.name}</option>))}
+                </select>
+              </div>
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Proveedor</label>
+                <select aria-label="Proveedor" value={selectedSupplier} onChange={(e) => { setSelectedSupplier(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="">Todos</option>
+                  {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
+                </select>
+              </div>
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Filtrar por fecha</label>
+                <select aria-label="Tipo de fecha" value={dateFilterType} onChange={(e) => { setDateFilterType(e.target.value as 'createdAt' | 'lastPurchaseDate'); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring">
+                  <option value="createdAt">Registro</option>
+                  <option value="lastPurchaseDate">Última compra</option>
+                </select>
+              </div>
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Desde</label>
+                <input aria-label="Fecha desde" type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+              </div>
+              <div className={moreFiltersClass}>
+                <label className="block text-sm font-medium text-text-default mb-1">Hasta</label>
+                <div className="flex gap-2">
+                  <input aria-label="Fecha hasta" type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-full flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+                  {(startDate || endDate) && (
+                    <button onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }} className="px-2 bg-surface-subtle hover:bg-surface-hover text-text-soft rounded-md transition-colors" title="Limpiar fechas">
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className={`flex items-end ${moreFiltersClass}`}>
+                <button
+                  type="button"
+                  disabled={
+                    !searchTerm &&
+                    !selectedParentCategory &&
+                    !selectedSubcategory &&
+                    !selectedSupplier &&
+                    dateFilterType === 'createdAt' &&
+                    !startDate &&
+                    !endDate
+                  }
+                  onClick={() => {
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                    setSearchTerm('');
+                    setDebouncedSearch('');
+                    setSelectedParentCategory('');
+                    setSelectedSubcategory('');
+                    setSelectedSupplier('');
+                    setDateFilterType('createdAt');
+                    setStartDate('');
+                    setEndDate('');
+                    setPage(1);
+                  }}
+                  className="w-full px-4 py-2 rounded-md border transition-all duration-200 flex items-center justify-center gap-2 h-[42px] font-medium text-sm select-none
+                    disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted disabled:border-line-soft
+                    enabled:bg-surface-raised enabled:hover:bg-surface-sunken enabled:text-text-default enabled:border-line
+                    enabled:cursor-pointer"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Limpiar filtros
+                </button>
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="mb-6">
-          <PaginationControls
-            variant="card"
-            page={page}
-            totalPages={totalPages}
-            total={totalItems}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-            emptyLabel="Sin artículos"
-          />
-        </div>
-
-        {/* Articles Table */}
-        <div className={tableCardClass}>
-          <div className={tableScrollClass}>
-            <table className={tableClass}>
-              <thead className={theadClass}>
-                <tr>
-                  <th className="w-12 px-3 py-3"></th>
-                  {renderSortableHeader('Nombre', 'name')}
-                  {renderSortableHeader('Categoría', 'category')}
-                  {renderSortableHeader('Proveedor', 'supplier')}
-                  {renderSortableHeader('P. Compra', 'purchasePrice')}
-                  {renderSortableHeader('P. Real', 'realPrice')}
-                  {renderSortableHeader('P. Ref.', 'referencePrice')}
-                  {renderSortableHeader('Últ. Compra', 'lastPurchaseDate')}
-                  {renderSortableHeader('Estado', 'status')}
-                  <th className={thActionsClass}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody className={tbodyClass}>
-                {productsLoading ? (
-                  <tr><td colSpan={10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando...</td></tr>
-                ) : products.length === 0 ? (
-                  <tr><td colSpan={10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
-                ) : (
-                  products.map((product: Product) => {
-                    // Nombre propio de la categoría del producto: la subcategoría
-                    // si tiene padre, o la categoría raíz si no tiene subcategoría.
-                    const productCatName = getCategoryDisplay(product.categoryId);
-                    return (
-                      <tr key={product.id} className={trHoverClass}>
-                        <td className="px-3 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
-                        <td className="px-3 py-3 max-w-[190px]">
-                          <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
-                        </td>
-                        <td className="px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
-                          <div className="truncate" title={productCatName}>{productCatName}</div>
-                        </td>
-                        <td className="px-3 py-3 max-w-[140px] text-sm text-[var(--on-surface-variant)]">
-                          <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                          <span className="inline-flex items-center gap-1.5">
-                            &euro;{product.purchasePrice.toFixed(2)}
-                            <ProductPriceTrendBadge
-                              current={product.purchasePrice}
-                              currentUnitSize={product.unitSize}
-                              discountPercentage={product.discountPercentage}
-                              latestPriceChange={product.latestPriceChange ?? null}
-                              productId={product.id}
-                              productName={product.name}
-                              supplierId={product.supplierId ?? undefined}
-                              referenceUnit={product.referenceUnit}
-                            />
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
-                          {getRealPrice(product) !== null
-                            ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
-                            : <span className="text-[var(--outline)]">—</span>}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
-                        <td className="px-3 py-3 whitespace-nowrap text-sm">
-                          {editingDateId === product.id ? (
-                            <input
-                              type="date"
-                              autoFocus
-                              value={dateDraft}
-                              onChange={(e) => setDateDraft(e.target.value)}
-                              onBlur={() => commitDate(product)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') commitDate(product);
-                                if (e.key === 'Escape') setEditingDateId(null);
-                              }}
-                              className="px-2 py-1 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => startEditDate(product)}
-                              title={
-                                product.purchaseDateSource === 'manual'
-                                  ? 'Fecha editada manualmente. Clic para editar'
-                                  : product.purchaseDateSource === 'albaran'
-                                    ? 'Según último albarán. Clic para editar'
-                                    : 'Sin compras registradas. Clic para fijar fecha manual'
-                              }
-                              className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-                            >
-                              {product.lastPurchaseDate ? (
-                                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                                  {formatLastPurchaseDate(product.lastPurchaseDate)}
-                                </span>
-                              ) : (
-                                <span className="text-[var(--outline)]">
-                                  {formatLastPurchaseDate(product.createdAt)}
-                                </span>
-                              )}
-                              {product.purchaseDateSource === 'manual' && (
-                                <span aria-hidden className="text-[11px] text-primary">✎</span>
-                              )}
-                            </button>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          <button
-                            onClick={() => handleToggleStatus(product)}
-                            className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-all duration-150 ${
-                              product.isActive
-                                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                            }`}
-                          >
-                            {product.isActive ? 'Activo' : 'Desactivado'}
-                          </button>
-                        </td>
-                        <td className={tdActionsClass}>
-                          <button
-                            onClick={() => handleEdit(product)}
-                            title="Editar artículo"
-                            aria-label="Editar artículo"
-                            className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70`}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          {productQRCodes.has(product.id) ? (
-                            <>
-                              <button
-                                onClick={() => handleDownloadQR(product.id)}
-                                disabled={qrLoading}
-                                title="Descargar código QR"
-                                aria-label="Descargar código QR"
-                                className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
-                              >
-                                <Download className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteQR(product.id, productQRCodes.get(product.id)?.qrCodeId)}
-                                disabled={qrLoading}
-                                title="Eliminar código QR"
-                                aria-label="Eliminar código QR"
-                                className={`${actionButtonClass} border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              onClick={() => handleGenerateQR(product)}
-                              disabled={qrLoading}
-                              title="Generar código QR"
-                              aria-label="Generar código QR"
-                              className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
-                            >
-                              <QrCode className="h-4 w-4" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleDelete(product)}
-                            title="Eliminar artículo"
-                            aria-label="Eliminar artículo"
-                            className={`${actionButtonClass} border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+          <div className="mb-6">
+            <PaginationControls
+              variant="card"
+              page={page}
+              totalPages={totalPages}
+              total={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+              emptyLabel="Sin artículos"
+            />
           </div>
 
-          <PaginationControls
-            page={page}
-            totalPages={totalPages}
-            total={totalItems}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-            emptyLabel="Sin artículos"
-          />
-        </div>
+          {/* Móvil: una tarjeta por artículo en vez de la tabla de 8 columnas. */}
+          <ul className="space-y-2 lg:hidden" aria-label="Artículos">
+            {productsLoading ? (
+              <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">Cargando…</li>
+            ) : products.length === 0 ? (
+              <li className="p-4 text-center text-sm text-[var(--on-surface-variant)]">No hay artículos con estos filtros</li>
+            ) : (
+              products.map((product: Product) => (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(product)}
+                    className="flex w-full items-center gap-3 rounded-lg border border-line-soft bg-surface-raised p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                  >
+                    <ImageThumbnail imageUrl={product.imageUrl} size={40} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-[var(--on-surface)]">{product.name}</span>
+                      <span className="block truncate text-xs text-[var(--on-surface-variant)]">
+                        {getCategoryDisplay(product.categoryId)} · {product.supplier?.name || 'Sin proveedor'}
+                      </span>
+                      {!product.isActive && <span className="text-xs text-error">Desactivado</span>}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-medium text-[var(--on-surface)]">
+                        {formatRefPrice(getReferencePrice(product), product.referenceUnit)}
+                      </span>
+                      <span className="block text-xs text-[var(--on-surface-variant)]">
+                        Precio compra {formatEuro(product.purchasePrice)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {canManageArticles && products.some((p: Product) => selectedIds.has(p.id)) && (
+            <BulkActionsBar
+              selected={products.filter((p: Product) => selectedIds.has(p.id))}
+              categories={allCategories}
+              onClear={() => setSelectedIds(new Set())}
+            />
+          )}
+
+          {/* Articles Table */}
+          <div className={`${tableCardClass} hidden lg:block`}>
+            <div className={tableScrollClass}>
+              <table className={tableClass}>
+                <thead className={theadClass}>
+                  <tr>
+                    {canManageArticles && (
+                      <th className="w-8 py-3 pl-3 pr-0">
+                        <input
+                          type="checkbox"
+                          aria-label="Seleccionar todos los artículos de esta página"
+                          checked={products.length > 0 && products.every((p: Product) => selectedIds.has(p.id))}
+                          onChange={(e) =>
+                            setSelectedIds(e.target.checked ? new Set(products.map((p: Product) => p.id)) : new Set())
+                          }
+                          className="h-4 w-4"
+                        />
+                      </th>
+                    )}
+                    <th className="w-12 px-3 py-3"></th>
+                    {renderSortableHeader('Nombre', 'name')}
+                    {renderSortableHeader('Categoría', 'category', undefined, false, 'hidden xl:table-cell')}
+                    {renderSortableHeader('Proveedor', 'supplier')}
+                    {renderSortableHeader('Precio compra', 'purchasePrice', 'Lo que cobra el proveedor por el formato de compra')}
+                    {renderSortableHeader('Precio limpio', 'realPrice', 'Coste por unidad ya limpia, después de la merma')}
+                    {renderSortableHeader('Precio referencia', 'referencePrice', 'El precio que usan los escandallos', true)}
+                    {renderSortableHeader('Última compra', 'lastPurchaseDate', undefined, false, 'hidden xl:table-cell')}
+                    {renderSortableHeader('Estado', 'status')}
+                    <th className={thActionsClass}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className={tbodyClass}>
+                  {productsLoading ? (
+                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">Cargando…</td></tr>
+                  ) : products.length === 0 ? (
+                    <tr><td colSpan={canManageArticles ? 11 : 10} className="px-6 py-4 text-center text-[var(--on-surface-variant)]">No hay artículos</td></tr>
+                  ) : (
+                    products.map((product: Product) => {
+                      // Nombre propio de la categoría del producto: la subcategoría
+                      // si tiene padre, o la categoría raíz si no tiene subcategoría.
+                      const productCatName = getCategoryDisplay(product.categoryId);
+                      return (
+                        <tr key={product.id} className={trHoverClass}>
+                          {canManageArticles && (
+                            <td className="py-2 pl-3 pr-0">
+                              <input
+                                type="checkbox"
+                                aria-label={`Seleccionar ${product.name}`}
+                                checked={selectedIds.has(product.id)}
+                                onChange={(e) =>
+                                  setSelectedIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (e.target.checked) next.add(product.id);
+                                    else next.delete(product.id);
+                                    return next;
+                                  })
+                                }
+                                className="h-4 w-4"
+                              />
+                            </td>
+                          )}
+                          <td className="px-2 py-2"><ImageThumbnail imageUrl={product.imageUrl} size={32} /></td>
+                          <td className="px-3 py-3 max-w-[160px] xl:max-w-[190px]">
+                            <div className="truncate text-sm font-medium text-[var(--on-surface)]" title={product.name}>{product.name}</div>
+                          </td>
+                          <td className="hidden xl:table-cell px-3 py-3 max-w-[160px] text-sm text-[var(--on-surface-variant)]">
+                            <div className="truncate" title={productCatName}>{productCatName}</div>
+                          </td>
+                          <td className="px-3 py-3 max-w-[120px] xl:max-w-[140px] text-sm text-[var(--on-surface-variant)]">
+                            <div className="truncate" title={product.supplier?.name || undefined}>{product.supplier?.name || '-'}</div>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
+                            {/* El porcentaje va debajo del precio: al lado ensanchaba la columna
+                                y la tabla dejaba de caber en la caja de la página. */}
+                            <span className="flex flex-col items-start gap-0.5">
+                              {formatEuro(product.purchasePrice)}
+                              <ProductPriceTrendBadge
+                                current={product.purchasePrice}
+                                currentUnitSize={product.unitSize}
+                                discountPercentage={product.discountPercentage}
+                                latestPriceChange={product.latestPriceChange ?? null}
+                                productId={product.id}
+                                productName={product.name}
+                                supplierId={product.supplierId ?? undefined}
+                                referenceUnit={product.referenceUnit}
+                              />
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-[var(--on-surface-variant)]">
+                            {getRealPrice(product) !== null
+                              ? formatRefPrice(getRealPrice(product)!, product.referenceUnit)
+                              : <span className="text-[var(--outline)]">—</span>}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap bg-primary/5 text-sm font-semibold text-[var(--on-surface)]">{formatRefPrice(getReferencePrice(product), product.referenceUnit)}</td>
+                          <td className="hidden xl:table-cell px-3 py-3 whitespace-nowrap text-sm">
+                            {editingDateId === product.id ? (
+                              <input aria-label="Fecha de la última compra"
+                                type="date"
+                                autoFocus
+                                value={dateDraft}
+                                onChange={(e) => setDateDraft(e.target.value)}
+                                onBlur={() => commitDate(product)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitDate(product);
+                                  if (e.key === 'Escape') setEditingDateId(null);
+                                }}
+                                className="px-2 py-1 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEditDate(product)}
+                                title={
+                                  product.purchaseDateSource === 'manual'
+                                    ? 'Fecha editada manualmente. Clic para editar'
+                                    : product.purchaseDateSource === 'albaran'
+                                      ? 'Según último albarán. Clic para editar'
+                                      : 'Sin compras registradas. Clic para fijar fecha manual'
+                                }
+                                className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                              >
+                                {/* Sin compras se dice tal cual: antes salía la fecha de alta en
+                                    gris y se confundía con una compra. */}
+                                {product.lastPurchaseDate ? (
+                                  <span className="text-[var(--on-surface)]">
+                                    {formatLastPurchaseDate(product.lastPurchaseDate)}
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--on-surface-variant)]">Sin compras</span>
+                                )}
+                                {product.purchaseDateSource === 'manual' && (
+                                  <Pencil aria-hidden className="h-3 w-3 text-primary" />
+                                )}
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <button
+                              onClick={() => handleToggleStatus(product)}
+                              className={`min-h-6 px-2.5 inline-flex items-center text-xs font-semibold rounded-full cursor-pointer hover:opacity-85 active:scale-95 transition-[opacity,transform] duration-150 ${
+                                product.isActive
+                                  ? 'bg-success/10 text-success'
+                                  : 'bg-error/10 text-error'
+                              }`}
+                            >
+                              {product.isActive ? 'Activo' : 'Desactivado'}
+                            </button>
+                          </td>
+                          <td className={tdActionsClass}>
+                            <button
+                              onClick={() => handleEdit(product)}
+                              title="Editar artículo"
+                              aria-label="Editar artículo"
+                              className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            {productQRCodes.has(product.id) ? (
+                              <>
+                                <button
+                                  onClick={() => handleDownloadQR(product.id)}
+                                  disabled={qrLoading}
+                                  title="Descargar código QR"
+                                  aria-label="Descargar código QR"
+                                  className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
+                                >
+                                  <Download className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteQR(product.id, productQRCodes.get(product.id)?.qrCodeId)}
+                                  disabled={qrLoading}
+                                  title="Eliminar código QR"
+                                  aria-label="Eliminar código QR"
+                                  className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20 disabled:opacity-50`}
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={() => handleGenerateQR(product)}
+                                disabled={qrLoading}
+                                title="Generar código QR"
+                                aria-label="Generar código QR"
+                                className={`${actionButtonClass} border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 disabled:opacity-50`}
+                              >
+                                <QrCode className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDelete(product)}
+                              title="Eliminar artículo"
+                              aria-label="Eliminar artículo"
+                              className={`${actionButtonClass} border border-error/30 bg-error/10 text-error hover:bg-error/10 dark:border-[var(--error)]/30 dark:bg-[var(--error)]/10 dark:text-[var(--error)] dark:hover:bg-[var(--error)]/20`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <PaginationControls
+              page={page}
+              totalPages={totalPages}
+              total={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+              emptyLabel="Sin artículos"
+            />
+          </div>
+          </>
+        )}
       </PageContainer>
 
       <ArticuloModal
@@ -955,5 +1096,20 @@ function ArticleContextCard({ product }: { product: Product }) {
         {meta && <p className="truncate text-xs text-[var(--on-surface-variant)]">{meta}</p>}
       </div>
     </div>
+  );
+}
+
+/** Botón «i» de una cabecera: explica la columna con un toque o con el teclado. */
+function ColumnHint({ label, hint }: { label: string; hint: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={`Qué es ${label.toLowerCase()}`}
+        className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]"
+      >
+        <Info className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 text-sm font-normal normal-case tracking-normal">{hint}</PopoverContent>
+    </Popover>
   );
 }

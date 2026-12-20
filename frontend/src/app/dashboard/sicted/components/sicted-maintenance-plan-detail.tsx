@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useState } from 'react';
 import { ArrowLeft, FileText, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/auth.context';
@@ -40,7 +41,7 @@ export function SictedMaintenancePlanDetail({ plan, onBack }: SictedMaintenanceP
       <div className="mb-4 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
         <h3 className="font-semibold">{plan.title}</h3>
         <p className="text-sm text-[var(--on-surface-variant)]">
-          {plan.asset.name} · cada {plan.periodicityMonths} mes(es)
+          {plan.asset.name} · cada {plural(plan.periodicityMonths, 'mes', 'meses')}
         </p>
         <p className="mt-2 text-sm">
           Última: {fmtDate(plan.lastDoneAt)} · Próxima: <strong>{fmtDate(plan.nextDueAt)}</strong>

@@ -1,5 +1,6 @@
 'use client';
 
+import { readSavedThemeIsDark } from '@/lib/saved-theme';
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, CloudOff, Delete, FileText, Loader2, MapPin, X } from 'lucide-react';
@@ -19,6 +20,8 @@ import {
   statusAfterPunch,
 } from '@/lib/check-in-offline';
 import {
+  MISSING_EXIT_DOT,
+  MISSING_EXIT_LABEL,
   PUNCH_ACTION_LABELS,
   PUNCH_LABELS,
   STATUS_DOT,
@@ -117,10 +120,18 @@ function PunchPad({
   onDone: (info: DoneInfo) => void;
 }) {
   const record = useRecordPunch();
-  const [chosenType, setType] = useState<PunchType>(employee.allowedTypes[0]);
-  // Si la lista se refresca y la acción elegida ya no vale (alguien fichó por
-  // otra vía), se cae a la primera permitida.
-  const type = employee.allowedTypes.includes(chosenType) ? chosenType : employee.allowedTypes[0];
+  const [chosenType, setType] = useState<PunchType | null>(null);
+  // Solo se da por elegida la acción cuando es la única posible. Con dos o más
+  // (salida o pausa) la persona elige antes de teclear: el PIN se envía solo al
+  // completarse y una salida registrada por error es un registro de jornada que
+  // luego tiene que corregir un responsable. Si la lista se refresca y la acción
+  // elegida ya no vale (alguien fichó por otra vía), se vuelve a pedir.
+  const type =
+    chosenType && employee.allowedTypes.includes(chosenType)
+      ? chosenType
+      : !employee.missingExit && employee.allowedTypes.length === 1
+        ? employee.allowedTypes[0]
+        : null;
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -132,6 +143,7 @@ function PunchPad({
   const [fullKeyboard, setFullKeyboard] = useState(false);
 
   async function submit(fullPin: string) {
+    if (!type) return;
     setSending(true);
     setError(null);
     const id = newPunchId();
@@ -177,14 +189,14 @@ function PunchPad({
   }
 
   function press(digit: string) {
-    if (sending || pin.length >= maxLength) return;
+    if (sending || !type || pin.length >= maxLength) return;
     const next = pin + digit;
     setPin(next);
     setError(null);
     if (!usesPassword && next.length === pinLength) void submit(next);
   }
 
-  const canSubmitPassword = usesPassword && pin.length >= 4 && !sending;
+  const canSubmitPassword = usesPassword && type !== null && pin.length >= 4 && !sending;
 
   if (!employee.hasPin) {
     return (
@@ -204,7 +216,18 @@ function PunchPad({
     <div className="mx-auto max-w-md space-y-5">
       <div className="text-center">
         <p className="text-2xl font-semibold">{employee.name}</p>
-        <p className="text-[var(--on-surface-variant)]">{STATUS_LABELS[employee.status]}</p>
+        <p className="text-[var(--on-surface-variant)]">
+          {employee.missingExit ? MISSING_EXIT_LABEL : STATUS_LABELS[employee.status]}
+        </p>
+        {employee.missingExit ? (
+          <p className="mt-2 text-lg">Tu última entrada no tiene salida. Elige si ahora entras o sales.</p>
+        ) : (
+          !type && (
+            <p className="mt-2 text-lg">
+              Elige qué vas a fichar y después {usesPassword ? 'escribe tu contraseña' : 'teclea tu PIN'}.
+            </p>
+          )
+        )}
       </div>
 
       <div className="flex gap-2">
@@ -240,7 +263,7 @@ function PunchPad({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && canSubmitPassword) void submit(pin);
               }}
-              disabled={sending}
+              disabled={sending || !type}
               autoFocus
               autoComplete="off"
               autoCapitalize="off"
@@ -307,7 +330,7 @@ function PunchPad({
             key={digit}
             type="button"
             onClick={() => press(digit)}
-            disabled={sending}
+            disabled={sending || !type}
             className={`${bigBtn} bg-[var(--surface-container-high)] text-3xl`}
           >
             {digit}
@@ -316,7 +339,7 @@ function PunchPad({
         <button type="button" onClick={onCancel} disabled={sending} className={`${bigBtn} border border-[var(--outline-variant)]`} aria-label="Cancelar">
           <X className="h-7 w-7" />
         </button>
-        <button type="button" onClick={() => press('0')} disabled={sending} className={`${bigBtn} bg-[var(--surface-container-high)] text-3xl`}>
+        <button type="button" onClick={() => press('0')} disabled={sending || !type} className={`${bigBtn} bg-[var(--surface-container-high)] text-3xl`}>
           0
         </button>
         <button
@@ -378,7 +401,7 @@ function Kiosk() {
     employee: KioskEmployee,
     punch: { id: string; type: PunchType; deviceTime: string; pin: string },
   ) {
-    if (!state || !centerId || !user) throw new Error('Kiosco sin datos');
+    if (!state || !centerId || !user) throw new Error('No se pudo guardar el fichaje. Vuelve a intentarlo.');
     const encryptedPin = await encryptPinForPunch(state.pinPublicKey, punch.id, punch.pin);
     enqueuePunch(
       user.id,
@@ -397,7 +420,7 @@ function Kiosk() {
       ...state,
       offline: true,
       employees: state.employees.map((e) =>
-        e.id === employee.id ? { ...e, status, allowedTypes: allowedAfter(status, state.allowBreaks !== false) } : e,
+        e.id === employee.id ? { ...e, status, missingExit: false, allowedTypes: allowedAfter(status, state.allowBreaks !== false) } : e,
       ),
     };
     saveSnapshot(`kiosk.${centerId}`, next);
@@ -408,8 +431,12 @@ function Kiosk() {
   if (baseError) {
     content = (
       <div className="mx-auto max-w-md space-y-4 text-center">
-        <p className="text-xl font-semibold">No se puede abrir el kiosco</p>
-        <p className="text-[var(--on-surface-variant)]">{baseError.message}</p>
+        <p className="text-xl font-semibold">No se pudo cargar la lista del equipo</p>
+        <p className="text-[var(--on-surface-variant)]">Comprueba la conexión y vuelve a intentarlo.</p>
+        <p className="text-sm text-[var(--on-surface-variant)]">{baseError.message}</p>
+        <button type="button" onClick={() => window.location.reload()} className={`${bigBtn} bg-[var(--primary)] text-primary-foreground`}>
+          Volver a intentarlo
+        </button>
         <Link href="/dashboard" className={`${bigBtn} border border-[var(--outline-variant)]`}>
           Volver a ChefChek
         </Link>
@@ -492,8 +519,8 @@ function Kiosk() {
             >
               <span className="text-center leading-tight">{employee.name}</span>
               <span className="flex items-center gap-2 text-sm font-normal text-[var(--on-surface-variant)]">
-                <span className={`h-3 w-3 rounded-full ${STATUS_DOT[employee.status]}`} aria-hidden />
-                {STATUS_LABELS[employee.status]}
+                <span className={`h-3 w-3 rounded-full ${employee.missingExit ? MISSING_EXIT_DOT : STATUS_DOT[employee.status]}`} aria-hidden />
+                {employee.missingExit ? MISSING_EXIT_LABEL : STATUS_LABELS[employee.status]}
               </span>
             </button>
           ))}
@@ -535,6 +562,10 @@ function Kiosk() {
         </div>
       </div>
       <div className="flex-1 p-4 md:p-8">{content}</div>
+      {/* Siempre montado: así el lector de pantalla anuncia cada fichaje que se registra. */}
+      <p role="status" className="sr-only">
+        {done ? `${PUNCH_LABELS[done.type]} registrada: ${done.name}, ${done.time}` : ''}
+      </p>
     </div>
   );
 }
@@ -548,7 +579,7 @@ function PersonalScreen({ canOpenKiosk, onOpenKiosk }: { canOpenKiosk: boolean; 
         <div className="flex items-center gap-2 text-sm">
           {canOpenKiosk && (
             <button type="button" onClick={onOpenKiosk} className="min-h-[44px] px-2 underline">
-              Modo kiosco
+              Tablet para todo el equipo
             </button>
           )}
           <Link href="/dashboard" className="flex min-h-[44px] items-center px-2 underline">
@@ -583,9 +614,14 @@ function FicharScreen() {
  * instalada. Es la única ruta que funciona sin conexión (ver public/sw.js).
  */
 export default function FicharPage() {
+  // Se abre directa (kiosco, app instalada) sin pasar por el layout del panel,
+  // que es quien aplica el tema: sin esto salía siempre en claro.
+  const [isDark] = useState(readSavedThemeIsDark);
   return (
-    <ProtectedRoute>
-      <FicharScreen />
-    </ProtectedRoute>
+    <div className={`${isDark ? 'dark' : ''} min-h-screen bg-background text-foreground`} suppressHydrationWarning>
+      <ProtectedRoute>
+        <FicharScreen />
+      </ProtectedRoute>
+    </div>
   );
 }

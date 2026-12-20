@@ -26,7 +26,7 @@ interface Props {
 /**
  * Vincula al pedido un albarán que ya se subió desde Albaranes (p. ej. antes de
  * marcar el pedido como enviado). Lista los del mismo proveedor, sin confirmar
- * y sin pedido. Si el albarán ya está en «Pedido recibido», el backend pasa el
+ * y sin pedido. Si el albarán ya está en «Recibido», el backend pasa el
  * pedido a Recibido al vincularlo.
  */
 export function LinkExistingAlbaranDialog({ open, onOpenChange, purchaseOrderId, supplierId, onSuccess }: Props) {
@@ -92,7 +92,7 @@ export function LinkExistingAlbaranDialog({ open, onOpenChange, purchaseOrderId,
                       {a.albaranNumber && ` · nº ${a.albaranNumber}`}
                     </span>
                     <span className="block text-xs text-[var(--on-surface-variant)]">
-                      {formatDate(a.date)} · {a.status === 'REVISADO' ? 'Pedido recibido' : 'Pendiente'}
+                      {formatDate(a.date)} · {a.status === 'REVISADO' ? 'Mercancía recibida' : 'Pendiente'}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm tabular-nums text-[var(--on-surface)]">{formatEuros(a.total)}</span>

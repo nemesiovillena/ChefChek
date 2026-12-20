@@ -25,6 +25,11 @@ export interface PurchaseOrderLine {
   covered?: boolean;
   /** Solo en el detalle: viene en un albarán vinculado aún sin confirmar. */
   inUnconfirmedAlbaran?: boolean;
+  /**
+   * Solo en el detalle: false si el artículo se vende a peso y se pidió en
+   * piezas/bolsas/cajas; entonces no se habla de faltas ni sobras.
+   */
+  quantityComparable?: boolean;
   lineNotes?: string | null;
   product?: {
     id: string;
@@ -32,6 +37,24 @@ export interface PurchaseOrderLine {
     referenceUnit: string;
     purchaseFormat: string;
   };
+}
+
+export type IncidentKind = 'NO_LLEGADO' | 'CANTIDAD' | 'MAL_ESTADO' | 'EQUIVOCADO' | 'OTRO';
+export type IncidentResolution = 'LO_TRAEN' | 'ABONO' | 'DEVUELTO' | 'OTRA';
+
+/** Incidencia del pedido: abierta hasta que alguien la cierra. */
+export interface PurchaseOrderIncident {
+  id: string;
+  productId: string | null;
+  product?: { id: string; name: string } | null;
+  kind: IncidentKind;
+  resolution: IncidentResolution | null;
+  note: string | null;
+  photoUrl: string | null;
+  status: 'ABIERTA' | 'RESUELTA';
+  createdAt: string;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
 }
 
 export interface PurchaseOrderEvent {
@@ -83,7 +106,10 @@ export interface PurchaseOrder {
   events?: PurchaseOrderEvent[];
   albaranes?: LinkedAlbaran[];
   invoices?: PurchaseInvoice[];
-  _count?: { lines: number };
+  /** Solo en el listado: líneas e incidencias aún abiertas. */
+  _count?: { lines: number; incidents?: number };
+  /** Solo en el detalle: incidencias del pedido, recientes primero. */
+  incidents?: PurchaseOrderIncident[];
 }
 
 export interface PurchaseOrderLineInput {
@@ -219,6 +245,25 @@ export function useReportOrderIncident() {
   });
 }
 
+export function useUpdateOrderIncident() {
+  const invalidate = useInvalidateOrders();
+  return useMutation<
+    PurchaseOrder,
+    Error,
+    {
+      orderId: string;
+      incidentId: string;
+      resolution?: IncidentResolution;
+      close?: boolean;
+      resolutionNote?: string;
+    }
+  >({
+    mutationFn: async ({ orderId, incidentId, ...body }) =>
+      (await apiClient.patch(`${BASE_URL}/${orderId}/incidencias/${incidentId}`, body)).data,
+    onSuccess: invalidate,
+  });
+}
+
 export function useRevertPurchaseOrderStatus() {
   const invalidate = useInvalidateOrders();
   return useMutation<PurchaseOrder, Error, { id: string; reason: string }>({
@@ -264,19 +309,19 @@ export const ORDER_STATUS_META: Record<
     className: 'bg-[var(--secondary-container)] text-[var(--on-surface)]',
   },
   ENVIADO: {
-    // Verde: pedido ya enviado al proveedor; distinto tono de RECIBIDO para no confundirlos.
+    // Verde: pedido ya enviado al proveedor; solo borde, para no confundirlo con RECIBIDO.
     label: 'Enviado',
-    className: 'bg-emerald-100 text-emerald-800',
+    className: 'border border-success/40 text-success',
   },
   RECIBIDO_PARCIAL: {
     // Ámbar: señala desfase (recibido no coincide con lo pedido) sin ser un error bloqueante.
     label: 'Recibido parcial',
-    className: 'bg-amber-100 text-amber-800',
+    className: 'bg-warning/10 text-warning',
   },
   RECIBIDO: {
     // Verde: recepción completa sin discrepancias, distinguible de "parcial".
     label: 'Recibido',
-    className: 'bg-green-100 text-green-800',
+    className: 'bg-success/10 text-success',
   },
   CANCELADO: {
     label: 'Cancelado',

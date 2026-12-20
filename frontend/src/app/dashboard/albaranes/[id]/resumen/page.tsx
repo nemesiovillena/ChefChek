@@ -7,11 +7,13 @@ import { useInvalidateOrders } from '@/hooks/use-purchase-orders';
 import { useAuth } from '@/contexts/auth.context';
 import { AlbaranWarehouseSelect } from '@/components/albaranes/albaran-warehouse-select';
 import { useAlbaranDetail } from '@/hooks/use-albaran-detail';
+import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
+import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAlbaranDuplicateCheck } from '@/hooks/use-albaran-duplicate-check';
 import { updateStatus, deleteAlbaran, updateAlbaran, updateAlbaranDate } from '@/lib/api-albaran';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
-import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
 import { SupplierMatchBadge } from '@/components/albaranes/supplier-match-badge';
 import { SupplierPickerDialog } from '@/components/albaranes/supplier-picker-dialog';
@@ -22,7 +24,7 @@ import { AlbaranReturnsPanel } from '@/components/albaranes/returns/albaran-retu
 import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ArrowLeft, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight } from 'lucide-react';
+import { Loader2, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import type { AlbaranStatus } from '@/lib/api-albaran';
 
 export default function AlbaranResumenPage() {
@@ -34,7 +36,6 @@ export default function AlbaranResumenPage() {
   // deben regresar allí en vez de al listado de Albaranes por defecto.
   const returnTo = searchParams.get('returnTo');
   const backHref = returnTo || '/dashboard/albaranes';
-  const backLabel = returnTo ? 'Volver al Pedido' : 'Volver a Albaranes';
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { albaran, loading, error, refetch } = useAlbaranDetail(id);
   // Solo mientras se puede actuar sobre el albarán (borrarlo, cambiarlo de
@@ -168,8 +169,8 @@ export default function AlbaranResumenPage() {
     const ok = await confirm({
       title: 'Eliminar albarán',
       description: number
-        ? `¿Estás seguro de eliminar el albarán ${number}? Esta acción no se puede deshacer.`
-        : '¿Estás seguro de eliminar este albarán? Esta acción no se puede deshacer.',
+        ? `El albarán ${number} irá a la Papelera, desde donde se puede recuperar.`
+        : 'Este albarán irá a la Papelera, desde donde se puede recuperar.',
       confirmText: 'Eliminar',
       variant: 'destructive',
     });
@@ -208,9 +209,9 @@ export default function AlbaranResumenPage() {
   const getNextStatusAction = (status: AlbaranStatus): { label: string; nextStatus: AlbaranStatus; icon: typeof CheckCircle } | null => {
     switch (status) {
       case 'PENDIENTE':
-        return { label: 'Mercancía recibida', nextStatus: 'REVISADO', icon: Eye };
+        return { label: 'Marcar mercancía recibida', nextStatus: 'REVISADO', icon: Eye };
       case 'REVISADO':
-        return { label: 'Confirmar', nextStatus: 'CONFIRMADO', icon: CheckCircle };
+        return { label: 'Confirmar albarán', nextStatus: 'CONFIRMADO', icon: CheckCircle };
       case 'CONFIRMADO':
         return { label: 'Archivar', nextStatus: 'ARCHIVADO', icon: Archive };
       default:
@@ -219,20 +220,37 @@ export default function AlbaranResumenPage() {
   };
 
   const canDelete = albaran?.status === 'PENDIENTE' || albaran?.status === 'REVISADO';
+  const confirmSummary = albaran ? buildAlbaranConfirmSummary(albaran, albaran.lines ?? []) : null;
+
+  // Misma regla que en Líneas: un clic, salvo subidas grandes o artículos nuevos.
+  const handleConfirmAlbaran = async () => {
+    if (confirmSummary?.needsReview) {
+      const ok = await confirm({
+        title: 'Revisa antes de confirmar',
+        variant: 'warning',
+        description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
+        confirmText: 'Confirmar igualmente',
+        cancelText: 'Revisar',
+        children: <AlbaranConfirmReviewDetails summary={confirmSummary} />,
+      });
+      if (!ok) return;
+    }
+    await handleStatusChange('CONFIRMADO');
+  };
   const canChangeSupplier = albaran?.status === 'PENDIENTE' || albaran?.status === 'REVISADO';
 
   if (authLoading || !isAuthenticated || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-text-muted" />
       </div>
     );
   }
 
   if (error || !albaran) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <p className="text-red-800">{error || 'Albarán no encontrado'}</p>
+      <div className="bg-error/10 border border-error/30 rounded-lg p-4">
+        <p className="text-error">{error || 'Albarán no encontrado'}</p>
         <Button variant="outline" size="sm" onClick={refetch} className="mt-2">
           Reintentar
         </Button>
@@ -245,10 +263,6 @@ export default function AlbaranResumenPage() {
 
   return (
     <div>
-      <Button variant="ghost" onClick={() => router.push(backHref)} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {backLabel}
-      </Button>
 
       <div className="mb-6">
         <AlbaranReturnsPanel albaran={albaran} onChanged={refetch} />
@@ -261,13 +275,9 @@ export default function AlbaranResumenPage() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <CardTitle className="text-xl sm:text-2xl break-words">Albarán {albaran.albaranNumber || 'Sin número'}</CardTitle>
-                  {albaran.internalNumber && (
-                    <p className="text-sm text-text-muted mt-1">Ref: {albaran.internalNumber}</p>
-                  )}
+                  <CardTitle className="text-lg">Datos del albarán</CardTitle>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2 whitespace-nowrap">
-                  <AlbaranStatusBadge status={albaran.status} />
                   <OcrMethodBadge
                     extractionMethod={albaran.ocrRawData?.extraction_method}
                     extractionModel={albaran.ocrRawData?.extraction_model}
@@ -277,7 +287,7 @@ export default function AlbaranResumenPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               {duplicateMatch && (
-                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
                   Ya existe un albarán <strong>{duplicateMatch.albaranNumber}</strong> de este
                   proveedor ({formatDate(duplicateMatch.date)}, {duplicateMatch.status.toLowerCase()},{' '}
                   {formatCurrency(duplicateMatch.total)}). Revisa que no sea el mismo antes de confirmar.
@@ -314,7 +324,7 @@ export default function AlbaranResumenPage() {
                       )}
                     </div>
                     {albaran.supplier?.cifNif && (
-                      <p className="text-xs text-gray-400">CIF: {albaran.supplier.cifNif}</p>
+                      <p className="text-xs text-text-muted">CIF: {albaran.supplier.cifNif}</p>
                     )}
                     <SupplierMatchBadge
                       hasSupplier={!!albaran.supplier}
@@ -386,8 +396,8 @@ export default function AlbaranResumenPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
-                    <ShoppingCart className="h-5 w-5 text-amber-600" />
+                  <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
+                    <ShoppingCart className="h-5 w-5 text-warning" />
                   </div>
                   <div className="flex-1">
                     <p className="text-sm text-text-muted">Pedido vinculado</p>
@@ -474,34 +484,45 @@ export default function AlbaranResumenPage() {
               <CardTitle className="text-lg">Acciones</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {nextAction && (
-                <Button
-                  className="w-full"
-                  onClick={() => handleStatusChange(nextAction.nextStatus)}
-                  disabled={updating}
-                >
-                  <nextAction.icon className="mr-2 h-4 w-4" />
-                  {nextAction.label}
-                </Button>
+              {nextAction?.nextStatus === 'CONFIRMADO' && confirmSummary && (
+                <AlbaranConfirmSummaryLine
+                  summary={confirmSummary}
+                  warehouseName={albaran.warehouse?.name ?? null}
+                />
               )}
-
-              {/* El botón de borrado siempre está visible. Si está confirmado/archivado el stock
-                  ya está asentado y se deshabilita con tooltip (el span porta el title porque el
-                  Button deshabilitado usa pointer-events-none y no recibiría el hover). */}
-              <span
-                className="block w-full"
-                title={canDelete ? undefined : 'No se puede eliminar: el stock ya está asentado (albarán confirmado o archivado)'}
-              >
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={handleDelete}
-                  disabled={updating || !canDelete}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Eliminar Albarán
-                </Button>
-              </span>
+              <div className="flex gap-2">
+                {nextAction && (
+                  <Button
+                    className="flex-1"
+                    onClick={() =>
+                      nextAction.nextStatus === 'CONFIRMADO'
+                        ? handleConfirmAlbaran()
+                        : handleStatusChange(nextAction.nextStatus)
+                    }
+                    disabled={updating}
+                  >
+                    <nextAction.icon className="mr-2 h-4 w-4" />
+                    {nextAction.label}
+                  </Button>
+                )}
+                {/* Eliminar va aparte, en «⋯»: junto al botón principal y con el
+                    mismo peso se pulsaba por error. */}
+                {canDelete && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button variant="outline" size="icon" aria-label="Más acciones" disabled={updating} />}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      <DropdownMenuItem variant="destructive" onClick={handleDelete}>
+                        <Trash2 className="h-4 w-4" />
+                        Eliminar albarán
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
             </CardContent>
           </Card>
 

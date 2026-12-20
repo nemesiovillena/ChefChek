@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { Suspense, useRef, useState, type ChangeEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ClipboardCheck, Download, FileUp, Loader2, Plus, Search } from 'lucide-react';
@@ -113,9 +114,9 @@ function SictedPlanContent() {
           <ArrowLeft className="h-4 w-4" />
           Volver al listado
         </button>
-        <h2 className="font-headline-lg text-headline-lg text-primary mb-4">
+        <h1 className="font-headline-lg text-headline-lg text-primary mb-4">
           {editing === 'new' ? 'Nueva plantilla' : editing.name}
-        </h2>
+        </h1>
         <SictedTemplateEditor
           template={editing === 'new' ? null : editing}
           onSaved={() => setEditing(null)}
@@ -142,7 +143,7 @@ function SictedPlanContent() {
   async function handleSeedStarter() {
     try {
       const created = await seedStarter.mutateAsync();
-      notify({ type: 'success', title: 'Plantillas de ejemplo cargadas', message: `${created.length} plantilla(s).` });
+      notify({ type: 'success', title: 'Plantillas de ejemplo cargadas', message: `${plural(created.length, 'plantilla', 'plantillas')}.` });
     } catch (err) {
       notify({ type: 'error', title: 'Error', message: err instanceof Error ? err.message : 'Inténtalo de nuevo.' });
     }
@@ -183,7 +184,7 @@ function SictedPlanContent() {
   function handleExport() {
     const toExport = selectedTemplates.length > 0 ? selectedTemplates : visibleTemplates;
     downloadPlanFile(toExport);
-    notify({ type: 'success', title: 'Plan exportado', message: `${toExport.length} plantilla(s).` });
+    notify({ type: 'success', title: 'Plan exportado', message: `${plural(toExport.length, 'plantilla', 'plantillas')}.` });
   }
 
   async function handleFileChosen(e: ChangeEvent<HTMLInputElement>) {
@@ -215,7 +216,7 @@ function SictedPlanContent() {
       </button>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-headline-lg text-headline-lg text-primary">El Plan</h2>
+        <h1 className="font-headline-lg text-headline-lg text-primary">El Plan</h1>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -310,7 +311,7 @@ function SictedPlanContent() {
             </label>
             {selectedTemplates.length > 0 && (
               <button type="button" onClick={() => setSelectedIds(new Set())} className="min-h-[44px] px-2 underline">
-                {selectedTemplates.length} marcada(s) · limpiar
+                {plural(selectedTemplates.length, 'marcada', 'marcadas')} · limpiar
               </button>
             )}
           </div>

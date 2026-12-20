@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { BookOpen, Clock, Tag, TriangleAlert } from 'lucide-react';
+import { BookOpen, ClipboardPlus, Clock, IdCard, NotebookPen, ShoppingCart, Tag, TriangleAlert } from 'lucide-react';
 import type { UpcomingProductionTask } from '@/hooks/use-dashboard-kpis';
 import type { SalaTask } from '@/hooks/use-sala-tasks';
 import { useAuth } from '@/contexts/auth.context';
 import { useSictedStatus } from '@/hooks/use-sicted';
 import { sictedAlertsHref } from '@/lib/sicted-types';
 import { KitchenTasksSection } from './kitchen-tasks-section';
-import { KitchenSalaPanel } from './kitchen-sala-panel';
+import { ManagerSalaWeek } from './manager-sala-week';
 import { RacionesDashboardCard } from './raciones-dashboard-card';
 
 interface KitchenListScreenProps {
@@ -28,6 +28,11 @@ interface KitchenListScreenProps {
   showRaciones: boolean;
   showRecipes: boolean;
   showLabels: boolean;
+  /** Pedidos pendientes de Compras; null: sin acceso. */
+  pendingOrders?: number | null;
+  showFichar?: boolean;
+  showNotas?: boolean;
+  showCrearOrden?: boolean;
 }
 
 const HEADER_LINK =
@@ -76,6 +81,30 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
             {expiring.isLoading ? 'Caducidades' : expiring.count > 0 ? `Caducan: ${expiring.count}` : 'Caducidades al día'}
           </Link>
         )}
+        {props.pendingOrders != null && props.pendingOrders > 0 && (
+          <Link href="/dashboard/compras" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <ShoppingCart aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Pedidos: {props.pendingOrders}
+          </Link>
+        )}
+        {props.showFichar && (
+          <Link href="/fichar" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <IdCard aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Fichar
+          </Link>
+        )}
+        {props.showNotas && (
+          <Link href="/dashboard/notas" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <NotebookPen aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Notas
+          </Link>
+        )}
+        {props.showCrearOrden && (
+          <Link href="/dashboard/production" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
+            <ClipboardPlus aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Crear orden
+          </Link>
+        )}
         {props.showLabels && (
           <Link href="/dashboard/etiquetado/nueva" className={`${HEADER_LINK} border-border text-primary hover:border-secondary`}>
             <Tag aria-hidden className="h-5 w-5" />
@@ -104,7 +133,7 @@ export function KitchenListScreen(props: KitchenListScreenProps) {
 
         {(props.sala || props.showRaciones) && (
           <aside className="flex flex-col gap-stack-lg md:min-h-0 lg:flex-[1_1_0%] lg:overflow-y-auto lg:border-l lg:border-border lg:pl-stack-lg">
-            {props.sala && <KitchenSalaPanel {...props.sala} />}
+            {props.sala && <ManagerSalaWeek {...props.sala} />}
             {/* Envuelta: la card trae h-full para el bento y aquí estiraría hasta el fondo. */}
             {props.showRaciones && (
               <div>

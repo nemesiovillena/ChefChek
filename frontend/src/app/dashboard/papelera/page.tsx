@@ -1,5 +1,7 @@
 'use client';
 
+import { relativeTime } from '@/lib/relative-time';
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -49,21 +51,6 @@ const TYPES: TypeConfig[] = [
   { id: 'note', label: 'Notas', icon: StickyNote },
 ];
 
-/** "hace 3 días", "hace 2 h", "ahora mismo" — relativo y en español. */
-function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  const diffMs = Date.now() - then;
-  const min = Math.floor(diffMs / 60000);
-  if (min < 1) return 'ahora mismo';
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `hace ${h} h`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `hace ${d} día${d > 1 ? 's' : ''}`;
-  const mo = Math.floor(d / 30);
-  return `hace ${mo} mes${mo > 1 ? 'es' : ''}`;
-}
-
 export default function PapeleraPage() {
   const { isLoading, isAuthenticated } = useAuth();
   const router = useRouter();
@@ -82,7 +69,7 @@ export default function PapeleraPage() {
   if (!isAuthenticated || isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-[var(--on-surface-variant)]">
-        Cargando papelera...
+        Cargando papelera…
       </div>
     );
   }
@@ -146,15 +133,11 @@ export default function PapeleraPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="font-display text-3xl tracking-tight text-[var(--on-surface)]">
-          Papelera
-        </h1>
-        <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
-          Recupera elementos eliminados o bórralos definitivamente. Lo que
-          borras llega aquí primero; el borrado definitivo no se puede deshacer.
-        </p>
-      </header>
+      <PageHeader
+        title="Papelera"
+        className="mb-6"
+        subtitle="Recupera elementos eliminados o bórralos definitivamente. Lo que borras llega aquí primero; el borrado definitivo no se puede deshacer."
+      />
 
       {/* Selector de tipo */}
       <div className="mb-6 flex flex-wrap gap-2">
@@ -185,7 +168,7 @@ export default function PapeleraPage() {
           </div>
         ) : itemsLoading ? (
           <div className="flex items-center justify-center gap-2 p-8 text-sm text-[var(--on-surface-variant)]">
-            <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : items.length === 0 ? (
           <div className="p-12 text-center">

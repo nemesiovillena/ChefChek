@@ -22,6 +22,7 @@ import {
   listActiveWarehouseOptions,
   resolveDefaultWarehouseId,
 } from "../almacenes/default-warehouse";
+import { STOCK_CLEAN, STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /**
  * Stock del artículo por almacén, el predeterminado primero. Se omiten los
@@ -38,6 +39,8 @@ const STOCKS_BY_WAREHOUSE = {
   orderBy: [
     { warehouse: { isDefault: "desc" as const } },
     { warehouse: { name: "asc" as const } },
+    // Sucio (RAW) antes que limpio (CLEAN) en el mismo almacén.
+    { state: "desc" as const },
   ],
 };
 
@@ -47,6 +50,9 @@ const STOCK_TOTAL_SQL = Prisma.sql`(SELECT COALESCE(SUM(s.quantity), 0) FROM sto
 const STOCK_EMPTY_SQL = Prisma.sql`(EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id) AND ${STOCK_TOTAL_SQL} <= 0)`;
 /** Bajo mínimo en algún almacén que tiene mínimo definido. */
 const STOCK_BELOW_MIN_SQL = Prisma.sql`EXISTS (SELECT 1 FROM stocks s WHERE s."productId" = p.id AND s."minimumStock" > 0 AND s.quantity <= s."minimumStock")`;
+
+// Variación de precio medio de proveedor que ya cuenta como subida o bajada.
+export const PRICE_TREND_STABLE_THRESHOLD_PERCENT = 0.05;
 
 @Injectable()
 export class ProductsService {
@@ -638,6 +644,7 @@ export class ProductsService {
             minimumStock: true,
             maximumStock: true,
             warehouseId: true,
+            state: true,
             warehouse: STOCKS_BY_WAREHOUSE.include.warehouse,
           },
           orderBy: STOCKS_BY_WAREHOUSE.orderBy,
@@ -774,6 +781,7 @@ export class ProductsService {
     } = updateProductDto as any;
 
     const data: any = { ...updateData };
+    this.assertStoredClean(existingProduct, data);
 
     // imageUrl: el frontend envía "" para borrar la imagen (no `null`, que el
     // DTO @IsString rechazaría; ni `undefined`, que Prisma ignora y dejaría la
@@ -1256,15 +1264,19 @@ export class ProductsService {
           );
         }
 
-        // Stock (único por productId+warehouseId): suma cantidad/reserva en el
-        // almacén ya existente en destino; si el destino no tiene stock en ese
-        // almacén, reasigna la fila directamente.
+        // Stock (único por artículo, almacén y estado sucio/limpio): suma
+        // cantidad/reserva en la fila ya existente en destino; si el destino no
+        // la tiene, reasigna la fila directamente.
         const sourceStocks = await tx.stock.findMany({
           where: { productId: sourceId },
         });
         for (const stock of sourceStocks) {
           const targetStock = await tx.stock.findFirst({
-            where: { productId: targetId, warehouseId: stock.warehouseId },
+            where: {
+              productId: targetId,
+              warehouseId: stock.warehouseId,
+              state: stock.state,
+            },
           });
           if (targetStock) {
             await tx.stock.update({
@@ -1750,41 +1762,110 @@ export class ProductsService {
       orderBy: { recordDate: "desc" },
     });
 
-    if (!lastHistory) {
-      // Crear primer registro histórico
-      await this.prisma.supplierPriceHistory.create({
-        data: { tenantId, supplierId, averagePrice: currentAvg },
-      });
-
-      return {
-        status: "stable",
-        percentage: 0,
-        lastPrice: currentAvg,
-        currentPrice: currentAvg,
-      };
-    }
-
-    // Calcular diferencia
-    const diff =
-      ((currentAvg - lastHistory.averagePrice) / lastHistory.averagePrice) *
-      100;
-
-    // Crear nuevo registro histórico si es significativo (cada 24h o > 5% cambio)
-    const shouldRecord =
-      Date.now() - lastHistory.recordDate.getTime() > 86400000 ||
-      Math.abs(diff) > 5;
-
+    const { trend, shouldRecord } = this.buildSupplierPriceTrend(
+      currentAvg,
+      lastHistory,
+    );
     if (shouldRecord) {
       await this.prisma.supplierPriceHistory.create({
         data: { tenantId, supplierId, averagePrice: currentAvg },
       });
     }
+    return trend;
+  }
 
+  /**
+   * Tendencia de todos los proveedores del tenant en una sola consulta (la
+   * lista de Proveedores pedía una por fila). Misma regla que
+   * getSupplierPriceTrend, incluido apuntar el histórico cuando toca.
+   */
+  async getSuppliersPriceTrends(tenantId: string) {
+    const [averages, histories] = await Promise.all([
+      this.prisma.product.groupBy({
+        by: ["supplierId"],
+        where: { tenantId, supplierId: { not: null }, deletedAt: null },
+        _avg: { purchasePrice: true },
+      }),
+      // El más reciente de cada proveedor: orden descendente + distinct.
+      this.prisma.supplierPriceHistory.findMany({
+        where: { tenantId },
+        orderBy: { recordDate: "desc" },
+        distinct: ["supplierId"],
+      }),
+    ]);
+    const lastBySupplier = new Map(histories.map((h) => [h.supplierId, h]));
+
+    const trends: Record<
+      string,
+      ReturnType<ProductsService["buildSupplierPriceTrend"]>["trend"]
+    > = {};
+    const toRecord: {
+      tenantId: string;
+      supplierId: string;
+      averagePrice: number;
+    }[] = [];
+    for (const row of averages) {
+      const supplierId = row.supplierId as string;
+      const currentAvg = row._avg.purchasePrice ?? 0;
+      const { trend, shouldRecord } = this.buildSupplierPriceTrend(
+        currentAvg,
+        lastBySupplier.get(supplierId) ?? null,
+      );
+      trends[supplierId] = trend;
+      if (shouldRecord) {
+        toRecord.push({ tenantId, supplierId, averagePrice: currentAvg });
+      }
+    }
+    if (toRecord.length > 0) {
+      await this.prisma.supplierPriceHistory.createMany({ data: toRecord });
+    }
+    return trends;
+  }
+
+  /**
+   * Compara el precio medio actual con el último apuntado. Sin registro previo,
+   * «Sin cambios» y se apunta el primero; después, se apunta cada 24 h o si
+   * cambia más de un 5 %.
+   */
+  private buildSupplierPriceTrend(
+    currentAvg: number,
+    lastHistory: { averagePrice: number; recordDate: Date } | null,
+  ) {
+    if (!lastHistory) {
+      return {
+        trend: {
+          status: "stable" as const,
+          percentage: 0,
+          lastPrice: currentAvg,
+          currentPrice: currentAvg,
+        },
+        shouldRecord: true,
+      };
+    }
+    // Sin precio anterior (0) no hay porcentaje posible.
+    const diff =
+      lastHistory.averagePrice > 0
+        ? ((currentAvg - lastHistory.averagePrice) / lastHistory.averagePrice) *
+          100
+        : 0;
+    const shouldRecord =
+      Date.now() - lastHistory.recordDate.getTime() > 86400000 ||
+      Math.abs(diff) > 5;
     return {
-      status: diff > 0 ? "increased" : diff < 0 ? "decreased" : "stable",
-      percentage: Math.abs(diff),
-      lastPrice: lastHistory.averagePrice,
-      currentPrice: currentAvg,
+      trend: {
+        // Por debajo de 0,05 % se muestra «0,0 %»: decir «Subió» o «Bajó» con
+        // esa cifra contradice al número, así que cuenta como sin cambios.
+        status:
+          diff >= PRICE_TREND_STABLE_THRESHOLD_PERCENT
+            ? ("increased" as const)
+            : diff <= -PRICE_TREND_STABLE_THRESHOLD_PERCENT
+              ? ("decreased" as const)
+              : ("stable" as const),
+        percentage: Math.abs(diff),
+        lastPrice: lastHistory.averagePrice,
+        currentPrice: currentAvg,
+      },
+      shouldRecord,
     };
   }
 
@@ -1825,8 +1906,9 @@ export class ProductsService {
     limits: { minimumStock?: number; maximumStock?: number | null },
   ) {
     const { minimumStock, maximumStock } = limits;
+    // Mínimo y máximo van en el stock sucio, el que se compra.
     const stock = await this.prisma.stock.findFirst({
-      where: { productId, tenantId, warehouseId },
+      where: { productId, tenantId, warehouseId, state: STOCK_RAW },
       select: { id: true },
     });
     if (stock) {
@@ -1849,6 +1931,28 @@ export class ProductsService {
         quantity: 0,
       },
     });
+  }
+
+  /**
+   * «Puede guardarse limpio» no se puede quitar mientras quede stock limpio:
+   * se quedaría sin mostrar ni valorar.
+   */
+  private assertStoredClean(
+    existing: {
+      storedClean: boolean;
+      stocks: { state: string; quantity: number }[];
+    },
+    data: { storedClean?: boolean },
+  ) {
+    const storedClean = data.storedClean ?? existing.storedClean;
+    if (
+      !storedClean &&
+      existing.stocks.some((s) => s.state === STOCK_CLEAN && s.quantity !== 0)
+    ) {
+      throw new BadRequestException(
+        "Aún hay stock limpio de este artículo: pásalo a 0 antes de quitar «Puede guardarse limpio»",
+      );
+    }
   }
 
   /** Almacenes activos para el desglose de stock del artículo. */
@@ -2224,6 +2328,12 @@ export class ProductsService {
       limit: number;
       productId?: string;
       supplierId?: string;
+      /** Texto en el nombre del artículo, sin distinguir mayúsculas. */
+      search?: string;
+      from?: Date;
+      to?: Date;
+      /** Solo los cambios en los que el precio subió. */
+      onlyIncreases?: boolean;
     },
   ) {
     const page = Math.max(1, options.page || 1);
@@ -2231,6 +2341,27 @@ export class ProductsService {
     const where: any = { tenantId };
     if (options.productId) {
       where.productId = options.productId;
+    } else {
+      // El histórico general es de género: fuera portes, logística y demás
+      // cargos que no son inventario. Si se pide un artículo concreto, se ve.
+      where.product = { tracksInventory: true };
+    }
+    if (options.search?.trim()) {
+      where.product = {
+        ...where.product,
+        name: { contains: options.search.trim(), mode: "insensitive" },
+      };
+    }
+    if (options.from || options.to) {
+      where.recordedAt = {
+        ...(options.from ? { gte: options.from } : {}),
+        ...(options.to ? { lte: options.to } : {}),
+      };
+    }
+    if (options.onlyIncreases) {
+      where.newPrice = {
+        gt: this.prisma.productPriceHistory.fields.previousPrice,
+      };
     }
     if (options.supplierId) {
       where.supplierId = options.supplierId;

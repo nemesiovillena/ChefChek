@@ -6,6 +6,8 @@ export interface ShortfallOrderLine {
   unit: string | null;
   receivedQuantity: number | null;
   receivedSourceUnit: string | null;
+  /** Artículo pedido: su unidad de referencia dice si se vende a peso. */
+  product?: { referenceUnit: string | null } | null;
 }
 
 /** Artículo que falta: `received` null = no ha llegado nada. */
@@ -51,13 +53,37 @@ export const LINE_HAS_PRODUCT = {
 const MAX_ITEMS_IN_MESSAGE = 6;
 
 /**
+ * ¿Se pueden comparar cantidades pedidas y recibidas? No cuando el artículo
+ * se vende a peso/volumen (referencia kg o L) y se pide en piezas, bolsas o
+ * cajas: el proveedor sirve y factura a peso, y muchas veces el albarán ni
+ * imprime la unidad (el OCR guarda «ud»). 60 berenjenas pedidas frente a
+ * 28,5 kg servidos no es una falta, ni 2 bolsas frente a 10 kg una sobra.
+ */
+export function isQuantityComparable(
+  orderUnit: string | null | undefined,
+  referenceUnit: string | null | undefined,
+): boolean {
+  const referenceMeta = getUnitMeta(referenceUnit);
+  if (!referenceMeta || referenceMeta.category === "unidad") {
+    return true;
+  }
+  const orderMeta = getUnitMeta(orderUnit);
+  return !!orderMeta && orderMeta.category === referenceMeta.category;
+}
+
+/**
  * ¿Cubre lo recibido lo pedido? Con tolerancias: un cruce ud↔kg/L convertido
  * con peso medio aprendido arrastra el redondeo del peso (±10 %), y lo pedido
  * a peso nunca llega al gramo exacto (±2 %, mismo criterio que la recepción
- * en frontend). Unidades: exacto, no hay «0,3 ud» de sobra.
+ * en frontend). Unidades: exacto, no hay «0,3 ud» de sobra. Sin cantidades
+ * comparables (isQuantityComparable), cubre cualquier cantidad recibida.
  */
 export function isOrderLineCovered(line: ShortfallOrderLine): boolean {
   const received = line.receivedQuantity ?? 0;
+  // Pedido en piezas de un artículo a peso: basta con que haya llegado.
+  if (!isQuantityComparable(line.unit, line.product?.referenceUnit)) {
+    return received > 0;
+  }
   if (received >= line.quantity) {
     return true;
   }

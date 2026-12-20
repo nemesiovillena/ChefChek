@@ -87,14 +87,14 @@ export function SupplierPickerDialog({
       <Dialog open={open && !createOpen} onOpenChange={(v) => { if (!v) onOpenChange(false); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cambiar Proveedor</DialogTitle>
+            <DialogTitle>Cambiar proveedor</DialogTitle>
             <DialogDescription>
               Selecciona el proveedor correcto para este albarán
             </DialogDescription>
           </DialogHeader>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
             <Input
               placeholder="Buscar proveedores..."
               value={search}
@@ -105,7 +105,7 @@ export function SupplierPickerDialog({
           </div>
 
           {updateError && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
+            <div className="bg-error/10 border border-error/30 rounded-lg p-3 text-sm text-error">
               {updateError}
             </div>
           )}
@@ -113,10 +113,10 @@ export function SupplierPickerDialog({
           <ScrollArea className="h-64">
             {loading ? (
               <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                <Loader2 className="h-6 w-6 animate-spin text-text-muted" />
               </div>
             ) : error ? (
-              <div className="text-center py-8 text-red-600">{error}</div>
+              <div className="text-center py-8 text-error">{error}</div>
             ) : suppliers.length === 0 ? (
               <div className="text-center py-8 text-text-muted">
                 {search ? `No se encontraron proveedores para "${search}"` : 'No hay proveedores disponibles'}

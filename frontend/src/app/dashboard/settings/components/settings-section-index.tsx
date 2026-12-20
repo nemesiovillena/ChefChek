@@ -23,20 +23,20 @@ interface SettingsSectionLink {
  */
 export const SETTINGS_SECTIONS: SettingsSectionLink[] = [
   { id: 'negocio', label: 'Datos del negocio' },
-  { id: 'idioma', label: 'Idioma' },
-  { id: 'moneda', label: 'Moneda' },
   { id: 'costeo', label: 'Costeo de recetas' },
+  { id: 'avisos-precio', label: 'Avisos de precio' },
   { id: 'etiquetas', label: 'Etiquetas', moduleId: 'etiquetado' },
   { id: 'conservacion', label: 'Conservación' },
   { id: 'sicted', label: 'SICTED', moduleId: 'sicted' },
   { id: 'contador-platos', label: 'Contador de platos', moduleId: 'raciones', managerOnly: true },
-  { id: 'ocr', label: 'Motor de extracción (OCR)' },
+  { id: 'locales', label: 'Locales', moduleId: 'compras' },
+  { id: 'ocr', label: 'Lectura de albaranes' },
   { id: 'correo', label: 'Correo de envío (SMTP)' },
   { id: 'correo-restaurante', label: 'Correo del restaurante', moduleId: 'correo', managerOnly: true },
   { id: 'asistente', label: 'Asistente IA' },
   { id: 'captura-recetas-ia', label: 'Captura de recetas', moduleId: 'captura-recetas' },
   { id: 'mensaje-proveedor', label: 'Mensaje al proveedor' },
-  { id: 'claves-api', label: 'Claves API' },
+  { id: 'claves-api', label: 'Claves de IA' },
   { id: 'modulos', label: 'Módulos' },
   { id: 'check-in', label: 'Check-in', moduleId: 'check-in', managerOnly: true },
   { id: 'avisos', label: 'Avisos', moduleId: 'check-in', pushOnly: true },
@@ -60,7 +60,7 @@ export function SettingsSectionIndex() {
   return (
     <div
       role="navigation"
-      aria-label="Secciones de Configuración"
+      aria-label="Secciones de configuración"
       className="sticky top-14 z-10 mb-6 -mx-2 flex gap-2 overflow-x-auto md:flex-wrap rounded-lg bg-surface-sunken/95 px-2 py-3 backdrop-blur"
     >
       {visible.map((s) => (

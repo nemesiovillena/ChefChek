@@ -79,6 +79,9 @@
   --color-on-error: var(--on-error);
   --color-on-error-container: var(--on-error-container);
   --color-warning: var(--warning);
+  --color-on-warning: var(--on-warning);
+  --color-success: var(--success);
+  --color-on-success: var(--on-success);
 
   /* Spacing */
   --spacing-stack-xl: 64px;
@@ -156,6 +159,12 @@
   --on-error-container: #93000a;
   /* Avisos (p. ej. hojas SICTED por completar): ámbar, distinto del error. */
   --warning: #7a4f00;
+  --on-warning: #ffffff;
+  /* Estado correcto (confirmado, en stock): verde, solo para estados reales. */
+  --success: #1e6b3a;
+  --on-success: #ffffff;
+  /* Ahorro (p. ej. otro proveedor más barato): azul, no compite con el aviso. */
+  --saving: #00538f;
 
   /* Menú engineering: clases de plato (paleta categórica, orden fijo). */
   --me-estrella: #2a78d6;
@@ -236,6 +245,10 @@
   --error-container: #93000a;
   --on-error-container: #ffdad6;
   --warning: #f2c063;
+  --on-warning: #3d2800;
+  --success: #8fd6a0;
+  --on-success: #00391a;
+  --saving: #a4c9ff;
 
   --me-estrella: #3987e5;
   --me-caballo: #d95926;
@@ -273,6 +286,15 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* Foco de teclado visible en todo lo que no trae el suyo: contorno de 2 px
+     en el color del anillo (contraste ≥ 3:1 en los dos temas). Un control con
+     su propio focus-visible:ring lo sigue usando, porque las utilidades pisan
+     esta capa. Con ratón o dedo no aparece. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   /* Lucide es la única librería de iconos: trazo 1,5 para el tono sobrio del
@@ -323,6 +345,11 @@
 
   html {
     @apply font-sans;
+  }
+
+  /* Barras fijas que iOS puede dejar desplazadas; ver ios-fixed-layer-guard.tsx. */
+  .viewport-anchored {
+    translate: 0 var(--viewport-drift, 0px);
   }
 
   /* Resaltado de selección de texto; los tokens cambian bajo .dark */

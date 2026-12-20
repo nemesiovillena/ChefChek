@@ -4,6 +4,13 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": [{ "include": "modules/technical-sheets/assets/**/*" }]
+    "assets": [
+      {
+        "include": "modules/technical-sheets/assets/**/*"
+      },
+      {
+        "include": "common/pdf/fonts/**/*"
+      }
+    ]
   }
 }

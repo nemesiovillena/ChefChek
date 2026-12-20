@@ -61,7 +61,7 @@ export default function EtiquetadoListPage() {
     <div className="px-margin-mobile md:px-margin-desktop max-w-container-max-width mx-auto pb-24 pt-8">
       <Button variant="ghost" onClick={() => router.push('/dashboard')} className="mb-4">
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Volver al dashboard
+        Volver al inicio
       </Button>
 
       <div className="mb-6 flex items-center justify-between">
@@ -69,9 +69,9 @@ export default function EtiquetadoListPage() {
           <span className="font-label-md text-label-md text-secondary tracking-widest uppercase">
             Seguridad
           </span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
+          <h1 className="font-headline-lg text-headline-lg text-primary mt-stack-xs">
             Etiquetado
-          </h2>
+          </h1>
         </div>
         <Button onClick={() => router.push('/dashboard/etiquetado/nueva')}>
           <Plus className="mr-2 h-4 w-4" />

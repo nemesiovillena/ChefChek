@@ -1,5 +1,6 @@
 'use client';
 
+import PageHeader from '@/components/shared/page-header';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
@@ -136,16 +137,11 @@ export default function TechnicalSheetsPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Fichas Técnicas</h1>
-        <p className="text-muted-foreground mt-1">
-          Historial de fichas técnicas generadas para recetas
-        </p>
-      </div>
+      <PageHeader title="Fichas técnicas" subtitle="Fichas técnicas generadas a partir de las recetas." />
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold">Lista de Fichas Técnicas</h2>
+          <h2 className="text-2xl font-bold">Lista de fichas técnicas</h2>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => refetch()}>
               <RefreshCw className="mr-2 h-4 w-4" />
@@ -161,7 +157,7 @@ export default function TechnicalSheetsPage() {
         {isCreateModalOpen && (
           <Card className="p-6">
             <CardHeader>
-              <CardTitle>Generar Ficha Técnica</CardTitle>
+              <CardTitle>Generar ficha técnica</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex gap-2">

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Dictado por voz para inputs de texto, sobre la Web Speech API
  * (`SpeechRecognition` / `webkitSpeechRecognition`). Soportado en Chrome
- * Android y Safari iOS ≥ 14.5, que es donde el asistente Chefchek se usa más
+ * Android y Safari iOS ≥ 14.5, que es donde el asistente ChefChek se usa más
  * desde el móvil. En navegadores sin soporte, `supported` es `false` y el
  * componente simplemente no muestra el botón de micrófono.
  *

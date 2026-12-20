@@ -67,7 +67,7 @@ describe("FoodLabelZplService", () => {
     expect(zpl).toContain("^XA");
     expect(zpl).toContain("^CI28");
     expect(zpl).toContain("^PW480");
-    expect(zpl).toContain("^LL320");
+    expect(zpl).toContain("^LL328");
     expect(zpl.trim().endsWith("^XZ")).toBe(true);
   });
 
@@ -151,10 +151,16 @@ describe("FoodLabelZplService", () => {
     expect(zpl).toContain("Prov.: Makro");
   });
 
-  it("sizes the compact 57x32mm label @203dpi to 456x256 dots", () => {
+  it("sizes the compact 57x32mm label @203dpi to 456 dots wide and a 264-dot step", () => {
     const zpl = service.generate(makeLabel(), spec57x32, 1);
     expect(zpl).toContain("^PW456");
-    expect(zpl).toContain("^LL256");
+    expect(zpl).toContain("^LL264");
+  });
+
+  it("prints in continuous mode so the printer never hunts for the gap", () => {
+    const zpl = service.generate(makeLabel(), spec57x32, 1);
+    expect(zpl).toContain("^MNN");
+    expect(zpl).not.toMatch(/\^MN[^N]/);
   });
 
   it("compact 57x32 label drops the QR and prints the ingredients instead", () => {
@@ -343,7 +349,7 @@ describe("FoodLabelZplService", () => {
       expect(layout.ingredients.maxLines).toBeGreaterThanOrEqual(4);
     });
 
-    it("gives ingredients at least 2 lines on 57x32 and 3 on 60x40 (worst case: allergens)", () => {
+    it("always leaves ingredient lines: 1 on 57x32 and 3 on 60x40 (worst case: long name and 2 allergen lines)", () => {
       const compact = computeZplLayout(spec57x32, {
         qrModules: 0,
         hasHandledExtra: false,
@@ -354,8 +360,60 @@ describe("FoodLabelZplService", () => {
         hasHandledExtra: false,
         hasAllergens: true,
       });
-      expect(compact.ingredients.maxLines).toBeGreaterThanOrEqual(2);
+      expect(compact.ingredients.maxLines).toBeGreaterThanOrEqual(1);
       expect(standard.ingredients.maxLines).toBeGreaterThanOrEqual(3);
+    });
+
+    it("57x32 with a one-line name and short allergens fits 3 ingredient lines", () => {
+      const layout = computeZplLayout(spec57x32, {
+        qrModules: 0,
+        hasHandledExtra: false,
+        hasAllergens: true,
+        allergens: "Alérgenos: Sulfitos",
+        productName: "Paletilla de cabrito asada al horno.",
+      });
+      expect(layout.allergens.maxLines).toBe(1);
+      expect(layout.ingredients.maxLines).toBeGreaterThanOrEqual(3);
+    });
+
+    it("57x32 keeps more room top and bottom than the 2.5 mm of the 60x40", () => {
+      const compact = computeZplLayout(spec57x32, {
+        qrModules: 0,
+        hasHandledExtra: false,
+        hasAllergens: true,
+      });
+      const standard = computeZplLayout(spec60x40, {
+        qrModules: 33,
+        hasHandledExtra: false,
+        hasAllergens: true,
+      });
+      expect(compact.padYDots).toBeGreaterThan(standard.padYDots);
+      expect(compact.product.y).toBe(compact.padYDots);
+      expect(
+        compact.responsable.y + compact.responsable.fontHeightDots,
+      ).toBeLessThanOrEqual(compact.heightDots - compact.padYDots);
+    });
+
+    it("reserves the second allergen line only when the allergens need it", () => {
+      const base = {
+        qrModules: 0,
+        hasHandledExtra: false,
+        hasAllergens: true,
+        productName: "Flan",
+        ingredients: "Ingr.: " + "huevos (L:1672086), ".repeat(20),
+      };
+      const short = computeZplLayout(spec57x32, {
+        ...base,
+        allergens: "Alérgenos: Huevos",
+      });
+      const long = computeZplLayout(spec57x32, {
+        ...base,
+        allergens:
+          "Alérgenos: Huevos, Leche, Gluten, Frutos de cáscara, Soja, Sulfitos, Mostaza, Sésamo",
+      });
+      expect(short.allergens.maxLines).toBe(1);
+      expect(long.allergens.maxLines).toBe(2);
+      expect(short.ingredients.y).toBeLessThan(long.ingredients.y);
     });
 
     it("60x40 prints the main lines at a readable size (>= 2.5 mm)", () => {

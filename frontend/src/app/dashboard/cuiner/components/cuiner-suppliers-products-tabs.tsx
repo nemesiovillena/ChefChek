@@ -38,8 +38,8 @@ export function CuinerSuppliersTab() {
     }
   }
 
-  if (isLoading) return <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />;
-  if (error) return <p className="text-sm text-red-600">{error.message}</p>;
+  if (isLoading) return <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />;
+  if (error) return <p className="text-sm text-error">{error.message}</p>;
 
   const rows = (data ?? []).filter((r) => !onlyUnmapped || !r.mapped);
   const pending = (data ?? []).filter((r) => !r.mapped).length;
@@ -139,8 +139,8 @@ export function CuinerProductsTab() {
         Cada línea de un albarán necesita su artículo enlazado al código de Cuiner para poder enviarse.
       </p>
 
-      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-gray-400" />}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-text-muted" />}
+      {error && <p className="text-sm text-error">{error.message}</p>}
       {data && (
         <>
           <ul className="divide-y divide-line-soft">

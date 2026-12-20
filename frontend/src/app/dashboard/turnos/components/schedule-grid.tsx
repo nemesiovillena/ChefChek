@@ -17,7 +17,7 @@ import {
 import { AlertTriangle, Plus } from 'lucide-react';
 import type { Shift, WeekSchedule } from '@/lib/turnos-types';
 import { formatWeeklyHours } from '@/lib/check-in-punch';
-import { formatEuros, formatHours, formatWeekday } from './week-utils';
+import { formatEuros, formatHours, formatWeekday, isDeleteKey } from './week-utils';
 
 /** Fila de turnos sin asignar. */
 const OPEN_ROW = 'open';
@@ -26,8 +26,10 @@ const cellId = (rowId: string, date: string) => `${rowId}|${date}`;
 
 interface Props {
   schedule: WeekSchedule;
-  selectedShiftId: string | null;
-  onSelectShift: (shift: Shift) => void;
+  selectedShiftIds: ReadonlySet<string>;
+  /** `additive`: con Ctrl, ⌘ o Mayús pulsado, para elegir varios. */
+  onSelectShift: (shift: Shift, additive: boolean) => void;
+  onDeleteShift: (shift: Shift) => void;
   onAddShift: (employeeId: string | null, date: string) => void;
   /** Soltar un turno en otra celda: mover (o duplicar si `duplicate`). */
   onDropShift: (shift: Shift, employeeId: string | null, date: string) => void;
@@ -38,21 +40,30 @@ function ShiftCard({
   selected,
   warning,
   onSelect,
+  onDelete,
 }: {
   shift: Shift;
   selected: boolean;
   /** Avisos legales que afectan a este turno. */
   warning?: string;
-  onSelect: () => void;
+  onSelect: (additive: boolean) => void;
+  onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: shift.id, data: { shift } });
   return (
     <button
       ref={setNodeRef}
       type="button"
-      onClick={onSelect}
+      onClick={(e) => onSelect(e.metaKey || e.ctrlKey || e.shiftKey)}
       {...listeners}
       {...attributes}
+      // Después de `listeners` para no pisar el arrastre con teclado: lo que no es borrar se le pasa.
+      onKeyDown={(e) => {
+        if (isDeleteKey(e)) {
+          e.preventDefault();
+          onDelete();
+        } else listeners?.onKeyDown?.(e);
+      }}
       title={[warning, shift.note].filter(Boolean).join('\n') || undefined}
       className={`block w-full touch-none rounded-md px-1.5 py-1 text-left text-xs text-white ${
         isDragging ? 'opacity-30' : ''
@@ -114,7 +125,7 @@ function Cell({
  * turnos abiertos, y una columna por día. Los turnos se arrastran entre
  * celdas; un toque corto los abre para editarlos.
  */
-export function ScheduleGrid({ schedule, selectedShiftId, onSelectShift, onAddShift, onDropShift }: Props) {
+export function ScheduleGrid({ schedule, selectedShiftIds, onSelectShift, onDeleteShift, onAddShift, onDropShift }: Props) {
   const [dragging, setDragging] = useState<Shift | null>(null);
   // La distancia y el retardo dejan que un clic o un toque sigan siendo un clic.
   const sensors = useSensors(
@@ -164,9 +175,10 @@ export function ScheduleGrid({ schedule, selectedShiftId, onSelectShift, onAddSh
       <ShiftCard
         key={shift.id}
         shift={shift}
-        selected={shift.id === selectedShiftId}
+        selected={selectedShiftIds.has(shift.id)}
         warning={shiftWarning(shift.id)}
-        onSelect={() => onSelectShift(shift)}
+        onSelect={(additive) => onSelectShift(shift, additive)}
+        onDelete={() => onDeleteShift(shift)}
       />
     ));
 

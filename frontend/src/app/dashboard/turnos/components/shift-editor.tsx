@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { Loader2, Save, Trash2 } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useCreateShift, useDeleteShift, useUpdateShift } from '@/hooks/use-turnos';
@@ -41,6 +41,12 @@ export function ShiftEditor({ schedule, target, onDone }: Props) {
   const [note, setNote] = useState(existing?.note ?? '');
   const busy = create.isPending || update.isPending || remove.isPending;
 
+  // Al abrirse, que se vea entero (en móvil queda bajo la cuadrícula). Estable: solo al montar.
+  const scrollIntoView = useCallback((form: HTMLFormElement | null) => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    form?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
+
   function applyTemplate(template: ShiftTemplate) {
     setStartTime(template.startTime);
     setEndTime(template.endTime);
@@ -79,8 +85,15 @@ export function ShiftEditor({ schedule, target, onDone }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className={`${cardCls} space-y-3`}>
-      <p className="font-semibold">{existing ? 'Editar turno' : 'Nuevo turno'}</p>
+    <form ref={scrollIntoView} onSubmit={handleSubmit} className={`${cardCls} space-y-3`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">{existing ? 'Editar turno' : 'Nuevo turno'}</p>
+        {existing && (
+          <button type="button" onClick={handleDelete} disabled={busy} className={secondaryBtnCls}>
+            {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Borrar
+          </button>
+        )}
+      </div>
 
       {schedule.templates.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -156,11 +169,6 @@ export function ShiftEditor({ schedule, target, onDone }: Props) {
           {create.isPending || update.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Guardar
         </button>
-        {existing && (
-          <button type="button" onClick={handleDelete} disabled={busy} className={secondaryBtnCls}>
-            <Trash2 className="h-4 w-4" /> Borrar
-          </button>
-        )}
         <button type="button" onClick={onDone} className={secondaryBtnCls}>
           Cerrar
         </button>

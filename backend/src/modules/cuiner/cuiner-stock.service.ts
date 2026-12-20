@@ -13,6 +13,7 @@ import {
   explodeRecipe,
 } from "./cuiner-recipe-consumption";
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
+import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /** Líneas pendientes procesadas por cada pulsación de «Aplicar ventas». */
 const BATCH_SIZE = 5000;
@@ -169,7 +170,12 @@ export class CuinerStockService {
           // entrada de mercancía no se haya registrado aún.
           const delta = item.formats > 0 ? -quantity : quantity;
           const stock = await tx.stock.findFirst({
-            where: { tenantId, productId: item.productId, warehouseId },
+            where: {
+              tenantId,
+              productId: item.productId,
+              warehouseId,
+              state: STOCK_RAW,
+            },
           });
           if (stock) {
             await tx.stock.update({

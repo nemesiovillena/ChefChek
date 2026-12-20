@@ -49,7 +49,7 @@ function SictedProveedoresPageContent() {
         <ArrowLeft className="h-4 w-4" />
         Volver a SICTED
       </button>
-      <h2 className="font-headline-lg text-headline-lg text-primary mb-6">Proveedores y aprovisionamiento</h2>
+      <h1 className="font-headline-lg text-headline-lg text-primary mb-6">Proveedores y aprovisionamiento</h1>
 
       <div
         role="tablist"

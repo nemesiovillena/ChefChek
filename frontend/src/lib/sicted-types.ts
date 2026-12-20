@@ -246,6 +246,8 @@ export interface ChecklistEntryInput {
   reason?: string;
   observation?: string;
   value?: number;
+  /** Medición guardada con el valor habitual de la hoja sin cambiarlo (queda en el registro de auditoría). */
+  keptDefaultValue?: boolean;
   correctiveAction?: string;
   note?: string;
   performedByUserId?: string;

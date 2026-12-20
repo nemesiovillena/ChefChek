@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { CreateInventorySnapshotDto } from "../dto/sicted-inventory-snapshot.dto";
+import { STOCK_CLEAN } from "../../../common/utils/stock-state.util";
 
 interface InventorySnapshotLine {
   productId: string;
@@ -62,12 +63,18 @@ export class SictedInventorySnapshotService {
     });
 
     const lines: InventorySnapshotLine[] = stocks.map((stock) => {
-      const belowMinimum = stock.quantity < stock.minimumStock;
+      // Mínimo y máximo se fijan sobre el stock sucio; el limpio es otra línea.
+      const clean = stock.state === STOCK_CLEAN;
+      const belowMinimum = !clean && stock.quantity < stock.minimumStock;
       const aboveMaximum =
-        stock.maximumStock !== null && stock.quantity > stock.maximumStock;
+        !clean &&
+        stock.maximumStock !== null &&
+        stock.quantity > stock.maximumStock;
       return {
         productId: stock.productId,
-        productName: stock.product.name,
+        productName: clean
+          ? `${stock.product.name} (limpio)`
+          : stock.product.name,
         warehouseName: stock.warehouse?.name ?? null,
         quantity: stock.quantity,
         minimumStock: stock.minimumStock,

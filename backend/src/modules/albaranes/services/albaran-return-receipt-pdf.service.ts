@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import PDFDocument from "pdfkit";
+import { PDF_FONT, createPdfDocument } from "../../../common/pdf/pdf-document";
 import { PrismaService } from "../../../common/services/prisma.service";
 
 const A4_PORTRAIT: [number, number] = [595.28, 841.89];
@@ -89,17 +89,21 @@ export class AlbaranReturnReceiptPdfService {
       ["Registrado por", ret.reportedByName],
     ];
 
-    const doc = new PDFDocument({ size: A4_PORTRAIT, margin: MARGIN });
+    const doc = createPdfDocument({ size: A4_PORTRAIT, margin: MARGIN });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
     const done = new Promise<void>((resolve) => doc.on("end", () => resolve()));
 
     if (tenant?.name) {
-      doc.font("Helvetica").fontSize(10).fillColor("#555").text(tenant.name);
+      doc
+        .font(PDF_FONT.regular)
+        .fontSize(10)
+        .fillColor("#555")
+        .text(tenant.name);
       doc.moveDown(0.3);
     }
     doc
-      .font("Helvetica-Bold")
+      .font(PDF_FONT.bold)
       .fontSize(18)
       .fillColor("#000")
       .text("JUSTIFICANTE DE DEVOLUCIÓN");
@@ -109,14 +113,14 @@ export class AlbaranReturnReceiptPdfService {
     for (const [label, value] of rows) {
       const y = doc.y;
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(11)
         .fillColor("#555")
         .text(label, MARGIN, y, {
           width: labelWidth,
         });
       doc
-        .font("Helvetica-Bold")
+        .font(PDF_FONT.bold)
         .fillColor("#000")
         .text(value, MARGIN + labelWidth, y, {
           width: A4_PORTRAIT[0] - MARGIN * 2 - labelWidth,
@@ -138,7 +142,7 @@ export class AlbaranReturnReceiptPdfService {
         .strokeColor("#888")
         .stroke();
       doc
-        .font("Helvetica")
+        .font(PDF_FONT.regular)
         .fontSize(9)
         .fillColor("#555")
         .text(label, x, signY + 4, {
