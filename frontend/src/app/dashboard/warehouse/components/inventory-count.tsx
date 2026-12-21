@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Loader2, Search, X } from 'lucide-react';
+import { ArrowLeft, Loader2, ScanBarcode, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/contexts/confirm.context';
@@ -12,6 +12,7 @@ import { formatEuro } from '@/lib/utils';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
 import { InventoryCountCard } from './inventory-count-card';
 import { InventoryCountDialog } from './inventory-count-dialog';
+import { InventoryScanFlow } from './inventory-scan-flow';
 
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
 
@@ -62,6 +63,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const [onlyPending, setOnlyPending] = useState(false);
   const [extra, setExtra] = useState<InventoryLine[]>([]);
   const [countingId, setCountingId] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
 
   if (isError && !inventory) {
     return (
@@ -95,6 +97,12 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const groups = groupByShelf(lines);
   // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
+
+  /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
+  const countProduct = (p: ComboboxProduct) => {
+    if (!allLines.some((l) => l.productId === p.id)) setExtra((prev) => [extraLine(p), ...prev]);
+    setCountingId(p.id);
+  };
 
   const handleComplete = async () => {
     const ok = await confirm({
@@ -223,6 +231,12 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
           )}
         </div>
         {open && (
+          <Button variant="outline" onClick={() => setScanning(true)} className="min-h-[44px]">
+            <ScanBarcode aria-hidden className="mr-2 h-4 w-4" />
+            Escanear
+          </Button>
+        )}
+        {open && (
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />
             Solo sin contar
@@ -235,10 +249,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
           <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
           <ProductCombobox
             value=""
-            onSelect={(p) => {
-              setExtra((prev) => [extraLine(p), ...prev]);
-              setCountingId(p.id);
-            }}
+            onSelect={countProduct}
           />
         </div>
       )}
@@ -283,6 +294,16 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
             );
           })}
         </div>
+      )}
+
+      {open && scanning && (
+        <InventoryScanFlow
+          onProduct={(p) => {
+            setScanning(false);
+            countProduct(p);
+          }}
+          onClose={() => setScanning(false)}
+        />
       )}
 
       {open && countingLine && (

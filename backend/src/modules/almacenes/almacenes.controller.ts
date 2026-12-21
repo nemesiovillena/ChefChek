@@ -31,6 +31,7 @@ import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
+import { ProductBarcodeService } from "./product-barcode.service";
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
@@ -39,6 +40,7 @@ import {
   CreateInventoryDto,
   AddInventoryCountEntryDto,
   SetProductShelfDto,
+  SetProductBarcodeDto,
   StockQueryDto,
   TransferStockDto,
   ConfirmStockUnitsDto,
@@ -55,6 +57,7 @@ export class AlmacenesController {
     private readonly inventoryService: InventoryService,
     private readonly stockUnitReviewService: StockUnitReviewService,
     private readonly countEntryService: InventoryCountEntryService,
+    private readonly barcodeService: ProductBarcodeService,
   ) {}
 
   // Revisión de unidades del stock (antes de las rutas con :id)
@@ -300,6 +303,30 @@ export class AlmacenesController {
       req.tenantId,
       inventoryId,
       entryId,
+    );
+  }
+
+  @Get("codigo/:code")
+  @ApiOperation({
+    summary: "Artículos con ese código de barras (para encontrarlos al contar)",
+  })
+  async findProductsByBarcode(@Req() req: any, @Param("code") code: string) {
+    return await this.barcodeService.findByBarcode(req.tenantId, code);
+  }
+
+  @Put("articulos/:productId/codigo")
+  @ApiOperation({
+    summary: "Guardar el código de barras del envase en un artículo",
+  })
+  async setProductBarcode(
+    @Req() req: any,
+    @Param("productId") productId: string,
+    @Body() dto: SetProductBarcodeDto,
+  ) {
+    return await this.barcodeService.setBarcode(
+      req.tenantId,
+      productId,
+      dto.barcode,
     );
   }
 
