@@ -172,6 +172,30 @@ export function parseTranslationResponse(
   return result;
 }
 
+/**
+ * Al cambiar la descripción original, la traducción que no se ha tocado en el
+ * mismo guardado describe el texto anterior: se quita para que vuelva a
+ * traducirse. Una traducción editada a mano en ese guardado se conserva.
+ */
+export function withoutStaleDescriptions(
+  incoming: Translations,
+  stored: unknown,
+): Translations {
+  const previous = sanitizeTranslations(stored, Object.keys(incoming));
+  const out: Translations = {};
+  for (const [locale, entry] of Object.entries(incoming)) {
+    const { description, ...rest } = entry;
+    const stale =
+      description !== undefined &&
+      previous[locale]?.description === description;
+    const kept = stale ? rest : entry;
+    if (Object.keys(kept).length) {
+      out[locale] = kept;
+    }
+  }
+  return out;
+}
+
 /** Une traducciones: lo nuevo rellena, y con `overwrite` también sustituye. */
 export function mergeTranslations(
   current: Translations,
