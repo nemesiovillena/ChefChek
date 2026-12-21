@@ -27,6 +27,7 @@ const PROVIDER_LABELS: Record<AiAssistantProvider, string> = {
   gemini: 'Gemini',
   anthropic: 'Anthropic',
   opencode: 'OpenCode Zen',
+  openrouter: 'OpenRouter',
 };
 
 /** Proveedor del almacén «Claves API» que corresponde a cada proveedor de IA. */

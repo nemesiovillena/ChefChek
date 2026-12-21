@@ -4,13 +4,14 @@
  * que tienen visión, porque la captura puede leer fotos y PDF).
  *
  * El `id` se envía tal cual al proveedor; solo hay adaptadores para los
- * proveedores listados (openai/gemini/anthropic/opencode).
+ * proveedores listados (openai/gemini/anthropic/opencode/openrouter).
  */
 export const AI_ASSISTANT_PROVIDERS = [
   'openai',
   'gemini',
   'anthropic',
   'opencode',
+  'openrouter',
 ] as const;
 export type AiAssistantProvider = (typeof AI_ASSISTANT_PROVIDERS)[number];
 
@@ -51,6 +52,12 @@ export const AI_MODELS: AiModelOption[] = [
   { id: 'kimi-k2.6', provider: 'opencode', name: 'Kimi K2.6', cost: '~0,005 €', desc: 'Sólido en preguntas complejas', vision: false },
   { id: 'glm-5.2', provider: 'opencode', name: 'GLM 5.2', cost: '~0,006 €', desc: 'Más preciso, coste medio', vision: false },
   { id: 'qwen3.8-max', provider: 'opencode', name: 'Qwen3.8 Max', cost: '~0,008 €', desc: 'El más potente de Zen (y el más caro)', vision: false },
+  // OpenRouter (https://openrouter.ai): el `id` es el slug del router, el mismo
+  // que usa el OCR de albaranes (verificado contra /api/v1/models).
+  { id: 'openai/gpt-4o-mini', provider: 'openrouter', name: 'OR: GPT-4o Mini', cost: '~0,01 €', desc: 'GPT-4o Mini vía OpenRouter', vision: true },
+  { id: 'anthropic/claude-haiku-4.5', provider: 'openrouter', name: 'OR: Claude Haiku 4.5', cost: '~0,01 €', desc: 'Claude Haiku vía OpenRouter', vision: true },
+  { id: 'google/gemini-3.1-flash-lite', provider: 'openrouter', name: 'OR: Gemini 3.1 Flash Lite', cost: '~0,001 €', desc: 'Gemini Flash Lite vía OpenRouter', vision: true },
+  { id: 'meta-llama/llama-4-maverick', provider: 'openrouter', name: 'OR: Llama 4 Maverick', cost: '~0,002 €', desc: 'Llama 4 Maverick vía OpenRouter', vision: true },
 ];
 
 /** Solo los modelos que leen imágenes/PDF. */

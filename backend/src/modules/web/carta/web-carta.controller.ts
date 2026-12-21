@@ -29,6 +29,7 @@ import { PosCatalogService } from "./pos-catalog.service";
 import {
   AddDishesFromPosDto,
   CreateWebDishDto,
+  GenerateDishDescriptionDto,
   PosCatalogQueryDto,
   ReorderDto,
   SaveWebCategoryDto,
@@ -39,6 +40,8 @@ import {
 } from "./web-carta.dto";
 import { WebCartaEditService } from "./web-carta-edit.service";
 import { WebCartaQueryService } from "./web-carta-query.service";
+import { WebCartaDescriptionService } from "./web-carta-description.service";
+import { DEFAULT_DESCRIPTION_TONE } from "./web-carta-description-check.util";
 
 /** Carta de la web y catálogo del TPV para elegir sus platos: solo gerencia. */
 @ApiTags("Web")
@@ -54,7 +57,22 @@ export class WebCartaController {
     private readonly pos: PosCatalogService,
     private readonly bunny: BunnyStorageService,
     private readonly translator: WebCartaTranslateService,
+    private readonly descriptions: WebCartaDescriptionService,
   ) {}
+
+  /** Propuesta de descripción con IA desde la ficha técnica del plato (no guarda). */
+  @Post("dishes/:id/description-suggestion")
+  suggestDescription(
+    @Req() req: any,
+    @Param("id") id: string,
+    @Body() dto: GenerateDishDescriptionDto,
+  ) {
+    return this.descriptions.suggest(
+      req.tenantId,
+      id,
+      dto.tone ?? DEFAULT_DESCRIPTION_TONE,
+    );
+  }
 
   /** Propuesta de traducción de un plato a los idiomas de la web (no guarda). */
   @Post("translate")

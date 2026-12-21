@@ -5,6 +5,7 @@ import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChar
 import type { MenuClass } from '../api/gestion-api';
 import { MENU_CLASSES, MENU_CLASS_INFO, type MenuEngineeringAnalysis, type MenuEngineeringRow } from '../api/gestion-menu-engineering-api';
 import { formatEuros, formatQty } from '../gestion-format';
+import { MenuEngineeringPriceSimulator } from './menu-engineering-price-simulator';
 
 const pct = (n: number) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`;
 
@@ -76,6 +77,12 @@ export function MenuEngineeringMatrix({ data, canOpenRecipes }: Props) {
           <QuadrantCard key={c} menuClass={c} rows={byClass(c)} canOpenRecipes={canOpenRecipes} />
         ))}
       </div>
+
+      {/* La clave reinicia el simulador si cambian familia, periodo o filtros. */}
+      <MenuEngineeringPriceSimulator
+        key={`${data.group}|${data.range.from}|${data.range.to}|${data.scope}|${data.popularityFactor}`}
+        data={data}
+      />
     </div>
   );
 }
