@@ -147,6 +147,24 @@ export function translationPrompt(
   return { system, user: JSON.stringify(payload) };
 }
 
+/**
+ * La IA pide un objeto por clave, pero a veces devuelve una lista donde cada
+ * elemento lleva su `key`. Ambas formas se leen igual.
+ */
+function keyedReply(parsed: unknown): Record<string, unknown> {
+  if (Array.isArray(parsed)) {
+    const out: Record<string, unknown> = {};
+    for (const item of parsed) {
+      if (isRecord(item) && typeof item.key === "string") {
+        const { key, ...rest } = item;
+        out[key] = rest;
+      }
+    }
+    return out;
+  }
+  return isRecord(parsed) ? parsed : {};
+}
+
 /** Lee la respuesta de la IA: traducciones saneadas por clave de elemento. */
 export function parseTranslationResponse(
   content: string,
@@ -158,13 +176,10 @@ export function parseTranslationResponse(
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/, "");
-  const parsed: unknown = JSON.parse(json);
+  const byKey = keyedReply(JSON.parse(json));
   const result = new Map<string, Translations>();
-  if (!isRecord(parsed)) {
-    return result;
-  }
   for (const key of keys) {
-    const t = sanitizeTranslations(parsed[key], locales, fields);
+    const t = sanitizeTranslations(byKey[key], locales, fields);
     if (Object.keys(t).length) {
       result.set(key, t);
     }

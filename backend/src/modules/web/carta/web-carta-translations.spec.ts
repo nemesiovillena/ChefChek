@@ -153,3 +153,30 @@ describe("withoutStaleDescriptions", () => {
     expect(withoutStaleDescriptions(incoming, stored)).toEqual({});
   });
 });
+
+describe("parseTranslationResponse con lista de la IA", () => {
+  it("lee una lista donde cada elemento lleva su key", () => {
+    const content = JSON.stringify([
+      {
+        key: "dish-1",
+        en: { description: "Homemade ham croquette", labels: {} },
+      },
+    ]);
+    const r = parseTranslationResponse(content, ["dish-1"], ["en"], {
+      description: { max: 1200 },
+    });
+    expect(r.get("dish-1")).toEqual({
+      en: { description: "Homemade ham croquette" },
+    });
+  });
+
+  it("sigue leyendo el objeto indexado por clave", () => {
+    const content = JSON.stringify({
+      "dish-1": { en: { description: "Ham croquette" } },
+    });
+    const r = parseTranslationResponse(content, ["dish-1"], ["en"], {
+      description: { max: 1200 },
+    });
+    expect(r.get("dish-1")).toEqual({ en: { description: "Ham croquette" } });
+  });
+});
