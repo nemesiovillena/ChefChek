@@ -23,6 +23,19 @@ export interface InventorySummary {
   totalValue: number | null;
 }
 
+/** Un recuento de una persona. Lo de varias personas se suma. */
+export interface InventoryCountEntry {
+  id: string;
+  userName: string;
+  /** Cajas escritas (formato de compra); null si no se contaron cajas. */
+  boxes: number | null;
+  /** Sueltas escritas, en unidad de referencia. */
+  loose: number | null;
+  /** Total en unidad de referencia. */
+  quantity: number;
+  createdAt: string;
+}
+
 /** Lo contado de un artículo en un estado (sucio o limpio). */
 export interface InventoryCount {
   state: StockState;
@@ -35,6 +48,8 @@ export interface InventoryCount {
   counted: number | null;
   difference: number | null;
   value: number | null;
+  /** Recuentos de cada persona, del más antiguo al más reciente. */
+  entries: InventoryCountEntry[];
 }
 
 export interface InventoryLine {
@@ -46,6 +61,8 @@ export interface InventoryLine {
   /** Unidades de referencia que trae el formato de compra (24 en una caja de 24 latas). */
   formatSize: number;
   wastePercentage: number;
+  /** Balda del artículo en el almacén que se cuenta; null si no tiene. */
+  shelf: number | null;
   /** Sucio siempre; limpio también en artículos que pueden guardarse limpios. */
   counts: InventoryCount[];
 }
@@ -91,6 +108,8 @@ export function useInventory(id: string | null) {
     queryKey: key,
     queryFn: async () => (await apiClient.get<InventoryDetail>(`/v1/almacenes/inventarios/${id}`)).data,
     enabled: !!id,
+    // Varias personas cuentan a la vez: mientras está abierto se ve lo de los demás.
+    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 8000 : false),
   });
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: LIST_KEY });
@@ -99,24 +118,34 @@ export function useInventory(id: string | null) {
     queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
   };
-  const setCount = useMutation({
-    mutationFn: async (data: {
-      productId: string;
-      state: StockState;
-      countedQuantity: number | null;
-      unit?: string;
-    }) =>
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: key });
+    queryClient.invalidateQueries({ queryKey: LIST_KEY });
+  };
+  const addEntry = useMutation({
+    mutationFn: async (data: { productId: string; state: StockState; boxes?: number; loose?: number }) =>
       (
-        await apiClient.put(`/v1/almacenes/inventarios/${id}/recuento/${data.productId}`, {
-          countedQuantity: data.countedQuantity,
-          unit: data.unit,
+        await apiClient.post(`/v1/almacenes/inventarios/${id}/recuentos/${data.productId}`, {
+          boxes: data.boxes,
+          loose: data.loose,
           state: data.state,
         })
       ).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: key });
-      queryClient.invalidateQueries({ queryKey: LIST_KEY });
-    },
+    onSuccess: refresh,
+  });
+  const deleteEntry = useMutation({
+    mutationFn: async (entryId: string) =>
+      (await apiClient.delete(`/v1/almacenes/inventarios/${id}/recuentos/${entryId}`)).data,
+    onSuccess: refresh,
+  });
+  const setShelf = useMutation({
+    mutationFn: async (data: { warehouseId: string; productId: string; shelf: number | null }) =>
+      (
+        await apiClient.put(`/v1/almacenes/${data.warehouseId}/baldas/${data.productId}`, {
+          shelf: data.shelf,
+        })
+      ).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
   });
   const complete = useMutation({
     // apiClient desenvuelve { success, data } → llega el resultado directamente.
@@ -128,5 +157,5 @@ export function useInventory(id: string | null) {
     mutationFn: async () => (await apiClient.delete(`/v1/almacenes/inventarios/${id}`)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
   });
-  return { ...detail, inventory: detail.data, setCount, complete, discard };
+  return { ...detail, inventory: detail.data, addEntry, deleteEntry, setShelf, complete, discard };
 }

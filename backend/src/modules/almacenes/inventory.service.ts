@@ -5,11 +5,8 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
-import {
-  CreateInventoryDto,
-  InventoryCountDto,
-  InventoryMode,
-} from "./dto/almacenes.dto";
+import { CreateInventoryDto, InventoryMode } from "./dto/almacenes.dto";
+import { formatSizeOf } from "./inventory-count-entry.service";
 import {
   STOCK_CLEAN,
   STOCK_RAW,
@@ -31,7 +28,8 @@ import { wasteYieldFactor } from "../../common/utils/product-costing.util";
  *  - DISTRIBUTE: lo contado se trae del almacén predeterminado («General»):
  *    salida en General y entrada en el almacén. Sirve para repartir el stock
  *    inicial de General en varios almacenes sin duplicar el total.
- * Los artículos sin contar no se tocan. Sucio y limpio se cuentan y se ajustan
+ * Cada recuento de una persona es una entrada (InventoryCountEntryService) y
+ * la línea guarda su suma. Los artículos sin contar no se tocan. Sucio y limpio se cuentan y se ajustan
  * por separado. Al cerrar, cada línea guarda su precio y su valor, así el
  * inventario sigue valiendo lo mismo aunque luego cambien los precios.
  */
@@ -107,6 +105,7 @@ export class InventoryService {
       include: {
         warehouse: { select: { id: true, name: true } },
         items: true,
+        entries: { orderBy: { createdAt: "asc" } },
       },
     });
     if (!inventory) {
@@ -165,6 +164,33 @@ export class InventoryService {
     );
     const open = inventory.status === "PENDING";
 
+    // Balda de cada artículo en el almacén que se cuenta.
+    const shelves = await this.prisma.productShelf.findMany({
+      where: { tenantId, warehouseId: inventory.warehouseId },
+      select: { productId: true, shelf: true },
+    });
+    const shelfOf = new Map(shelves.map((s) => [s.productId, s.shelf]));
+
+    // Quién contó cada recuento.
+    const users = await this.prisma.user.findMany({
+      where: {
+        id: { in: [...new Set(inventory.entries.map((e) => e.userId))] },
+      },
+      select: { id: true, name: true },
+    });
+    const nameOf = new Map(users.map((u) => [u.id, u.name]));
+    const entriesOf = (productId: string, state: string) =>
+      inventory.entries
+        .filter((e) => e.productId === productId && e.state === state)
+        .map((e) => ({
+          id: e.id,
+          userName: nameOf.get(e.userId) ?? "Usuario borrado",
+          boxes: e.boxes,
+          loose: e.loose,
+          quantity: e.quantity,
+          createdAt: e.createdAt,
+        }));
+
     let countedValue = 0;
     const countedProducts = new Set<string>();
     const lines = products.map((p) => {
@@ -203,6 +229,7 @@ export class InventoryService {
           counted: item ? item.actualQuantity : null,
           difference: item ? item.difference : null,
           value,
+          entries: entriesOf(p.id, state),
         };
       });
       return {
@@ -212,13 +239,21 @@ export class InventoryService {
         // Formato de compra para contar en cajas: nombre y cuántas unidades
         // de referencia lleva (1 si se compra suelto).
         purchaseFormat: p.purchaseFormat,
-        formatSize: p.unitSize > 0 ? p.unitSize : 1,
+        formatSize: formatSizeOf(p),
         wastePercentage: p.wastePercentage,
+        shelf: shelfOf.get(p.id) ?? null,
         counts,
       };
     });
+    // Orden del recorrido: por balda, y lo que no tiene balda al final.
+    lines.sort(
+      (a, b) =>
+        (a.shelf ?? Number.MAX_SAFE_INTEGER) -
+          (b.shelf ?? Number.MAX_SAFE_INTEGER) ||
+        a.productName.localeCompare(b.productName, "es"),
+    );
 
-    const { items, ...rest } = inventory;
+    const { items, entries, ...rest } = inventory;
     return {
       ...rest,
       sourceWarehouse,
@@ -226,70 +261,6 @@ export class InventoryService {
       countedValue: roundMoney(countedValue),
       lines,
     };
-  }
-
-  /** Apunta (o borra, con null) lo contado de un artículo en un borrador. */
-  async setCount(
-    tenantId: string,
-    inventoryId: string,
-    productId: string,
-    dto: InventoryCountDto,
-  ) {
-    const inventory = await this.prisma.inventory.findFirst({
-      where: { id: inventoryId, tenantId },
-      select: { id: true, status: true },
-    });
-    if (!inventory) {
-      throw new NotFoundException("Inventario no encontrado");
-    }
-    if (inventory.status !== "PENDING") {
-      throw new BadRequestException("Este inventario ya está cerrado");
-    }
-
-    const product = await this.prisma.product.findFirst({
-      where: { id: productId, tenantId },
-      select: {
-        id: true,
-        name: true,
-        storedClean: true,
-        referenceUnit: true,
-        purchaseFormat: true,
-      },
-    });
-    if (!product) {
-      throw new NotFoundException("Artículo no encontrado");
-    }
-    // Borrar un recuento limpio siempre se puede, aunque se haya desmarcado.
-    const state =
-      dto.countedQuantity === null || dto.countedQuantity === undefined
-        ? (dto.state ?? STOCK_RAW)
-        : stockStateFor(product, dto.state);
-
-    if (dto.countedQuantity === null || dto.countedQuantity === undefined) {
-      await this.prisma.inventoryItem.deleteMany({
-        where: { inventoryId, productId, state },
-      });
-      return { productId, state, counted: null };
-    }
-
-    const unit =
-      dto.unit || product.referenceUnit || product.purchaseFormat || "ud";
-    const counted = dto.countedQuantity;
-    await this.prisma.inventoryItem.upsert({
-      where: {
-        inventoryId_productId_state: { inventoryId, productId, state },
-      },
-      create: {
-        inventoryId,
-        productId,
-        state,
-        quantity: counted,
-        actualQuantity: counted,
-        unit,
-      },
-      update: { quantity: counted, actualQuantity: counted, unit },
-    });
-    return { productId, state, counted };
   }
 
   /** Descarta un borrador (las líneas se borran con él). */
