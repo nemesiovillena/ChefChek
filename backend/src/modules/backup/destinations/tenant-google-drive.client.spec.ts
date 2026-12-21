@@ -72,6 +72,30 @@ describe("Cliente de Google Drive del restaurante", () => {
     ).toEqual({ clientId: "x", clientSecret: "y", redirectUri: "z" });
   });
 
+  it("busca la carpeta por su nombre exacto, fuera de la papelera", async () => {
+    fetchMock
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(json({ files: [{ id: "carpeta-1" }] }));
+    const client = new TenantGoogleDriveClient(app, "permiso");
+
+    await expect(client.findFolder("ChefChek-casa's-copia")).resolves.toBe(
+      "carpeta-1",
+    );
+    const q = new URL(calls()[1].url).searchParams.get("q");
+    expect(q).toBe(
+      "name = 'ChefChek-casa\\'s-copia' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+    );
+  });
+
+  it("sin carpeta con ese nombre, devuelve null", async () => {
+    fetchMock
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(json({ files: [] }));
+    const client = new TenantGoogleDriveClient(app, "permiso");
+
+    await expect(client.findFolder("ChefChek-casa-copia")).resolves.toBeNull();
+  });
+
   it("sube por bloques y comprueba el SHA-256 que calcula Drive", async () => {
     const content = Buffer.alloc(DRIVE_CHUNK_BYTES + 1000, 7);
     fetchMock

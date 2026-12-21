@@ -76,7 +76,7 @@ export function BackupRestoreEncrypted({ baseUrl, onRestoreStarted }: Props) {
         Restaurar una copia de tu Bunny, Google Drive, Dropbox o S3
       </p>
       <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-        Descarga el archivo .age de tu Bunny, de la carpeta «ChefChek copias» de tu Google Drive, de la carpeta de ChefChek en «Aplicaciones» de tu Dropbox o de la carpeta «chefchek-copias» de tu bucket S3, y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
+        Descarga el archivo .age de tu Bunny, de la carpeta de ChefChek con el nombre del restaurante en tu Google Drive, de la carpeta de ChefChek en «Aplicaciones» de tu Dropbox o de la carpeta «chefchek-copias» de tu bucket S3, y usa tu clave de recuperación. Los que terminan en «_archivos» traen las imágenes y adjuntos: solo se recuperan los que falten. El sitio donde se guardan se elige más arriba, en{' '}
         <Link href="#copias-propias" className="font-medium text-[var(--primary)] underline-offset-4 hover:underline">
           Dónde guardar tus copias
         </Link>
