@@ -164,4 +164,41 @@ describe("AssistantCompletionService", () => {
     expect(error.message).toContain("Configuración → Captura de recetas");
     expect(error.message).not.toContain("Asistente IA");
   });
+
+  it("si falla el principal, reintenta una vez con el modelo de respaldo", async () => {
+    config.resolveForRequest.mockResolvedValue({
+      provider: "gemini",
+      model: "gemini-x",
+      apiKey: "k",
+      fallback: { provider: "openrouter", model: "llama", apiKey: "k2" },
+    });
+    gemini.chat.mockRejectedValue(new Error("503 high demand"));
+    openrouter.chat.mockResolvedValue({ content: "ok" });
+    const r = await service.complete("t", [{ role: "user", content: "hola" }], {
+      jsonMode: true,
+    });
+    expect(r.content).toBe("ok");
+    expect(openrouter.chat).toHaveBeenCalledWith(
+      "k2",
+      "llama",
+      [{ role: "user", content: "hola" }],
+      [],
+      { jsonMode: true },
+    );
+  });
+
+  it("si fallan principal y respaldo, lanza el error del respaldo", async () => {
+    config.resolveForRequest.mockResolvedValue({
+      provider: "gemini",
+      model: "gemini-x",
+      apiKey: "k",
+      fallback: { provider: "openrouter", model: "llama", apiKey: "k2" },
+    });
+    gemini.chat.mockRejectedValue(new Error("503"));
+    openrouter.chat.mockRejectedValue(new Error("429 quota"));
+    await expect(
+      service.complete("t", [{ role: "user", content: "hola" }]),
+    ).rejects.toBeInstanceOf(AssistantCompletionError);
+    expect(openrouter.chat).toHaveBeenCalledTimes(1);
+  });
 });
