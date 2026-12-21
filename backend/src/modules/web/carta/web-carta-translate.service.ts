@@ -25,6 +25,11 @@ import {
 } from "./web-carta-translations";
 
 /** Elementos por llamada a la IA: respuestas cortas y un fallo no pierde mucho. */
+/** Solo la descripción: el nombre y las etiquetas no cambian al guardar. */
+const DESCRIPTION_FIELDS: TranslationFields = {
+  description: CARTA_FIELDS.description,
+};
+
 const BATCH_SIZE = 25;
 const MENU_BATCH_SIZE = 4;
 
@@ -66,6 +71,44 @@ export class WebCartaTranslateService {
       source,
       targets: (site?.locales ?? []).filter((l) => l !== source),
     };
+  }
+
+  /**
+   * Vuelve a traducir la descripción de un plato tras guardarla. Solo rellena
+   * los idiomas que no la tienen; lo editado a mano se conserva.
+   */
+  async refreshDishDescription(tenantId: string, dishId: string) {
+    const dish = await this.prisma.webDish.findFirst({
+      where: { id: dishId, tenantId },
+      select: { description: true, translations: true },
+    });
+    if (!dish?.description?.trim()) {
+      return;
+    }
+    const { source, targets } = await this.siteLocales(tenantId);
+    if (!targets.length) {
+      return;
+    }
+    const result = await this.translateBatch(
+      tenantId,
+      [{ key: dishId, fields: { description: dish.description } }],
+      source,
+      targets,
+      DESCRIPTION_FIELDS,
+    );
+    const incoming = result.get(dishId);
+    if (!incoming) {
+      return;
+    }
+    const merged = mergeTranslations(
+      sanitizeTranslations(dish.translations, targets),
+      incoming,
+      false,
+    );
+    await this.prisma.webDish.update({
+      where: { id: dishId },
+      data: { translations: merged as Prisma.InputJsonValue },
+    });
   }
 
   /** Propuesta para la ficha del plato: no guarda nada. */

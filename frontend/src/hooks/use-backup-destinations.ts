@@ -44,6 +44,8 @@ export interface BackupDestinationsOverview {
   googleDrive: BackupDestinationStatus | null;
   /** El servidor tiene configurada la app de Google. */
   googleDriveAvailable: boolean;
+  /** Carpeta de su Drive donde se guardan las copias. */
+  googleDriveFolder: string;
   dropbox: BackupDestinationStatus | null;
   /** El servidor tiene configurada la app de Dropbox. */
   dropboxAvailable: boolean;

@@ -225,6 +225,21 @@ export function useUploadWebPhoto() {
   });
 }
 
+export const DESCRIPTION_TONES = [
+  { value: 'cercano', label: 'Cercano' },
+  { value: 'elegante', label: 'Elegante' },
+  { value: 'informal', label: 'Informal' },
+] as const;
+export type DescriptionTone = (typeof DESCRIPTION_TONES)[number]['value'];
+
+/** Propuesta de descripción desde la ficha técnica del plato (no guarda). */
+export function useSuggestWebDishDescription() {
+  return useMutation<{ description: string | null; rejected: string | null }, Error, { id: string; tone: DescriptionTone }>({
+    mutationFn: async ({ id, tone }) =>
+      (await apiClient.post(`${BASE}/dishes/${id}/description-suggestion`, { tone })).data,
+  });
+}
+
 /** Propuesta de traducción de un plato a los idiomas de la web (no guarda). */
 export function useTranslateWebText() {
   return useMutation<WebTranslations, Error, { name: string; description: string | null; labels: string[] }>({

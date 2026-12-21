@@ -1,8 +1,13 @@
-import { sanitizeTranslations } from "./web-carta-translations";
+import {
+  sanitizeTranslations,
+  Translations,
+  withoutStaleDescriptions,
+} from "./web-carta-translations";
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Logger,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../../common/services/prisma.service";
@@ -16,6 +21,7 @@ import {
   WebDishPriceDto,
 } from "./web-carta.dto";
 import { WebCartaQueryService } from "./web-carta-query.service";
+import { WebCartaTranslateService } from "./web-carta-translate.service";
 
 /** Altas, cambios y orden de la carta de la web. Cada cambio refresca la web publicada. */
 @Injectable()
@@ -24,7 +30,10 @@ export class WebCartaEditService {
     private readonly prisma: PrismaService,
     private readonly query: WebCartaQueryService,
     private readonly sites: WebSiteService,
+    private readonly translator: WebCartaTranslateService,
   ) {}
+
+  private readonly logger = new Logger(WebCartaEditService.name);
 
   // ─── Categorías ──────────────────────────────────────────────────────────
 
@@ -124,15 +133,24 @@ export class WebCartaEditService {
   }
 
   async updateDish(tenantId: string, id: string, dto: UpdateWebDishDto) {
-    await this.requireDish(tenantId, id);
+    const current = await this.requireDish(tenantId, id);
     if (dto.categoryId) {
       await this.requireCategory(tenantId, dto.categoryId);
     }
     await this.assertRefs(tenantId, dto);
-    const translations =
+    let translations =
       dto.translations === undefined
         ? undefined
         : await this.cleanTranslations(tenantId, dto.translations);
+    const descriptionChanged =
+      dto.description !== undefined &&
+      (dto.description?.trim() || null) !== current.description;
+    if (translations && descriptionChanged) {
+      translations = withoutStaleDescriptions(
+        translations as Translations,
+        current.translations,
+      ) as Prisma.InputJsonValue;
+    }
     await this.prisma.$transaction([
       ...(dto.prices
         ? [this.prisma.webDishPrice.deleteMany({ where: { webDishId: id } })]
@@ -149,6 +167,16 @@ export class WebCartaEditService {
       }),
     ]);
     await this.sites.revalidateTenant(tenantId);
+    if (descriptionChanged && dto.description?.trim()) {
+      // Fuera de la petición: la IA puede tardar y el guardado ya es válido.
+      this.translator
+        .refreshDishDescription(tenantId, id)
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Traducción de la descripción no actualizada: ${String(error)}`,
+          ),
+        );
+    }
     return this.dishView(tenantId, id);
   }
 

@@ -10,9 +10,12 @@ import { Switch } from '@/components/ui/switch';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useRecipeOptions } from '@/hooks/use-recipes';
 import {
+  DESCRIPTION_TONES,
   useDeleteWebDish,
   useSaveWebDish,
+  useSuggestWebDishDescription,
   useUploadWebPhoto,
+  type DescriptionTone,
   type WebCategory,
   type WebDish,
 } from '@/hooks/use-web-carta';
@@ -79,6 +82,22 @@ export function WebDishSheet({
   const [reviewed, setReviewed] = useState(dish?.allergensReviewed ?? false);
   const [translations, setTranslations] = useState(dish?.translations ?? {});
   const labels = [...new Set(prices.map((p) => p.label.trim()).filter(Boolean))];
+  const [tone, setTone] = useState<DescriptionTone>('cercano');
+  const suggest = useSuggestWebDishDescription();
+
+  async function handleSuggest() {
+    if (!dish) return;
+    try {
+      const r = await suggest.mutateAsync({ id: dish.id, tone });
+      if (r.description) {
+        setDescription(r.description);
+      } else if (r.rejected) {
+        notify({ type: 'error', title: 'Propuesta descartada', message: r.rejected });
+      }
+    } catch (err) {
+      notify({ type: 'error', title: 'No se ha generado', message: errorMessage(err) });
+    }
+  }
 
   const fromTpv = !recipeId && dish?.allergens.source === 'tpv';
 
@@ -167,6 +186,33 @@ export function WebDishSheet({
                 className={`${inputCls} py-2`}
               />
             </label>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="block">
+                  <span className={labelCls}>Tono</span>
+                  <select value={tone} onChange={(e) => setTone(e.target.value as DescriptionTone)} className={inputCls}>
+                    {DESCRIPTION_TONES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={secondaryBtnCls}
+                  disabled={!dish || suggest.isPending}
+                  onClick={handleSuggest}
+                >
+                  {suggest.isPending ? 'Generando…' : 'Generar con IA'}
+                </button>
+              </div>
+              <p className={hintCls}>
+                {dish
+                  ? 'Redacta con los ingredientes de la ficha. Revísala antes de guardar.'
+                  : 'Guarda el plato primero para generar la descripción con IA.'}
+              </p>
+            </div>
             <label className="block">
               <span className={labelCls}>Categoría</span>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required className={inputCls}>

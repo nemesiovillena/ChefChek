@@ -4,6 +4,7 @@ import {
   parseTranslationResponse,
   sanitizeTranslations,
   translationPrompt,
+  withoutStaleDescriptions,
 } from "./web-carta-translations";
 
 describe("traducciones de la carta", () => {
@@ -118,5 +119,37 @@ describe("traducciones de la carta", () => {
       fields,
     );
     expect(t).toEqual({ en: { name: "Tasting menu", html: "<p>Hi</p>" } });
+  });
+});
+
+describe("withoutStaleDescriptions", () => {
+  const stored = {
+    en: { name: "Croquette", description: "Homemade ham croquettes" },
+  };
+
+  it("quita la descripción traducida que no se ha tocado al cambiar el original", () => {
+    const incoming = {
+      en: { name: "Croquette", description: "Homemade ham croquettes" },
+    };
+    expect(withoutStaleDescriptions(incoming, stored)).toEqual({
+      en: { name: "Croquette" },
+    });
+  });
+
+  it("conserva la descripción traducida si se ha editado en el mismo guardado", () => {
+    const incoming = {
+      en: { name: "Croquette", description: "Ham croquettes, made in house" },
+    };
+    expect(withoutStaleDescriptions(incoming, stored)).toEqual(incoming);
+  });
+
+  it("no toca los idiomas sin descripción traducida", () => {
+    const incoming = { fr: { name: "Croquette" } };
+    expect(withoutStaleDescriptions(incoming, stored)).toEqual(incoming);
+  });
+
+  it("descarta el idioma si solo tenía la descripción obsoleta", () => {
+    const incoming = { en: { description: "Homemade ham croquettes" } };
+    expect(withoutStaleDescriptions(incoming, stored)).toEqual({});
   });
 });
