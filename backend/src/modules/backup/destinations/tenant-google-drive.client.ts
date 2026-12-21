@@ -369,7 +369,10 @@ async function googleFetch(
   try {
     return await fetch(url, {
       ...init,
-      redirect: "error",
+      // Nunca se sigue una redirección, pero tampoco se rechaza: Google
+      // responde 308 a cada bloque intermedio de la subida reanudable, y con
+      // «error» fetch lo convierte en fallo de red.
+      redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
