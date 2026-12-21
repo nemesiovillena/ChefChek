@@ -1638,6 +1638,80 @@ describe("AlbaranStockService", () => {
     });
   });
 
+  describe("linePricePreviews", () => {
+    const jet = {
+      id: "jet",
+      purchasePrice: 34.5,
+      referenceUnit: "litro",
+      purchaseFormat: "Caja 3x5 l",
+      unitsPerFormat: 3,
+      referenceUnitSize: 5,
+      unitSize: 15,
+      avgUnitWeight: null,
+      discountPercentage: 0,
+      createdAt: new Date("2026-08-01T10:00:00Z"),
+    };
+    const albaranWith = (lines: any[]) => ({
+      createdAt: new Date("2026-12-17T10:00:00Z"),
+      supplierId: null,
+      applyDiscountToCost: true,
+      lines,
+    });
+
+    it("litros con neto del papel: precio de la caja y sin pregunta", async () => {
+      const previews = await service.linePricePreviews(
+        albaranWith([
+          {
+            id: "l1",
+            lineStatus: LineStatus.PENDIENTE,
+            matchedProductId: "jet",
+            matchedProduct: jet,
+            quantity: 30,
+            unit: "l",
+            unitPrice: 2.3,
+            totalPrice: 66.93,
+            unitBasis: null,
+          },
+        ]),
+        mockTenantId,
+      );
+      expect(previews.l1).toEqual({
+        formatPrice: 33.465,
+        currentPrice: 34.5,
+        needsBasis: false,
+        purchaseFormat: "Caja 3x5 l",
+        unitsPerFormat: 3,
+        referenceUnitSize: 5,
+        unitSize: 15,
+        referenceUnit: "litro",
+      });
+    });
+
+    it("«ud» dudosa: pregunta, y con la respuesta ya da el precio", async () => {
+      const line = {
+        id: "l1",
+        lineStatus: LineStatus.PENDIENTE,
+        matchedProductId: "jet",
+        matchedProduct: jet,
+        quantity: 6,
+        unit: "ud",
+        unitPrice: 20,
+        totalPrice: null,
+        unitBasis: "SINGLE",
+      };
+      const previews = await service.linePricePreviews(
+        albaranWith([
+          line,
+          { ...line, id: "rechazada", lineStatus: LineStatus.RECHAZADO },
+        ]),
+        mockTenantId,
+      );
+      expect(previews.l1.needsBasis).toBe(true);
+      expect(previews.l1.formatPrice).toBe(60);
+      expect(previews.rechazada).toBeUndefined();
+    });
+  });
+
   describe("findLinesNeedingUnitBasis", () => {
     const caja = {
       id: "aceite",
@@ -1648,42 +1722,57 @@ describe("AlbaranStockService", () => {
       unitSize: 15,
       avgUnitWeight: null,
       purchasePrice: 34.5,
+      discountPercentage: 0,
+      createdAt: new Date("2026-08-01T10:00:00Z"),
     };
     const withLines = (lines: any[]) => {
       (prisma as any).albaran = {
-        findFirst: jest.fn().mockResolvedValue({ supplierId: null, lines }),
-      };
-      (prisma as any).product = {
-        findMany: jest.fn().mockResolvedValue([caja]),
+        findFirst: jest.fn().mockResolvedValue({
+          supplierId: null,
+          applyDiscountToCost: true,
+          createdAt: new Date("2026-12-17T10:00:00Z"),
+          lines,
+        }),
       };
     };
-    const line = (unit: string, unitPrice: number) => ({
+    const line = (
+      unit: string,
+      unitPrice: number,
+      extra: Record<string, unknown> = {},
+    ) => ({
       id: `l-${unit}-${unitPrice}`,
       description: "Aceite girasol",
       quantity: 6,
       unit,
       unitPrice,
+      totalPrice: null,
+      unitBasis: null,
+      lineStatus: LineStatus.CONFIRMADO,
       matchedProductId: "aceite",
+      matchedProduct: caja,
+      ...extra,
     });
 
-    it("solo devuelve la «ud» cuyo precio no se parece ni a la caja ni a la garrafa", async () => {
+    it("solo devuelve la «ud» confirmada y sin resolver cuyo precio no se parece ni a la caja ni a la garrafa", async () => {
       withLines([
         line("ud", 20),
         line("ud", 34.5),
         line("ud", 11.5),
         line("l", 2.3),
+        line("ud", 21, { unitBasis: "SINGLE" }),
+        line("ud", 22, { lineStatus: LineStatus.PENDIENTE }),
       ]);
       await expect(
         service.findLinesNeedingUnitBasis(mockAlbaranId, mockTenantId),
       ).resolves.toEqual([{ id: "l-ud-20", description: "Aceite girasol" }]);
     });
 
-    it("sin líneas pendientes no consulta artículos", async () => {
-      withLines([]);
+    it("compara el coste neto: tarifa alta con descuento no es dudosa", async () => {
+      // 6 cajas a 50 € de tarifa, 207 € netos en el papel = 34,50 €/caja.
+      withLines([line("ud", 50, { totalPrice: 207 })]);
       await expect(
         service.findLinesNeedingUnitBasis(mockAlbaranId, mockTenantId),
       ).resolves.toEqual([]);
-      expect((prisma as any).product.findMany).not.toHaveBeenCalled();
     });
   });
 

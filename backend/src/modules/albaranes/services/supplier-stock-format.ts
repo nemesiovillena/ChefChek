@@ -20,15 +20,33 @@ export async function withSupplierFormat<
   }
   const offer = await client.productSupplierOffer.findFirst({
     where: { productId: product.id, supplierId, tenantId, deletedAt: null },
-    select: {
-      isPreferred: true,
-      purchaseFormat: true,
-      unitSize: true,
-      unitsPerFormat: true,
-      referenceUnitSize: true,
-      purchasePrice: true,
-    },
+    select: SUPPLIER_FORMAT_OFFER_FIELDS,
   });
+  return applySupplierOffer(product, offer);
+}
+
+/** Campos de la oferta que cambian el formato (para `select`). */
+export const SUPPLIER_FORMAT_OFFER_FIELDS = {
+  isPreferred: true,
+  purchaseFormat: true,
+  unitSize: true,
+  unitsPerFormat: true,
+  referenceUnitSize: true,
+  purchasePrice: true,
+} as const;
+
+/** La ficha con el formato de una oferta ya leída (ver withSupplierFormat). */
+export function applySupplierOffer<T extends StockUnitProduct>(
+  product: T,
+  offer: {
+    isPreferred: boolean;
+    purchaseFormat: string | null;
+    unitSize: number | null;
+    unitsPerFormat: number | null;
+    referenceUnitSize: number | null;
+    purchasePrice: number | null;
+  } | null,
+): T {
   if (!offer || offer.isPreferred) {
     return product;
   }

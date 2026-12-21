@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/auth.context';
 import { useSupplierOffers, useUpdateSupplierOffer } from '@/hooks/use-products';
 import { AgreedPriceCell } from '@/app/dashboard/articulos/components/agreed-price-cell';
 import { SupplierDetailPanel } from './supplier-detail-panel';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 import { formatEuro } from '@/lib/utils';
 
 interface SupplierOffersFichaDialogProps {
@@ -85,7 +86,8 @@ export function SupplierOffersFichaDialog({ supplierId, supplierName, onClose }:
                     </div>
                     <AgreedPriceCell
                       agreedPrice={offer.agreedPrice}
-                      currentPrice={offer.purchasePrice}
+                      currentPrice={offer.purchasePrice / (offer.unitSize || 1)}
+                      unit={referenceUnitLabel(offer.referenceUnit)}
                       isSaving={updateOffer.isPending}
                       readOnly={readOnly}
                       onSave={async (value) => {

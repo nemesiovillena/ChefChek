@@ -31,6 +31,7 @@ const DEVIATION_INCLUDE = {
     select: {
       id: true,
       agreedPrice: true,
+      referenceUnit: true,
       product: { select: { id: true, name: true } },
       supplier: { select: { id: true, name: true } },
     },
@@ -47,6 +48,21 @@ const DEVIATION_INCLUDE = {
  * `agreedPrice` no genera nunca una desviación (comportamiento actual
  * intacto, incluido el aviso genérico de albaran-stock.service.ts).
  */
+/** «l», «kg», «ud» para escribir un precio por unidad de referencia. */
+function referenceUnitShort(unit: string | null | undefined): string {
+  const u = (unit ?? "").trim().toLowerCase();
+  if (["l", "litro", "litros"].includes(u)) {
+    return "l";
+  }
+  if (["kg", "kilo", "kilos", "kilogramo", "kilogramos"].includes(u)) {
+    return "kg";
+  }
+  if (["ud", "und", "unidad", "unidades"].includes(u) || u === "") {
+    return "ud";
+  }
+  return u;
+}
+
 @Injectable()
 export class PriceAgreementService {
   constructor(
@@ -132,7 +148,7 @@ export class PriceAgreementService {
   async evaluateAndRecord(
     tenantId: string,
     offerId: string,
-    receivedPrice: number,
+    receivedFormatPrice: number,
     context: {
       albaranId?: string;
       purchaseOrderId?: string;
@@ -146,11 +162,23 @@ export class PriceAgreementService {
 
     const offer = await client.productSupplierOffer.findFirst({
       where: { id: offerId, tenantId },
-      select: { agreedPrice: true, agreedUntil: true, productId: true },
+      select: {
+        agreedPrice: true,
+        agreedUntil: true,
+        productId: true,
+        unitSize: true,
+        referenceUnit: true,
+      },
     });
     if (!offer) {
       return;
     }
+    // Lo recibido llega por formato (precio de la caja); el pacto va por
+    // unidad de referencia (€/l, €/kg, €/ud).
+    const receivedPrice =
+      Math.round(
+        (receivedFormatPrice / (Number(offer.unitSize) || 1)) * 10000,
+      ) / 10000;
 
     const tolerance = await this.getTolerance(tenantId, client);
     const deviation = PriceAgreementService.detectDeviation(
@@ -174,6 +202,7 @@ export class PriceAgreementService {
       },
     });
 
+    const perUnit = `€/${referenceUnitShort(offer.referenceUnit)}`;
     const origin = context.albaranLabel
       ? ` · Albarán ${context.albaranLabel}`
       : "";
@@ -182,8 +211,8 @@ export class PriceAgreementService {
       severity: "WARNING",
       title: `Desviación de precio pactado: ${context.productName}`,
       message:
-        `${context.supplierName}: pactado ${offer.agreedPrice!.toFixed(2)}€ / ` +
-        `recibido ${receivedPrice.toFixed(2)}€ (+${deviation.deviationPercent.toFixed(1)}%)${origin}`,
+        `${context.supplierName}: pactado ${offer.agreedPrice!.toFixed(2)}${perUnit} / ` +
+        `recibido ${receivedPrice.toFixed(2)}${perUnit} (+${deviation.deviationPercent.toFixed(1)}%)${origin}`,
       entityType: "PRODUCT",
       entityId: offer.productId,
     });
