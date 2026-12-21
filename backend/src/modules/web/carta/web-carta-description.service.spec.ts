@@ -15,6 +15,12 @@ function build(opts: {
     category: { name: string };
   } | null;
   ingredients?: string[];
+  /** Precios del plato enlazados al TPV (para la receta vía plato de Cuiner). */
+  prices?: {
+    posProduct: { source: string; type: string; code: string } | null;
+  }[];
+  /** Mapa de platos de Cuiner: devuelve la receta enlazada. */
+  cuinerMaps?: { recipeId: string | null }[];
   completion?: () => Promise<{ content: string }>;
 }) {
   const prisma: any = {
@@ -28,6 +34,19 @@ function build(opts: {
             }
           : opts.dish,
       ),
+    },
+    webDishPrice: {
+      findMany: jest.fn().mockResolvedValue(opts.prices ?? []),
+    },
+    posProduct: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          (opts.prices ?? []).map((p) => p.posProduct).filter(Boolean),
+        ),
+    },
+    cuinerDishMap: {
+      findMany: jest.fn().mockResolvedValue(opts.cuinerMaps ?? []),
     },
     recipe: {
       findFirst: jest.fn().mockResolvedValue({
@@ -83,6 +102,41 @@ describe("WebCartaDescriptionService.suggest", () => {
   it("400 si el plato no tiene ficha técnica, sin llamar a la IA", async () => {
     const { service, completion } = build({
       dish: { name: "Agua", recipeId: null, category: { name: "Bebidas" } },
+    });
+    await expect(
+      service.suggest(TENANT, "d1", "cercano"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(completion.complete).not.toHaveBeenCalled();
+  });
+
+  it("usa la receta del plato de Cuiner enlazado si el plato no tiene receta propia", async () => {
+    const { service, prisma, completion } = build({
+      dish: {
+        name: "Sepia tartara",
+        recipeId: null,
+        category: { name: "Entrantes" },
+      },
+      prices: [{ posProduct: { source: "CUINER", type: "P", code: "00647" } }],
+      cuinerMaps: [{ recipeId: "r-sepia" }],
+    });
+    const r = await service.suggest(TENANT, "d1", "cercano");
+    expect(r.description).toBe("Croqueta cremosa de jamón.");
+    expect(prisma.cuinerDishMap.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: TENANT }),
+      }),
+    );
+    expect(prisma.recipe.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "r-sepia", tenantId: TENANT } }),
+    );
+    expect(completion.complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("400 si el plato enlazado a Cuiner no tiene receta en el mapa", async () => {
+    const { service, completion } = build({
+      dish: { name: "Foie", recipeId: null, category: { name: "Entrantes" } },
+      prices: [{ posProduct: { source: "CUINER", type: "P", code: "00653" } }],
+      cuinerMaps: [{ recipeId: null }],
     });
     await expect(
       service.suggest(TENANT, "d1", "cercano"),

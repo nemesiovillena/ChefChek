@@ -9,6 +9,7 @@ import {
   AssistantCompletionError,
   AssistantCompletionService,
 } from "../../ai-assistant/assistant-completion.service";
+import { CUINER_POS_SOURCE } from "../../cuiner/cuiner-pos-product";
 import {
   DescriptionCheck,
   DescriptionTone,
@@ -37,6 +38,43 @@ export class WebCartaDescriptionService {
     private readonly completion: AssistantCompletionService,
   ) {}
 
+  /**
+   * Receta del plato: la propia, o la del plato del TPV enlazado (precio →
+   * artículo de Cuiner → mapa de platos), igual que los alérgenos de la carta.
+   */
+  private async recipeIdOf(
+    tenantId: string,
+    dishId: string,
+    ownRecipeId: string | null,
+  ): Promise<string | null> {
+    if (ownRecipeId) {
+      return ownRecipeId;
+    }
+    const prices = await this.prisma.webDishPrice.findMany({
+      where: { tenantId, webDishId: dishId, posProductId: { not: null } },
+      select: { posProductId: true },
+    });
+    const posIds = prices.map((p) => p.posProductId as string);
+    const products = posIds.length
+      ? await this.prisma.posProduct.findMany({
+          where: { tenantId, id: { in: posIds }, source: CUINER_POS_SOURCE },
+          select: { type: true, code: true },
+        })
+      : [];
+    if (products.length === 0) {
+      return null;
+    }
+    const maps = await this.prisma.cuinerDishMap.findMany({
+      where: {
+        tenantId,
+        OR: products.map((p) => ({ tipo: p.type, producto: p.code })),
+        recipeId: { not: null },
+      },
+      select: { recipeId: true },
+    });
+    return maps[0]?.recipeId ?? null;
+  }
+
   async suggest(
     tenantId: string,
     dishId: string,
@@ -53,14 +91,15 @@ export class WebCartaDescriptionService {
     if (!dish) {
       throw new NotFoundException("Plato no encontrado.");
     }
-    if (!dish.recipeId) {
+    const recipeId = await this.recipeIdOf(tenantId, dishId, dish.recipeId);
+    if (!recipeId) {
       throw new BadRequestException(
         "Este plato no tiene ficha técnica: no se puede generar la descripción.",
       );
     }
 
     const recipe = await this.prisma.recipe.findFirst({
-      where: { id: dish.recipeId, tenantId },
+      where: { id: recipeId, tenantId },
       select: {
         ingredients: { select: { product: { select: { name: true } } } },
       },
