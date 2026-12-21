@@ -17,6 +17,7 @@ describe("AssistantCompletionService", () => {
   const gemini = { chat: jest.fn() };
   const anthropic = { chat: jest.fn() };
   const opencode = { chat: jest.fn() };
+  const openrouter = { chat: jest.fn() };
   let service: AssistantCompletionService;
 
   beforeEach(() => {
@@ -27,6 +28,7 @@ describe("AssistantCompletionService", () => {
       gemini as any,
       anthropic as any,
       opencode as any,
+      openrouter as any,
     );
     jest.spyOn((service as any).logger, "error").mockImplementation(() => {});
   });
@@ -67,6 +69,28 @@ describe("AssistantCompletionService", () => {
     expect(opencode.chat).toHaveBeenCalledWith(
       "sk-oc",
       "deepseek-v4-flash",
+      [{ role: "user", content: "hola" }],
+      [],
+      undefined,
+    );
+  });
+
+  it("enruta al adaptador de OpenRouter cuando el proveedor configurado es openrouter", async () => {
+    config.resolveForRequest.mockResolvedValue({
+      provider: "openrouter",
+      model: "openai/gpt-4o-mini",
+      apiKey: "sk-or-v1-x",
+    });
+    openrouter.chat.mockResolvedValue({ content: "ok" });
+
+    const result = await service.complete("t1", [
+      { role: "user", content: "hola" },
+    ]);
+
+    expect(result).toEqual({ content: "ok" });
+    expect(openrouter.chat).toHaveBeenCalledWith(
+      "sk-or-v1-x",
+      "openai/gpt-4o-mini",
       [{ role: "user", content: "hola" }],
       [],
       undefined,

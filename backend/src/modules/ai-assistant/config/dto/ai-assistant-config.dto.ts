@@ -5,6 +5,7 @@ export const AI_ASSISTANT_PROVIDERS = [
   "gemini",
   "anthropic",
   "opencode",
+  "openrouter",
 ] as const;
 export type AiAssistantProvider = (typeof AI_ASSISTANT_PROVIDERS)[number];
 

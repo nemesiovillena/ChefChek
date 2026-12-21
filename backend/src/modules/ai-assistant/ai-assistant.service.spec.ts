@@ -10,6 +10,7 @@ import { OpenAiProviderAdapter } from "./providers/openai-provider.adapter";
 import { GeminiProviderAdapter } from "./providers/gemini-provider.adapter";
 import { AnthropicProviderAdapter } from "./providers/anthropic-provider.adapter";
 import { OpenCodeProviderAdapter } from "./providers/opencode-provider.adapter";
+import { OpenRouterProviderAdapter } from "./providers/openrouter-provider.adapter";
 
 function makePrismaMock() {
   const conversations = new Map<string, any>();
@@ -125,6 +126,7 @@ describe("AiAssistantService", () => {
         { provide: GeminiProviderAdapter, useValue: {} },
         { provide: AnthropicProviderAdapter, useValue: {} },
         { provide: OpenCodeProviderAdapter, useValue: {} },
+        { provide: OpenRouterProviderAdapter, useValue: {} },
         {
           provide: ModulesService,
           useValue: { isModuleEnabled: jest.fn().mockResolvedValue(true) },

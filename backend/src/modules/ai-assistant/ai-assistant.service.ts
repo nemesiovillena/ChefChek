@@ -11,6 +11,7 @@ import { OpenAiProviderAdapter } from "./providers/openai-provider.adapter";
 import { GeminiProviderAdapter } from "./providers/gemini-provider.adapter";
 import { AnthropicProviderAdapter } from "./providers/anthropic-provider.adapter";
 import { OpenCodeProviderAdapter } from "./providers/opencode-provider.adapter";
+import { OpenRouterProviderAdapter } from "./providers/openrouter-provider.adapter";
 import {
   ChatMessage,
   ProviderAdapter,
@@ -79,8 +80,9 @@ export class AiAssistantService {
     gemini: GeminiProviderAdapter,
     anthropic: AnthropicProviderAdapter,
     opencode: OpenCodeProviderAdapter,
+    openrouter: OpenRouterProviderAdapter,
   ) {
-    this.adapters = { openai, gemini, anthropic, opencode };
+    this.adapters = { openai, gemini, anthropic, opencode, openrouter };
   }
 
   async ask(

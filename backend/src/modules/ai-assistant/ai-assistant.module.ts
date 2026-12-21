@@ -8,6 +8,7 @@ import { OpenAiProviderAdapter } from "./providers/openai-provider.adapter";
 import { GeminiProviderAdapter } from "./providers/gemini-provider.adapter";
 import { AnthropicProviderAdapter } from "./providers/anthropic-provider.adapter";
 import { OpenCodeProviderAdapter } from "./providers/opencode-provider.adapter";
+import { OpenRouterProviderAdapter } from "./providers/openrouter-provider.adapter";
 import { PrismaModule } from "../../common/services/prisma.module";
 import { AuthModule } from "../auth/auth.module";
 import { ComprasModule } from "../compras/compras.module";
@@ -46,6 +47,7 @@ import { GestionReportsService } from "../gestion/gestion-reports.service";
     GeminiProviderAdapter,
     AnthropicProviderAdapter,
     OpenCodeProviderAdapter,
+    OpenRouterProviderAdapter,
   ],
   exports: [AiAssistantService, AssistantCompletionService],
 })

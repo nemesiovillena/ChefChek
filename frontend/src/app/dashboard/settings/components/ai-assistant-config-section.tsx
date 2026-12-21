@@ -21,6 +21,7 @@ const PROVIDER_LABELS: Record<AiAssistantProvider, string> = {
   gemini: 'Gemini',
   anthropic: 'Anthropic',
   opencode: 'OpenCode Zen',
+  openrouter: 'OpenRouter',
 };
 
 /** Proveedor del almacén «Claves API» que corresponde a cada proveedor del asistente. */
@@ -130,6 +131,10 @@ export function AiAssistantConfigSection() {
           {config?.provider ? (
             <p className="text-sm text-[var(--on-surface)]">
               {config.model ? aiModelName(config.model) : PROVIDER_LABELS[config.provider]}
+              {(() => {
+                const cost = AI_MODELS.find((m) => m.id === config.model)?.cost;
+                return cost ? <span className="text-[var(--on-surface-variant)]"> ({cost}/llamada)</span> : null;
+              })()}
               {' · '}
               {keyReady(config.provider) ? (
                 <span className="inline-flex items-center gap-1 font-medium text-green-600">
