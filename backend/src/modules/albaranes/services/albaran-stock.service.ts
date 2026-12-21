@@ -16,7 +16,10 @@ import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
 import {
+  LineUnitBasisChoice,
   STOCK_UNIT_PRODUCT_FIELDS,
+  toFormatPrice,
+  toReferenceQuantity,
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
 import { STOCK_RAW } from "../../../common/utils/stock-state.util";
@@ -61,6 +64,7 @@ function stockEntry(
   quantity: number,
   unit: string | null | undefined,
   unitPrice?: number | null,
+  basis?: LineUnitBasisChoice | null,
 ) {
   return toStockEntry(
     product,
@@ -68,6 +72,7 @@ function stockEntry(
     unit,
     unitPrice,
     normalizeUnit(product.referenceUnit || "kilo"),
+    basis,
   );
 }
 
@@ -144,6 +149,113 @@ export class AlbaranStockService {
   }
 
   /**
+   * Coste de una línea llevado al precio de compra de la ficha (€ por formato
+   * del proveedor que entrega). Lo usan las correcciones de precio y cantidad
+   * de un albarán ya confirmado, para guardar en la misma base que la
+   * confirmación.
+   */
+  async formatPriceForLine(
+    tx: any,
+    productId: string,
+    supplierId: string | null,
+    tenantId: string,
+    line: {
+      quantity: number;
+      unit: string | null;
+      unitPrice: number;
+      unitBasis?: LineUnitBasisChoice | null;
+    },
+    unitCost: number,
+  ): Promise<number> {
+    const product = await tx.product.findFirst({
+      where: { id: productId, tenantId },
+      select: { id: true, ...STOCK_UNIT_PRODUCT_FIELDS },
+    });
+    if (!product) {
+      return unitCost;
+    }
+    return toFormatPrice(
+      await withSupplierFormat(tx, product, supplierId, tenantId),
+      line.quantity,
+      line.unit || "kilo",
+      line.unitPrice,
+      unitCost,
+      line.unitBasis,
+    ).price;
+  }
+
+  /**
+   * Líneas cuya «ud» no se sabe si es el formato entero o una unidad suelta
+   * (caja 3 × 5 L facturada «ud» a un precio que no se parece ni al de la caja
+   * ni al de la garrafa) y que el usuario aún no ha resuelto. Sin resolver, la
+   * confirmación guardaría un precio y un stock equivocados.
+   */
+  async findLinesNeedingUnitBasis(
+    albaranId: string,
+    tenantId: string,
+    onlyConfirmed = true,
+  ): Promise<{ id: string; description: string }[]> {
+    const albaran = await this.prisma.albaran.findFirst({
+      where: { id: albaranId, tenantId },
+      select: {
+        supplierId: true,
+        lines: {
+          where: {
+            unitBasis: null,
+            matchedProductId: { not: null },
+            quantity: { gt: 0 },
+            lineStatus: onlyConfirmed
+              ? LineStatus.CONFIRMADO
+              : { not: LineStatus.RECHAZADO },
+          },
+          select: {
+            id: true,
+            description: true,
+            quantity: true,
+            unit: true,
+            unitPrice: true,
+            matchedProductId: true,
+          },
+        },
+      },
+    });
+    if (!albaran || albaran.lines.length === 0) {
+      return [];
+    }
+    const products = await this.prisma.product.findMany({
+      where: {
+        tenantId,
+        id: { in: albaran.lines.map((l) => l.matchedProductId!) },
+      },
+      select: { id: true, ...STOCK_UNIT_PRODUCT_FIELDS },
+    });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const doubtful: { id: string; description: string }[] = [];
+    for (const line of albaran.lines) {
+      const product = byId.get(line.matchedProductId!);
+      if (!product) {
+        continue;
+      }
+      const withFormat = await withSupplierFormat(
+        this.prisma,
+        product,
+        albaran.supplierId,
+        tenantId,
+      );
+      const ref = toReferenceQuantity(
+        withFormat,
+        Number(line.quantity),
+        line.unit,
+        Number(line.unitPrice),
+      );
+      if (ref.needsBasis) {
+        doubtful.push({ id: line.id, description: line.description });
+      }
+    }
+    return doubtful;
+  }
+
+  /**
    * Asienta una línea añadida a mano a un albarán YA confirmado (p. ej. una
    * tasa que el OCR no leyó): mismos efectos que tuvo cada línea al confirmar
    * (oferta/preferencia, histórico, pactos, lote, movimiento y stock — lo que
@@ -209,6 +321,7 @@ export class AlbaranStockService {
       matchedProductId: string | null;
       unit: string | null;
       unitPrice?: number | null;
+      unitBasis?: LineUnitBasisChoice | null;
     },
     oldQuantity: number,
     newQuantity: number,
@@ -231,6 +344,7 @@ export class AlbaranStockService {
       delta,
       line.unit,
       line.unitPrice,
+      line.unitBasis,
     );
 
     const lot = await tx.lot.findUnique({ where: { albaranLineId: line.id } });
@@ -325,6 +439,7 @@ export class AlbaranStockService {
         quantity,
         line.unit,
         line.unitPrice,
+        line.unitBasis,
       );
       const lot = albaranReturn.lineId
         ? await tx.lot.findUnique({
@@ -475,9 +590,20 @@ export class AlbaranStockService {
         product.createdAt >= albaran.createdAt &&
         Math.abs(currentPrice - grossLinePrice * product.unitSize) <=
           Math.max(0.01, currentPrice * 0.005);
+      // El proveedor factura en su unidad (litro, garrafa, caja) y la ficha
+      // guarda el precio del formato que se pide: se convierte con la misma
+      // regla que el stock. La «ud» dudosa ya la ha resuelto el usuario
+      // (unitBasis): la confirmación no deja pasar una línea sin resolver.
       const offerLinePrice = createdInlineFromThisAlbaran
         ? lineUnitPrice * product.unitSize
-        : lineUnitPrice;
+        : toFormatPrice(
+            stockProduct,
+            lineQuantity,
+            lineUnit,
+            grossLinePrice,
+            lineUnitPrice,
+            line.unitBasis,
+          ).price;
 
       // Regalo (dto. 100 %), abono o envase devuelto: importe ≤ 0. No es un
       // precio de compra: el stock entra igual, pero oferta, coste del
@@ -661,6 +787,7 @@ export class AlbaranStockService {
           lineQuantity,
           lineUnit,
           Number(line.unitPrice),
+          line.unitBasis,
         );
         await tx.stockMovement.create({
           data: {

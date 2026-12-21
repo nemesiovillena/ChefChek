@@ -33,7 +33,15 @@ export interface ReferenceQuantity {
   quantity: number;
   certain: boolean;
   rule: StockUnitRule;
+  /**
+   * «ud» de un formato que lleva varias (caja 3 × 5 L) cuyo precio no se
+   * parece ni al de la caja ni al de la garrafa: hay que preguntar qué es.
+   */
+  needsBasis?: boolean;
 }
+
+/** Qué es una «ud» de la línea cuando lo ha dicho el usuario. */
+export type LineUnitBasisChoice = "FORMAT" | "SINGLE";
 
 /** Tolerancia al comparar el precio de la línea con el de la ficha (±35 %). */
 const PRICE_MATCH_LOG_TOLERANCE = Math.log(1.35);
@@ -79,6 +87,7 @@ export function toReferenceQuantity(
   quantity: number,
   unit: string | null | undefined,
   unitPrice?: number | null,
+  basis?: LineUnitBasisChoice | null,
 ): ReferenceQuantity {
   const ref = getUnitMeta(product.referenceUnit);
   const line = getUnitMeta(unit);
@@ -116,11 +125,20 @@ export function toReferenceQuantity(
     if (unitsPerFormat <= 1) {
       return result(formatSize, true, "format");
     }
-    const basis = priceBasis(product, unitsPerFormat, unitPrice);
-    if (basis === "single") {
+    if (basis === "SINGLE") {
       return result(perUnit, true, "single-unit");
     }
-    return result(formatSize, basis === "format", "format");
+    if (basis === "FORMAT") {
+      return result(formatSize, true, "format");
+    }
+    const byPrice = priceBasis(product, unitsPerFormat, unitPrice);
+    if (byPrice === "single") {
+      return result(perUnit, true, "single-unit");
+    }
+    if (byPrice === "format") {
+      return result(formatSize, true, "format");
+    }
+    return { ...result(formatSize, false, "format"), needsBasis: true };
   }
 
   // Peso o volumen en un artículo que va por unidades: peso medio por unidad.
@@ -133,6 +151,46 @@ export function toReferenceQuantity(
 
   // Peso frente a volumen, sin unidad o sin peso medio: se deja como llega.
   return result(1, false, "unconverted");
+}
+
+/**
+ * Precio de compra de la ficha (€ por FORMATO entero) a partir de una línea de
+ * albarán facturada en cualquier unidad: el jet de caja 3 × 5 L facturado a
+ * 2,30 €/l son 34,50 €/caja; la garrafa de Ruiz a 8,08 €/ud, 24,24 €/caja.
+ * Misma conversión que el stock: coste de la línea ÷ cantidad en unidad de
+ * referencia × tamaño del formato.
+ *
+ * `unitCost` es el coste efectivo por unidad de la línea (neto si aplica el
+ * descuento); `unitPrice`, el bruto, solo sirve para adivinar si una «ud» es
+ * la caja o la garrafa. Si las unidades no se pueden convertir (litros en un
+ * artículo de kilo) el precio de la línea se toma como el del formato, como
+ * siempre.
+ */
+export function toFormatPrice(
+  product: StockUnitProduct,
+  quantity: number,
+  unit: string | null | undefined,
+  unitPrice: number | null | undefined,
+  unitCost: number,
+  basis?: LineUnitBasisChoice | null,
+): { price: number; certain: boolean; needsBasis: boolean } {
+  const qty = quantity !== 0 && Number.isFinite(quantity) ? quantity : 1;
+  const ref = toReferenceQuantity(product, qty, unit, unitPrice, basis);
+  const needsBasis = !!ref.needsBasis;
+  if (ref.rule === "unconverted" || ref.quantity === 0) {
+    return { price: unitCost, certain: false, needsBasis };
+  }
+  const unitsPerFormat = positive(product.unitsPerFormat, 1);
+  const formatSize = positive(
+    product.unitSize,
+    unitsPerFormat * positive(product.referenceUnitSize, 1),
+  );
+  const perReference = (unitCost * qty) / ref.quantity;
+  return {
+    price: round4(perReference * formatSize),
+    certain: ref.certain,
+    needsBasis,
+  };
 }
 
 /** Campos del artículo que necesita la conversión (para `select`). */
@@ -157,8 +215,9 @@ export function toStockEntry(
   unit: string | null | undefined,
   unitPrice?: number | null,
   referenceUnitLabel?: string,
+  basis?: LineUnitBasisChoice | null,
 ) {
-  const ref = toReferenceQuantity(product, quantity, unit, unitPrice);
+  const ref = toReferenceQuantity(product, quantity, unit, unitPrice, basis);
   return {
     quantity: ref.quantity,
     movement: {

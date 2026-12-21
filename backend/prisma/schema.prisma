@@ -2939,6 +2939,11 @@ model Albaran {
   @@map("albaranes")
 }
 
+enum LineUnitBasis {
+  FORMAT // la «ud» es el formato entero (la caja)
+  SINGLE // la «ud» es una unidad suelta del formato (la garrafa)
+}
+
 model AlbaranLine {
   id                  String          @id @default(cuid())
   albaranId           String
@@ -2964,6 +2969,10 @@ model AlbaranLine {
   suggestedProductId  String?
   suggestionDismissed Boolean         @default(false)
   lineOrder           Int             @default(0) // Posición en el documento origen; createdAt no sirve de desempate (mismo now() en creación anidada)
+  // Qué es una «ud» de esta línea cuando el artículo va en un formato de varias
+  // (caja 3 × 5 L) y el precio no aclara si es la caja o la garrafa: lo elige
+  // el usuario al revisar. Null = se deduce del precio.
+  unitBasis           LineUnitBasis?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 

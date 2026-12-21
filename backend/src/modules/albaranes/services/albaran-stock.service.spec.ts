@@ -676,6 +676,167 @@ describe("AlbaranStockService", () => {
       );
     });
 
+    it("caja 3 × 5 L facturada por litro: guarda el precio de la caja, no el del litro", async () => {
+      // Aceite jet: la ficha va por caja (34,50 € = 2,30 €/L) y el proveedor
+      // factura 30 l a 2,30 €. Copiar 2,30 como precio de la caja dejaba el
+      // litro a 0,15 € en los escandallos.
+      const mockProduct = {
+        id: mockProductId,
+        name: "Aceite de girasol alto oleico jet 3x5l",
+        purchasePrice: 34.5,
+        netPrice: 34.5,
+        supplierId: "supplier-123",
+        tracksInventory: true,
+        referenceUnit: "litro",
+        purchaseFormat: "Caja 3x5 l",
+        unitsPerFormat: 3,
+        referenceUnitSize: 5,
+        unitSize: 15,
+        createdAt: new Date("2026-08-01T10:00:00Z"),
+      };
+      const mockAlbaran = {
+        id: mockAlbaranId,
+        tenantId: mockTenantId,
+        internalNumber: "ALB-003",
+        supplierId: "supplier-123",
+        warehouseId: mockWarehouseId,
+        createdAt: new Date("2026-12-17T10:00:00Z"),
+        lines: [
+          {
+            id: "line-1",
+            lineStatus: LineStatus.CONFIRMADO,
+            matchedProductId: mockProductId,
+            description: "ACEITE DE GIRASOL ALTO OLEICO JET 3X5L",
+            quantity: 30,
+            unit: "l",
+            unitPrice: 2.3,
+            unitBasis: null,
+          },
+        ],
+      };
+      const mockTx = {
+        stockMovement: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "movement-1" }),
+        },
+        albaran: { findFirst: jest.fn().mockResolvedValue(mockAlbaran) },
+        product: {
+          findFirst: jest.fn().mockResolvedValue(mockProduct),
+          update: jest.fn().mockResolvedValue(mockProduct),
+          create: jest.fn(),
+        },
+        stock: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "stock-1" }),
+          update: jest.fn(),
+        },
+        albaranLine: { update: jest.fn() },
+        productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
+        productPriceHistory: { create: jest.fn() },
+      };
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
+        { isPreferred: true },
+      );
+
+      await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
+
+      expect(productSupplierOffersService.upsertOffer).toHaveBeenCalledWith(
+        mockProductId,
+        "supplier-123",
+        mockTenantId,
+        { purchasePrice: 34.5, netPrice: 34.5 },
+        mockTx,
+        mockAlbaranId,
+        true,
+      );
+      // El stock entra en litros, como antes.
+      expect(mockTx.stock.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ quantity: 30 }),
+        }),
+      );
+    });
+
+    it("«ud» que el usuario marcó como garrafa: precio y stock por garrafa", async () => {
+      const mockProduct = {
+        id: mockProductId,
+        name: "Aceite de girasol (Ruiz)",
+        purchasePrice: 24.25,
+        netPrice: 24.25,
+        supplierId: "supplier-123",
+        tracksInventory: true,
+        referenceUnit: "litro",
+        purchaseFormat: "Caja 3x5 l",
+        unitsPerFormat: 3,
+        referenceUnitSize: 5,
+        unitSize: 15,
+        createdAt: new Date("2026-08-01T10:00:00Z"),
+      };
+      const mockAlbaran = {
+        id: mockAlbaranId,
+        tenantId: mockTenantId,
+        internalNumber: "ALB-004",
+        supplierId: "supplier-123",
+        warehouseId: mockWarehouseId,
+        createdAt: new Date("2026-12-09T10:00:00Z"),
+        lines: [
+          {
+            id: "line-1",
+            lineStatus: LineStatus.CONFIRMADO,
+            matchedProductId: mockProductId,
+            description: "Garrafa AC Girasol 5L",
+            quantity: 18,
+            unit: "ud",
+            unitPrice: 15,
+            unitBasis: "SINGLE",
+          },
+        ],
+      };
+      const mockTx = {
+        stockMovement: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "movement-1" }),
+        },
+        albaran: { findFirst: jest.fn().mockResolvedValue(mockAlbaran) },
+        product: {
+          findFirst: jest.fn().mockResolvedValue(mockProduct),
+          update: jest.fn().mockResolvedValue(mockProduct),
+          create: jest.fn(),
+        },
+        stock: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: "stock-1" }),
+          update: jest.fn(),
+        },
+        albaranLine: { update: jest.fn() },
+        productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
+        productPriceHistory: { create: jest.fn() },
+      };
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
+        { isPreferred: true },
+      );
+
+      await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
+
+      // 15 € la garrafa → 45 € la caja de 3.
+      expect(productSupplierOffersService.upsertOffer).toHaveBeenCalledWith(
+        mockProductId,
+        "supplier-123",
+        mockTenantId,
+        { purchasePrice: 45, netPrice: 45 },
+        mockTx,
+        mockAlbaranId,
+        true,
+      );
+      expect(mockTx.stock.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ quantity: 90 }),
+        }),
+      );
+    });
+
     it("keeps the raw line price when the inline-created product was saved with format-based price (no conversion)", async () => {
       // Alta inline con base "por formato": purchasePrice ya es el de la
       // línea tal cual (32,75 €/caja) — aplicar el factor lo inflaría ×24.
@@ -1474,6 +1635,55 @@ describe("AlbaranStockService", () => {
       expect(mockTx.stock.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ warehouseId: "w-general" }),
       });
+    });
+  });
+
+  describe("findLinesNeedingUnitBasis", () => {
+    const caja = {
+      id: "aceite",
+      referenceUnit: "litro",
+      purchaseFormat: "Caja 3x5 l",
+      unitsPerFormat: 3,
+      referenceUnitSize: 5,
+      unitSize: 15,
+      avgUnitWeight: null,
+      purchasePrice: 34.5,
+    };
+    const withLines = (lines: any[]) => {
+      (prisma as any).albaran = {
+        findFirst: jest.fn().mockResolvedValue({ supplierId: null, lines }),
+      };
+      (prisma as any).product = {
+        findMany: jest.fn().mockResolvedValue([caja]),
+      };
+    };
+    const line = (unit: string, unitPrice: number) => ({
+      id: `l-${unit}-${unitPrice}`,
+      description: "Aceite girasol",
+      quantity: 6,
+      unit,
+      unitPrice,
+      matchedProductId: "aceite",
+    });
+
+    it("solo devuelve la «ud» cuyo precio no se parece ni a la caja ni a la garrafa", async () => {
+      withLines([
+        line("ud", 20),
+        line("ud", 34.5),
+        line("ud", 11.5),
+        line("l", 2.3),
+      ]);
+      await expect(
+        service.findLinesNeedingUnitBasis(mockAlbaranId, mockTenantId),
+      ).resolves.toEqual([{ id: "l-ud-20", description: "Aceite girasol" }]);
+    });
+
+    it("sin líneas pendientes no consulta artículos", async () => {
+      withLines([]);
+      await expect(
+        service.findLinesNeedingUnitBasis(mockAlbaranId, mockTenantId),
+      ).resolves.toEqual([]);
+      expect((prisma as any).product.findMany).not.toHaveBeenCalled();
     });
   });
 
