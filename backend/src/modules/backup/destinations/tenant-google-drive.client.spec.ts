@@ -130,6 +130,8 @@ describe("Cliente de Google Drive del restaurante", () => {
     expect(second.headers["Content-Range"]).toBe(
       `bytes ${DRIVE_CHUNK_BYTES}-${content.length - 1}/${content.length}`,
     );
+    // Con redirect «error», el fetch real lanza ante el 308 del primer bloque.
+    expect(fetchMock.mock.calls[2][1].redirect).toBe("manual");
   });
 
   it("si se corta un bloque, pregunta a Google y sigue desde donde se quedó", async () => {

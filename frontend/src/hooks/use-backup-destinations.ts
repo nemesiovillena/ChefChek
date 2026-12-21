@@ -117,7 +117,9 @@ export const useDisconnectDropbox = () => useDestinationMutation<void, void>('/d
 export const useConnectS3 = () => useDestinationMutation<BackupDestinationsOverview, ConnectS3Input>('/s3', 'POST');
 export const useTestS3 = () => useDestinationMutation<void, void>('/s3/test', 'POST');
 export const useDisconnectS3 = () => useDestinationMutation<void, void>('/s3', 'DELETE');
-export const useRunDestinationBackup = () => useDestinationMutation<void, void>('/run', 'POST');
+/** «Copiar ahora» en un solo destino; la copia de cada noche va a todos. */
+export const useRunDestinationBackup = () =>
+  useDestinationMutation<void, { provider: BackupDestinationProvider }>('/run', 'POST');
 
 /** Restaura una copia cifrada (.age) descargada de la cuenta del restaurante. */
 /** Resultado del paquete de imágenes y adjuntos: solo se devuelven los que faltan. */

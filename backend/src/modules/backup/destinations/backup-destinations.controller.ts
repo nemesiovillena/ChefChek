@@ -28,6 +28,7 @@ import {
   ConnectBunnyDestinationDto,
   ConnectS3DestinationDto,
   CreateBackupKeyDto,
+  RunDestinationBackupDto,
 } from "../dto/backup-destination.dto";
 import {
   decryptWithRecoveryKey,
@@ -203,8 +204,12 @@ export class BackupDestinationsController {
 
   @Post("run")
   @HttpCode(HttpStatus.ACCEPTED)
-  async runNow(@Req() req: any) {
-    await this.runner.startManual(req.tenantId, req.user?.id ?? null);
+  async runNow(@Req() req: any, @Body() dto: RunDestinationBackupDto) {
+    await this.runner.startManual(
+      req.tenantId,
+      req.user?.id ?? null,
+      dto.provider,
+    );
     return { success: true };
   }
 
