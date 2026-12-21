@@ -39,6 +39,7 @@ import {
   AlbaranStatus,
   CuinerExportStatus,
   LineStatus,
+  LineUnitBasis,
   PurchaseOrderStatus,
 } from "@prisma/client";
 
@@ -406,6 +407,26 @@ export class AlbaranesService {
     return albaran;
   }
 
+  /**
+   * Detalle para la pantalla: cada línea lleva `pricePreview`, el precio que
+   * dejaría en la ficha al confirmar (convertido al formato) y si hay que
+   * preguntar qué es 1 ud.
+   */
+  async findOneWithPricePreview(id: string, tenantId: string) {
+    const albaran = await this.findOne(id, tenantId);
+    const previews = await this.stockService.linePricePreviews(
+      albaran,
+      tenantId,
+    );
+    return {
+      ...albaran,
+      lines: albaran.lines.map((line) => ({
+        ...line,
+        pricePreview: previews[line.id] ?? null,
+      })),
+    };
+  }
+
   /** Update albaran header (only in PENDIENTE/REVISADO) */
   async update(id: string, dto: UpdateAlbaranDto, tenantId: string) {
     const albaran = await this.findOne(id, tenantId);
@@ -570,6 +591,17 @@ export class AlbaranesService {
     }
     if (dto.matchedProductId !== undefined) {
       updateData.matchedProductId = dto.matchedProductId;
+    }
+    // Lo que era 1 ud vale para ese artículo y esa unidad: si cambia uno de
+    // los dos, se vuelve a deducir (o a preguntar).
+    if (dto.unitBasis !== undefined) {
+      updateData.unitBasis = dto.unitBasis;
+    } else if (
+      (dto.matchedProductId !== undefined &&
+        dto.matchedProductId !== line.matchedProductId) ||
+      (dto.unit !== undefined && dto.unit !== line.unit)
+    ) {
+      updateData.unitBasis = null;
     }
     if (
       updateData.lineAmount !== undefined &&
@@ -739,6 +771,12 @@ export class AlbaranesService {
         productId,
         effectivePrice,
         unitPrice,
+        line: {
+          quantity,
+          unit: line.unit,
+          totalPrice,
+          unitBasis: line.unitBasis,
+        },
         tenantId,
       });
 
@@ -886,6 +924,12 @@ export class AlbaranesService {
           productId: line.matchedProductId,
           effectivePrice,
           unitPrice,
+          line: {
+            quantity,
+            unit: line.unit,
+            totalPrice,
+            unitBasis: line.unitBasis,
+          },
           tenantId,
         });
       }
@@ -909,6 +953,12 @@ export class AlbaranesService {
       productId: string;
       effectivePrice: number;
       unitPrice: number;
+      line: {
+        quantity: number;
+        unit: string | null;
+        totalPrice: number | null;
+        unitBasis?: LineUnitBasis | null;
+      };
       tenantId: string;
     },
   ): Promise<void> {
@@ -917,17 +967,28 @@ export class AlbaranesService {
       supplierId,
       purchaseOrderId,
       productId,
-      effectivePrice,
       unitPrice,
+      line,
       tenantId,
     } = params;
 
     // Devolución/abono (coste ≤ 0): no es un precio de compra. Solo se
     // corrige el importe de la línea; oferta, coste del artículo,
     // escandallos, histórico y pedido conservan el último precio real.
-    if (effectivePrice <= 0) {
+    if (params.effectivePrice <= 0) {
       return;
     }
+
+    // Misma base que la confirmación: precio del formato, aunque el
+    // proveedor facture por litro o por unidad suelta.
+    const effectivePrice = await this.stockService.formatPriceForLine(
+      tx,
+      productId,
+      supplierId,
+      tenantId,
+      { ...line, unitPrice },
+      params.effectivePrice,
+    );
 
     if (supplierId) {
       // Reusa el pipeline de la confirmación: upsert de oferta + preferencia
@@ -1073,6 +1134,8 @@ export class AlbaranesService {
         matchedProductId: productId,
         matchStatus: "MATCH_ALTO",
         confidence: 1.0,
+        // Otro artículo, otro formato: lo que era 1 ud se vuelve a deducir.
+        ...(productId !== line.matchedProductId ? { unitBasis: null } : {}),
       },
     });
 
@@ -1130,6 +1193,7 @@ export class AlbaranesService {
         matchedProductId: null,
         matchStatus: "NUEVO",
         confidence: 0,
+        unitBasis: null,
         suggestedProductId: null,
         suggestionDismissed: true,
         ...(line.lineStatus === LineStatus.CONFIRMADO

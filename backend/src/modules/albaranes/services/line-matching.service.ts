@@ -223,6 +223,9 @@ export class LineMatchingService {
             matchedProductId: result.matchedProductId,
             matchStatus: result.matchStatus,
             confidence: result.confidence,
+            ...(result.matchedProductId !== line.matchedProductId
+              ? { unitBasis: null }
+              : {}),
             // Si el usuario ya descartó la sugerencia de esta línea, no la
             // resucites en un re-match (ej. reprocesar el documento).
             ...(line.suggestionDismissed

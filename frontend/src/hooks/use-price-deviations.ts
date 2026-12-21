@@ -17,6 +17,7 @@ export interface PriceDeviation {
   offer: {
     id: string;
     agreedPrice: number | null;
+    referenceUnit: string | null;
     product: { id: string; name: string };
     supplier: { id: string; name: string };
   };

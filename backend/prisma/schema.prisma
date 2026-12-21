@@ -2983,6 +2983,11 @@ model Albaran {
   @@map("albaranes")
 }
 
+enum LineUnitBasis {
+  FORMAT // la «ud» es el formato entero (la caja)
+  SINGLE // la «ud» es una unidad suelta del formato (la garrafa)
+}
+
 model AlbaranLine {
   id                  String          @id @default(cuid())
   albaranId           String
@@ -3008,6 +3013,10 @@ model AlbaranLine {
   suggestedProductId  String?
   suggestionDismissed Boolean         @default(false)
   lineOrder           Int             @default(0) // Posición en el documento origen; createdAt no sirve de desempate (mismo now() en creación anidada)
+  // Qué es una «ud» de esta línea cuando el artículo va en un formato de varias
+  // (caja 3 × 5 L) y el precio no aclara si es la caja o la garrafa: lo elige
+  // el usuario al revisar. Null = se deduce del precio.
+  unitBasis           LineUnitBasis?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -4819,6 +4828,33 @@ model ProductNameCaseBackup {
   backedUpAt DateTime @default(now())
 
   @@map("product_name_case_backups")
+}
+
+// Precio pactado de cada oferta tal como estaba antes de pasarlo de € por
+// formato a € por unidad de referencia (migración 20261221220000). Solo para
+// poder deshacerlo; la aplicación no lo lee.
+model AgreedPriceRefBackup {
+  offerId       String   @id
+  tenantId      String
+  agreedPrice   Float
+  unitSize      Float
+  purchasePrice Float?
+  backedUpAt    DateTime @default(now())
+
+  @@map("agreed_price_ref_backups")
+}
+
+// Desviaciones de precio pactado tal como estaban antes de pasarlas a € por
+// unidad de referencia (migración 20261221220000). Solo para poder deshacerlo.
+model PriceDeviationRefBackup {
+  deviationId   String   @id
+  tenantId      String
+  agreedPrice   Float
+  receivedPrice Float
+  unitSize      Float
+  backedUpAt    DateTime @default(now())
+
+  @@map("price_deviation_ref_backups")
 }
 
 // Filas de stock tal como estaban antes de asignarlas al almacén predeterminado

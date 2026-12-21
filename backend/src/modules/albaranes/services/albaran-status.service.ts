@@ -81,6 +81,16 @@ export class AlbaranStatusService {
           `No se puede confirmar: ${pendingReturns === 1 ? "hay 1 devolución anotada" : `hay ${pendingReturns} devoluciones anotadas`} en recepción sin aplicar ni descartar`,
         );
       }
+      const doubtful = await this.stockService.findLinesNeedingUnitBasis(
+        albaranId,
+        tenantId,
+      );
+      if (doubtful.length > 0) {
+        const names = doubtful.map((l) => `«${l.description}»`).join(", ");
+        throw new BadRequestException(
+          `No se puede confirmar: indica qué es 1 ud (el formato entero o una unidad suelta) en ${names}`,
+        );
+      }
     }
 
     // Compare-and-swap sobre el estado leído: si dos peticiones concurrentes
