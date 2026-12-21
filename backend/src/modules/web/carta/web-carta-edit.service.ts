@@ -138,16 +138,20 @@ export class WebCartaEditService {
       await this.requireCategory(tenantId, dto.categoryId);
     }
     await this.assertRefs(tenantId, dto);
+    const descriptionChanged =
+      dto.description !== undefined &&
+      (dto.description?.trim() || null) !== current.description;
     let translations =
       dto.translations === undefined
         ? undefined
         : await this.cleanTranslations(tenantId, dto.translations);
-    const descriptionChanged =
-      dto.description !== undefined &&
-      (dto.description?.trim() || null) !== current.description;
-    if (translations && descriptionChanged) {
+    if (descriptionChanged) {
+      // Sin traducciones en la petición, se parte de las guardadas.
+      const sent = (translations ??
+        (current.translations as Translations | null) ??
+        {}) as Translations;
       translations = withoutStaleDescriptions(
-        translations as Translations,
+        sent,
         current.translations,
       ) as Prisma.InputJsonValue;
     }
