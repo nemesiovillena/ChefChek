@@ -26,7 +26,7 @@
 - Rollback: revertir PR; los precios guardados con la nueva base son correctos también para el código viejo (precio por formato).
 
 ## Hecho (21/12)
-- `toFormatPrice` + elección `LineUnitBasis` en `stock-units.util.ts`; migración `20261221200000_albaran_line_unit_basis` (enum + columna nullable).
+- `toFormatPrice` + elección `LineUnitBasis` en `stock-units.util.ts`; migración `20261221210000_albaran_line_unit_basis` (enum + columna nullable).
 - Confirmación, correcciones de precio/cantidad, devoluciones y corrección de stock pasan `unitBasis`.
 - `findLinesNeedingUnitBasis` + bloqueo en `albaran-status.service.ts` al pasar a CONFIRMADO.
 - `unitBasis` se borra al cambiar artículo (matchLine, unmatch, re-match automático, updateLine) o unidad.
