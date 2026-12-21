@@ -1,4 +1,8 @@
-import { sanitizeTranslations } from "./web-carta-translations";
+import {
+  sanitizeTranslations,
+  Translations,
+  withoutStaleDescriptions,
+} from "./web-carta-translations";
 import {
   BadRequestException,
   Injectable,
@@ -124,15 +128,24 @@ export class WebCartaEditService {
   }
 
   async updateDish(tenantId: string, id: string, dto: UpdateWebDishDto) {
-    await this.requireDish(tenantId, id);
+    const current = await this.requireDish(tenantId, id);
     if (dto.categoryId) {
       await this.requireCategory(tenantId, dto.categoryId);
     }
     await this.assertRefs(tenantId, dto);
-    const translations =
+    let translations =
       dto.translations === undefined
         ? undefined
         : await this.cleanTranslations(tenantId, dto.translations);
+    const descriptionChanged =
+      dto.description !== undefined &&
+      (dto.description?.trim() || null) !== current.description;
+    if (translations && descriptionChanged) {
+      translations = withoutStaleDescriptions(
+        translations as Translations,
+        current.translations,
+      ) as Prisma.InputJsonValue;
+    }
     await this.prisma.$transaction([
       ...(dto.prices
         ? [this.prisma.webDishPrice.deleteMany({ where: { webDishId: id } })]
