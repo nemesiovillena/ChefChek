@@ -70,6 +70,9 @@ describe("AiAssistantConfigService", () => {
         model: null,
         hasApiKey: false,
         isReady: false,
+        fallbackProvider: null,
+        fallbackModel: null,
+        hasFallbackApiKey: false,
       });
     });
 
@@ -85,6 +88,9 @@ describe("AiAssistantConfigService", () => {
         model: "gpt-4o-mini",
         hasApiKey: true,
         isReady: true,
+        fallbackProvider: null,
+        fallbackModel: null,
+        hasFallbackApiKey: false,
       });
     });
   });
