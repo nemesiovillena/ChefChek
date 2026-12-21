@@ -13,6 +13,7 @@ import {
   IsPositive,
   IsIn,
   ValidateNested,
+  Matches,
 } from "class-validator";
 import { Type } from "class-transformer";
 import {
@@ -191,6 +192,17 @@ export class AddInventoryCountEntryDto {
   @IsOptional()
   @IsIn(STOCK_STATES)
   state?: StockState;
+}
+
+// Código de barras del envase que se guarda en un artículo
+export class SetProductBarcodeDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  @Matches(/^[\x21-\x7E]+$/, {
+    message: "El código solo puede tener letras, números y signos",
+  })
+  barcode: string;
 }
 
 // Balda de un artículo en un almacén; null la quita

@@ -19,7 +19,8 @@ import apiClient from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api.types';
 import { useQRCodes, QRCodeResponse } from '@/hooks/use-qr-codes';
 import { useConfirm } from '@/contexts/confirm.context';
-import { Info, Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp } from 'lucide-react';
+import { Info, Pencil, QrCode, Download, Trash2, X, ChevronUp, ChevronDown, RotateCcw, Sparkles, Package, TrendingUp, ScanBarcode } from 'lucide-react';
+import { BarcodeScannerDialog } from '@/components/shared/barcode-scanner-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ArticuloModal from './components/articulo-modal';
 import ImportModal from './components/import-modal';
@@ -74,6 +75,7 @@ export default function ArticulosPage() {
   const [showImportModal, setShowImportModal] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [scanningBarcode, setScanningBarcode] = useState(false);
   // En el móvil solo se ve la búsqueda; el resto de filtros, al pulsar «Filtros».
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const moreFiltersClass = moreFiltersOpen ? '' : 'max-md:hidden';
@@ -162,6 +164,15 @@ export default function ArticulosPage() {
     deepLinkProductId && deepLinkProductId !== dismissedDeepLinkId
       ? deepLinkProductFromPage ?? deepLinkProductFetched ?? null
       : null;
+
+  // El buscador ya mira el código de barras: lo leído se busca sin esperar.
+  const handleBarcodeScanned = (code: string) => {
+    setScanningBarcode(false);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setSearchTerm(code);
+    setDebouncedSearch(code);
+    setPage(1);
+  };
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
@@ -696,7 +707,25 @@ export default function ArticulosPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-text-default mb-1">Buscar</label>
-                <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre o referencia" className="w-full px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+                <div className="flex gap-2">
+                  <input aria-label="Buscar artículos" type="text" value={searchTerm} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Nombre, referencia o código" className="min-w-0 flex-1 px-3 py-2 bg-surface-raised text-text-strong border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring" />
+                  <button
+                    type="button"
+                    onClick={() => setScanningBarcode(true)}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm text-text-default hover:bg-surface-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <ScanBarcode aria-hidden className="h-4 w-4" />
+                    Escanear
+                  </button>
+                </div>
+                {scanningBarcode && (
+                  <BarcodeScannerDialog
+                    title="Buscar por código de barras"
+                    description="Apunta al código de barras del envase."
+                    onCode={handleBarcodeScanned}
+                    onClose={() => setScanningBarcode(false)}
+                  />
+                )}
               </div>
               <button
                 type="button"
