@@ -771,7 +771,12 @@ export class AlbaranesService {
         productId,
         effectivePrice,
         unitPrice,
-        line: { quantity, unit: line.unit, unitBasis: line.unitBasis },
+        line: {
+          quantity,
+          unit: line.unit,
+          totalPrice,
+          unitBasis: line.unitBasis,
+        },
         tenantId,
       });
 
@@ -919,7 +924,12 @@ export class AlbaranesService {
           productId: line.matchedProductId,
           effectivePrice,
           unitPrice,
-          line: { quantity, unit: line.unit, unitBasis: line.unitBasis },
+          line: {
+            quantity,
+            unit: line.unit,
+            totalPrice,
+            unitBasis: line.unitBasis,
+          },
           tenantId,
         });
       }
@@ -946,6 +956,7 @@ export class AlbaranesService {
       line: {
         quantity: number;
         unit: string | null;
+        totalPrice: number | null;
         unitBasis?: LineUnitBasis | null;
       };
       tenantId: string;

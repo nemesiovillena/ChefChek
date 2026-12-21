@@ -121,6 +121,7 @@ function lineFormatPrice(
     quantity: number;
     unit: string | null;
     unitPrice: number;
+    totalPrice?: number | null;
     unitBasis?: LineUnitBasisChoice | null;
   },
   unitCost: number,
@@ -143,6 +144,9 @@ function lineFormatPrice(
     grossLinePrice,
     unitCost,
     line.unitBasis,
+    line.totalPrice === null || line.totalPrice === undefined
+      ? null
+      : Number(line.totalPrice),
   ).price;
 }
 
@@ -289,12 +293,9 @@ export class AlbaranStockService {
         currentPrice: Number(stockProduct.purchasePrice) || null,
         needsBasis:
           quantity > 0 &&
-          !!toReferenceQuantity(
-            stockProduct,
-            quantity,
-            line.unit,
-            Number(line.unitPrice),
-          ).needsBasis,
+          unitCost > 0 &&
+          !!toReferenceQuantity(stockProduct, quantity, line.unit, unitCost)
+            .needsBasis,
         purchaseFormat: stockProduct.purchaseFormat || null,
         unitsPerFormat,
         referenceUnitSize,
@@ -321,6 +322,7 @@ export class AlbaranStockService {
       quantity: number;
       unit: string | null;
       unitPrice: number;
+      totalPrice?: number | null;
       unitBasis?: LineUnitBasisChoice | null;
     },
     unitCost: number,
@@ -339,6 +341,7 @@ export class AlbaranStockService {
       line.unitPrice,
       unitCost,
       line.unitBasis,
+      line.totalPrice ?? null,
     ).price;
   }
 
@@ -351,66 +354,27 @@ export class AlbaranStockService {
   async findLinesNeedingUnitBasis(
     albaranId: string,
     tenantId: string,
-    onlyConfirmed = true,
   ): Promise<{ id: string; description: string }[]> {
     const albaran = await this.prisma.albaran.findFirst({
       where: { id: albaranId, tenantId },
-      select: {
-        supplierId: true,
-        lines: {
-          where: {
-            unitBasis: null,
-            matchedProductId: { not: null },
-            quantity: { gt: 0 },
-            lineStatus: onlyConfirmed
-              ? LineStatus.CONFIRMADO
-              : { not: LineStatus.RECHAZADO },
-          },
-          select: {
-            id: true,
-            description: true,
-            quantity: true,
-            unit: true,
-            unitPrice: true,
-            matchedProductId: true,
-          },
-        },
-      },
+      include: { lines: { include: { matchedProduct: true } } },
     });
-    if (!albaran || albaran.lines.length === 0) {
+    if (!albaran) {
       return [];
     }
-    const products = await this.prisma.product.findMany({
-      where: {
-        tenantId,
-        id: { in: albaran.lines.map((l) => l.matchedProductId!) },
-      },
-      select: { id: true, ...STOCK_UNIT_PRODUCT_FIELDS },
-    });
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const doubtful: { id: string; description: string }[] = [];
-    for (const line of albaran.lines) {
-      const product = byId.get(line.matchedProductId!);
-      if (!product) {
-        continue;
-      }
-      const withFormat = await withSupplierFormat(
-        this.prisma,
-        product,
-        albaran.supplierId,
-        tenantId,
-      );
-      const ref = toReferenceQuantity(
-        withFormat,
-        Number(line.quantity),
-        line.unit,
-        Number(line.unitPrice),
-      );
-      if (ref.needsBasis) {
-        doubtful.push({ id: line.id, description: line.description });
-      }
+    const pending = albaran.lines.filter(
+      (l) => l.lineStatus === LineStatus.CONFIRMADO && !l.unitBasis,
+    );
+    if (pending.length === 0) {
+      return [];
     }
-    return doubtful;
+    const previews = await this.linePricePreviews(
+      { ...albaran, lines: pending },
+      tenantId,
+    );
+    return pending
+      .filter((l) => previews[l.id]?.needsBasis)
+      .map((l) => ({ id: l.id, description: l.description }));
   }
 
   /**
@@ -916,11 +880,13 @@ export class AlbaranStockService {
 
         // Movimiento y stock en la unidad de referencia del artículo, con el
         // formato del proveedor que entrega.
+        // El coste (neto si se aplica el descuento) dice si una «ud» es la
+        // caja o la unidad suelta, igual que para el precio.
         const entry = stockEntry(
           stockProduct,
           lineQuantity,
           lineUnit,
-          Number(line.unitPrice),
+          lineUnitPrice,
           line.unitBasis,
         );
         await tx.stockMovement.create({

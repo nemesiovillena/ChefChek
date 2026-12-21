@@ -203,6 +203,27 @@ describe("toFormatPrice", () => {
     });
   });
 
+  it("caja con descuento: el coste neto dice que es la caja", () => {
+    // Cerveza: tarifa 32,75 €/caja, neto 21,94 €; la ficha guarda el neto.
+    const cerveza = { ...cocaCola, purchasePrice: 21.945 };
+    const r = toFormatPrice(cerveza, 2, "ud", 32.75, 21.945);
+    expect(r).toEqual({ price: 21.945, certain: true, needsBasis: false });
+  });
+
+  it("gramos con precio por kilo («530 gr × 220»): el precio ya es por kilo", () => {
+    const trufa = { ...almendra, referenceUnitSize: 1, unitSize: 1 };
+    // 530 × 220 = 116.600 frente a 116,60 € del papel: unidades distintas.
+    expect(toFormatPrice(trufa, 530, "gr", 220, 220, null, 116.6).price).toBe(
+      220,
+    );
+  });
+
+  it("gramos con precio por gramo que cuadran con el importe: se convierten", () => {
+    expect(
+      toFormatPrice(almendra, 500, "g", 0.0106, 0.0106, null, 5.3).price,
+    ).toBe(5.3);
+  });
+
   it("cantidad 0 no divide por cero", () => {
     expect(toFormatPrice(aceiteCaja, 0, "l", 2.3, 2.3).price).toBe(34.5);
   });

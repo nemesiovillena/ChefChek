@@ -161,10 +161,15 @@ export function toReferenceQuantity(
  * referencia × tamaño del formato.
  *
  * `unitCost` es el coste efectivo por unidad de la línea (neto si aplica el
- * descuento); `unitPrice`, el bruto, solo sirve para adivinar si una «ud» es
- * la caja o la garrafa. Si las unidades no se pueden convertir (litros en un
- * artículo de kilo) el precio de la línea se toma como el del formato, como
- * siempre.
+ * descuento): es lo que se guarda, así que también es lo que se compara con el
+ * precio de la ficha para saber si una «ud» es la caja o la garrafa (una caja
+ * de cerveza a 32,75 € de tarifa con un 33 % de descuento es la caja de 21,94 €).
+ * Si las unidades no se pueden convertir (litros en un artículo de kilo) el
+ * precio de la línea se toma como el del formato, como siempre.
+ *
+ * Cantidad y precio en unidades distintas («530 g × 220», precio por kilo):
+ * cantidad × precio no cuadra con el importe del papel (`lineTotal`) por un
+ * factor de 5 o más. Entonces el precio ya va por unidad de referencia.
  */
 export function toFormatPrice(
   product: StockUnitProduct,
@@ -173,9 +178,10 @@ export function toFormatPrice(
   unitPrice: number | null | undefined,
   unitCost: number,
   basis?: LineUnitBasisChoice | null,
+  lineTotal?: number | null,
 ): { price: number; certain: boolean; needsBasis: boolean } {
   const qty = quantity !== 0 && Number.isFinite(quantity) ? quantity : 1;
-  const ref = toReferenceQuantity(product, qty, unit, unitPrice, basis);
+  const ref = toReferenceQuantity(product, qty, unit, unitCost, basis);
   const needsBasis = !!ref.needsBasis;
   if (ref.rule === "unconverted" || ref.quantity === 0) {
     return { price: unitCost, certain: false, needsBasis };
@@ -185,12 +191,39 @@ export function toFormatPrice(
     product.unitSize,
     unitsPerFormat * positive(product.referenceUnitSize, 1),
   );
+  if (
+    ref.rule === "measure" &&
+    quantityAndPriceDisagree(qty, Number(unitPrice ?? unitCost), lineTotal)
+  ) {
+    return {
+      price: round4(unitCost * formatSize),
+      certain: false,
+      needsBasis,
+    };
+  }
   const perReference = (unitCost * qty) / ref.quantity;
   return {
     price: round4(perReference * formatSize),
     certain: ref.certain,
     needsBasis,
   };
+}
+
+/** Factor a partir del cual cantidad × precio y el importe no son la misma cuenta. */
+const UNIT_MISMATCH_FACTOR = 5;
+
+function quantityAndPriceDisagree(
+  quantity: number,
+  unitPrice: number,
+  lineTotal: number | null | undefined,
+): boolean {
+  const total = Math.abs(Number(lineTotal ?? 0));
+  const gross = Math.abs(quantity * unitPrice);
+  if (!(total > 0) || !(gross > 0)) {
+    return false;
+  }
+  const ratio = gross / total;
+  return ratio >= UNIT_MISMATCH_FACTOR || ratio <= 1 / UNIT_MISMATCH_FACTOR;
 }
 
 /** Campos del artículo que necesita la conversión (para `select`). */
