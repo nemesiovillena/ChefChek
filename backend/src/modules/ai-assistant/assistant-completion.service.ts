@@ -77,11 +77,11 @@ export class AssistantCompletionService {
     settingsLocation?: string,
   ): Promise<ProviderChatResult> {
     try {
-      return await this.adapters[config.provider].chat(
+      return await this.callProvider(
+        config.provider,
         config.apiKey,
         config.model,
         messages,
-        [],
         options,
       );
     } catch (e: any) {
@@ -90,9 +90,39 @@ export class AssistantCompletionService {
         `complete falló (provider=${config.provider}, model=${config.model}): ${e?.message ?? e}`,
         e?.stack,
       );
+      const fallback = config.fallback;
+      if (fallback) {
+        this.logger.warn(
+          `Se reintenta con respaldo ${fallback.provider}/${fallback.model}.`,
+        );
+        try {
+          return await this.callProvider(
+            fallback.provider,
+            fallback.apiKey,
+            fallback.model,
+            messages,
+            options,
+          );
+        } catch (fallbackError: any) {
+          this.logger.error(
+            `complete con respaldo falló (provider=${fallback.provider}, model=${fallback.model}): ${fallbackError?.message ?? fallbackError}`,
+          );
+          e = fallbackError;
+        }
+      }
       throw new AssistantCompletionError(
         toUserFacingProviderError(e, settingsLocation),
       );
     }
+  }
+
+  private callProvider(
+    provider: AiAssistantProvider,
+    apiKey: string,
+    model: string,
+    messages: ChatMessage[],
+    options?: ChatOptions,
+  ): Promise<ProviderChatResult> {
+    return this.adapters[provider].chat(apiKey, model, messages, [], options);
   }
 }
