@@ -17,6 +17,15 @@ import { resolveErrorMessage } from '@/hooks/use-api';
 import { useInventory, type InventoryCountEntry, type InventoryLine } from '@/hooks/use-inventory';
 import { formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
+import {
+  boxesLabel,
+  detectUnitMixup,
+  entryBreakdown,
+  formatPlural,
+  looseLabel,
+  quantityText,
+  unitWords,
+} from '@/lib/inventory-count-units';
 
 const fieldClass =
   'mt-1 min-h-[44px] w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base';
@@ -31,13 +40,6 @@ const parseQty = (raw: string) => {
 
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-
-/** «2 cajas + 5 ud» si se contó en cajas; si no, solo el total. */
-function entryBreakdown(e: InventoryCountEntry, unit: string) {
-  if (!e.boxes) return `${formatQuantity(e.quantity)} ${unit}`;
-  const boxes = `${formatQuantity(e.boxes)} ${e.boxes === 1 ? 'caja' : 'cajas'}`;
-  return e.loose ? `${boxes} + ${formatQuantity(e.loose)} ${unit}` : boxes;
-}
 
 interface Props {
   inventoryId: string;
@@ -72,9 +74,40 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   const invalid = boxes === undefined || loose === undefined;
   const empty = boxes === null && loose === null;
   const total = invalid ? null : (boxes ?? 0) * line.formatSize + (loose ?? 0);
+  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'quantity'>) =>
+    entryBreakdown(e, unit, line.purchaseFormat);
+
+  /** Si lo escrito parece de la otra unidad, pregunta antes de apuntarlo. */
+  const confirmUnits = async () => {
+    if (invalid) return false;
+    const mixup = detectUnitMixup({
+      boxes,
+      loose,
+      // Sin campo de cajas no hay confusión posible.
+      formatSize: withBoxes ? line.formatSize : 1,
+      already: count.counted ?? 0,
+      system: count.systemQuantity,
+    });
+    if (!mixup) return true;
+    const boxesName = formatPlural(line.purchaseFormat).toLowerCase();
+    const inBoxes = formatQuantity(count.systemQuantity / line.formatSize);
+    const typed = breakdown({ boxes, loose, quantity: total ?? 0 });
+    return confirm({
+      title: `¿Son ${boxesName} o sueltas?`,
+      description:
+        `Figuran ${quantityText(count.systemQuantity, unit)} (${inBoxes} ${boxesName}). ` +
+        (mixup === 'boxes-as-units'
+          ? `Has escrito ${typed} ${unitWords(unit).feminine ? 'sueltas' : 'sueltos'}. Si has contado ${boxesName}, corrígelo y escríbelo en el campo de ${boxesName}.`
+          : `Has escrito ${typed}, que son ${quantityText(total ?? 0, unit)}. Si has contado sueltas, corrígelo.`),
+      confirmText: `Sí, son ${typed}`,
+      cancelText: 'Corregir',
+      variant: 'warning',
+    });
+  };
 
   const submit = async () => {
-    if (invalid || empty) return;
+    if (invalid || empty || addEntry.isPending) return;
+    if (!(await confirmUnits())) return;
     try {
       await addEntry.mutateAsync({
         productId: line.productId,
@@ -85,7 +118,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
       addNotification({
         type: 'success',
         title: 'Recuento apuntado',
-        message: `${line.productName}: ${formatQuantity(total ?? 0)} ${unit}.`,
+        message: `${line.productName}: ${quantityText(total ?? 0, unit)}.`,
       });
       onClose();
     } catch (err) {
@@ -96,7 +129,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   const removeEntry = async (entry: InventoryCountEntry) => {
     const ok = await confirm({
       title: 'Borrar recuento',
-      description: `Se borra el recuento de ${entry.userName} (${entryBreakdown(entry, unit)}). El total pasa a la suma de los demás.`,
+      description: `Se borra el recuento de ${entry.userName} (${breakdown(entry)}). El total pasa a la suma de los demás.`,
       confirmText: 'Borrar',
       variant: 'destructive',
     });
@@ -129,7 +162,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
         <DialogHeader>
           <DialogTitle className="pr-8">{line.productName}</DialogTitle>
           <DialogDescription>
-            {warehouseName} · figura {formatQuantity(count.systemQuantity)} {unit}
+            {warehouseName} · figuran {quantityText(count.systemQuantity, unit)}
             {split && ` ${STOCK_STATE_LABEL[state].toLowerCase()}`}
           </DialogDescription>
         </DialogHeader>
@@ -160,7 +193,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             {withBoxes && (
               <label className="block text-sm">
                 <span className="text-[var(--on-surface-variant)]">
-                  Cajas ({line.purchaseFormat}, {formatQuantity(line.formatSize)} {unit})
+                  {boxesLabel(line.purchaseFormat, line.formatSize, unit)}
                 </span>
                 <input
                   autoFocus
@@ -173,7 +206,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             )}
             <label className="block text-sm">
               <span className="text-[var(--on-surface-variant)]">
-                {withBoxes ? `Sueltas (${unit})` : `Cantidad (${unit})`}
+                {looseLabel(unit, withBoxes)}
               </span>
               <input
                 autoFocus={!withBoxes}
@@ -193,11 +226,11 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
               <span className="text-[var(--on-surface-variant)]">Escribe lo que has contado.</span>
             ) : (
               <>
-                Apuntas <strong className="text-lg tabular-nums">{formatQuantity(total ?? 0)} {unit}</strong>
+                Apuntas <strong className="text-lg tabular-nums">{quantityText(total ?? 0, unit)}</strong>
                 {count.entries.length > 0 && (
                   <span className="text-[var(--on-surface-variant)]">
                     {' '}
-                    · total con los demás {formatQuantity((count.counted ?? 0) + (total ?? 0))} {unit}
+                    · total con los demás {quantityText((count.counted ?? 0) + (total ?? 0), unit)}
                   </span>
                 )}
               </>
@@ -212,7 +245,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
                   <li key={e.id} className="flex items-center justify-between gap-2 py-1 pl-3 pr-1 text-sm">
                     <span className="min-w-0">
                       <span className="font-medium">{e.userName}</span>{' '}
-                      <span className="tabular-nums">{entryBreakdown(e, unit)}</span>{' '}
+                      <span className="tabular-nums">{breakdown(e)}</span>{' '}
                       <span className="text-xs text-[var(--on-surface-variant)]">{timeOf(e.createdAt)}</span>
                     </span>
                     <button

@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react';
 import { formatEuro, formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL } from '@/lib/stock-state';
+import { entryBreakdown, quantityText, unitWords } from '@/lib/inventory-count-units';
 import type { InventoryCount, InventoryLine } from '@/hooks/use-inventory';
 
 const chipClass = 'rounded-full px-2 py-0.5 text-xs font-semibold';
@@ -13,9 +14,9 @@ export function countDifference(c: InventoryCount, open: boolean): number | null
   return open ? c.counted - c.systemQuantity : c.difference;
 }
 
-/** «Ana 24 · Luis 12»: quién contó y cuánto, en una línea. */
-const entriesText = (c: InventoryCount) =>
-  c.entries.map((e) => `${e.userName} ${formatQuantity(e.quantity)}`).join(' · ');
+/** «Ana 2 cajas + 5 unidades · Luis 12 unidades»: quién contó y qué escribió. */
+const entriesText = (c: InventoryCount, line: InventoryLine) =>
+  c.entries.map((e) => `${e.userName} ${entryBreakdown(e, line.unit, line.purchaseFormat)}`).join(' · ');
 
 interface Props {
   line: InventoryLine;
@@ -45,7 +46,7 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
   const value = line.counts.reduce((t, c) => t + (c.value ?? 0), 0);
   const amounts = (pick: (c: InventoryCount) => number) =>
     line.counts
-      .map((c) => `${formatQuantity(pick(c))} ${unit}${split ? ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}` : ''}`)
+      .map((c) => `${quantityText(pick(c), unit)}${split ? ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}` : ''}`)
       .join(' · ');
 
   const body = (
@@ -62,15 +63,15 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
                 return (
                   <span key={c.state} className={`${chipClass} bg-warning/10 text-warning`}>
                     {split ? `${STOCK_STATE_LABEL[c.state]} ` : ''}
-                    {diff > 0 ? '+' : ''}
-                    {formatQuantity(diff)} {unit}
+                    {diff > 0 ? '+' : '−'}
+                    {quantityText(Math.abs(diff), unit)}
                   </span>
                 );
               })}
             <span>
               {distribute
                 ? `En ${sourceName}: ${amounts((c) => c.sourceQuantity)}`
-                : `Figura ${amounts((c) => c.systemQuantity)}`}
+                : `En el sistema: ${amounts((c) => c.systemQuantity)}`}
             </span>
           </div>
         </div>
@@ -85,7 +86,7 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
                 {c.counted === null ? '–' : formatQuantity(c.counted)}
               </div>
               <div className="mt-0.5 text-xs text-[var(--on-surface-variant)]">
-                {unit}
+                {c.counted === 1 ? unitWords(unit).singular : unitWords(unit).plural}
                 {split && ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}`}
               </div>
             </div>
@@ -98,7 +99,7 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
           <p className="line-clamp-2 min-w-0">
             {line.counts
               .filter((c) => c.entries.length > 0)
-              .map((c) => `${split ? `${STOCK_STATE_LABEL[c.state]}: ` : ''}${entriesText(c)}`)
+              .map((c) => `${split ? `${STOCK_STATE_LABEL[c.state]}: ` : ''}${entriesText(c, line)}`)
               .join(' · ')}
           </p>
           <span className="flex shrink-0 items-center gap-1">
