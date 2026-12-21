@@ -17,7 +17,10 @@ describe("AlbaranStatusService", () => {
     albaran: { findFirst: jest.fn(), updateMany: jest.fn() },
     albaranReturn: { count: jest.fn().mockResolvedValue(0) },
   };
-  const stockService = { processStockOnConfirmation: jest.fn() };
+  const stockService = {
+    processStockOnConfirmation: jest.fn(),
+    findLinesNeedingUnitBasis: jest.fn().mockResolvedValue([]),
+  };
   const reconciliationService = {
     reconcileFromAlbaran: jest.fn(),
     markReceivedOnArrival: jest.fn().mockResolvedValue(undefined),
@@ -169,6 +172,26 @@ describe("AlbaranStatusService", () => {
       await expect(
         service.transitionStatus("alb-1", "t1", AlbaranStatus.CONFIRMADO),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it("no confirma si alguna «ud» está sin aclarar (caja o unidad suelta)", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(
+        buildAlbaran({
+          status: AlbaranStatus.REVISADO,
+          lines: [
+            { lineStatus: LineStatus.CONFIRMADO, matchedProductId: "p1" },
+          ],
+        }),
+      );
+      stockService.findLinesNeedingUnitBasis.mockResolvedValueOnce([
+        { id: "l1", description: "Garrafa AC Girasol 5L" },
+      ]);
+
+      await expect(
+        service.transitionStatus("alb-1", "t1", AlbaranStatus.CONFIRMADO),
+      ).rejects.toThrow(/indica qué es 1 ud.*Garrafa AC Girasol 5L/);
+      expect(prisma.albaran.updateMany).not.toHaveBeenCalled();
+      expect(stockService.processStockOnConfirmation).not.toHaveBeenCalled();
     });
 
     it("completes REVISADO -> CONFIRMADO, triggers stock processing and conciliación", async () => {

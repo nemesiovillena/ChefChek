@@ -18,6 +18,7 @@ describe("AlbaranesController", () => {
     createFromUpload: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
+    findOneWithPricePreview: jest.fn(),
     update: jest.fn(),
     updateStatus: jest.fn(),
     updateLine: jest.fn(),
@@ -184,10 +185,13 @@ describe("AlbaranesController", () => {
     expect(mockService.addLine).toHaveBeenCalledWith("alb-1", dto, "t1");
   });
 
-  it("findOne delegates", async () => {
-    mockService.findOne.mockResolvedValue({ id: "alb-1" });
+  it("findOne delegates (con la vista previa del precio por línea)", async () => {
+    mockService.findOneWithPricePreview.mockResolvedValue({ id: "alb-1" });
     await controller.findOne("alb-1", mockReq);
-    expect(mockService.findOne).toHaveBeenCalledWith("alb-1", "t1");
+    expect(mockService.findOneWithPricePreview).toHaveBeenCalledWith(
+      "alb-1",
+      "t1",
+    );
   });
 
   it("update delegates", async () => {

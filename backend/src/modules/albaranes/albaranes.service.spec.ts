@@ -57,6 +57,18 @@ describe("AlbaranesService", () => {
   const stockService = {
     processAddedLine: jest.fn().mockResolvedValue(undefined),
     applyQuantityCorrection: jest.fn().mockResolvedValue(undefined),
+    // La conversión a precio de formato tiene sus propios tests
+    // (stock-units.util.spec): aquí devuelve el coste tal cual.
+    formatPriceForLine: jest.fn(
+      async (
+        _tx: unknown,
+        _productId: string,
+        _supplierId: string | null,
+        _tenantId: string,
+        _line: unknown,
+        unitCost: number,
+      ) => unitCost,
+    ),
   };
   const supplierMatching = {
     matchSupplier: jest.fn(),
@@ -1505,6 +1517,8 @@ describe("AlbaranesService", () => {
           matchedProductId: "p1",
           matchStatus: "MATCH_ALTO",
           confidence: 1.0,
+          // Cambia de artículo: lo que era 1 ud se vuelve a deducir.
+          unitBasis: null,
         },
       });
       expect(lineMatching.rememberAlias).not.toHaveBeenCalled();
@@ -1593,6 +1607,7 @@ describe("AlbaranesService", () => {
           matchedProductId: null,
           matchStatus: "NUEVO",
           confidence: 0,
+          unitBasis: null,
           suggestedProductId: null,
           suggestionDismissed: true,
         },

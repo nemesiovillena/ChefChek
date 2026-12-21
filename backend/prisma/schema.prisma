@@ -266,6 +266,7 @@ model Product {
   recipeIngredients        RecipeIngredient[]
   stockMovements           StockMovement[]
   stocks                   Stock[]
+  shelves                  ProductShelf[]
   purchaseFormats          PurchaseFormat[]
   nutritionalInfo          NutritionalInfo?
   albaranLines             AlbaranLine[]               @relation("AlbaranLineMatchedProduct")
@@ -1031,6 +1032,7 @@ model Warehouse {
   movements   StockMovement[]
   stocks      Stock[]
   inventories Inventory[]
+  shelves     ProductShelf[]
   albaranes   Albaran[]
   lots        Lot[]
 
@@ -2441,9 +2443,10 @@ model Inventory {
   // antes de valorarse y en los abiertos.
   totalValue  Float?
 
-  warehouse Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
-  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  warehouse Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   items     InventoryItem[]
+  entries   InventoryCountEntry[]
 
   @@index([tenantId])
   @@index([warehouseId])
@@ -2475,6 +2478,47 @@ model InventoryItem {
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")
+}
+
+// Recuento de una persona en un inventario abierto. Lo que cuentan varias
+// personas del mismo artículo se suma: InventoryItem.actualQuantity es la
+// suma de sus entradas.
+model InventoryCountEntry {
+  id          String   @id @default(cuid())
+  tenantId    String
+  inventoryId String
+  productId   String
+  // RAW (sucio) o CLEAN (limpio), como InventoryItem.state
+  state       String   @default("RAW")
+  // Lo que se escribió: cajas del formato de compra y sueltas en unidad de
+  // referencia. null en las entradas creadas a partir de recuentos antiguos.
+  boxes       Float?
+  loose       Float?
+  // Total en unidad de referencia (boxes × tamaño del formato + loose)
+  quantity    Float
+  userId      String
+  createdAt   DateTime @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryId, productId, state])
+  @@map("inventory_count_entries")
+}
+
+// Balda de un artículo en un almacén. Cada almacén numera sus baldas desde 1.
+model ProductShelf {
+  id          String @id @default(cuid())
+  tenantId    String
+  productId   String
+  warehouseId String
+  shelf       Int
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, warehouseId])
+  @@index([tenantId, warehouseId])
+  @@map("product_shelves")
 }
 
 // Configuration por Tenant
@@ -2939,6 +2983,11 @@ model Albaran {
   @@map("albaranes")
 }
 
+enum LineUnitBasis {
+  FORMAT // la «ud» es el formato entero (la caja)
+  SINGLE // la «ud» es una unidad suelta del formato (la garrafa)
+}
+
 model AlbaranLine {
   id                  String          @id @default(cuid())
   albaranId           String
@@ -2964,6 +3013,10 @@ model AlbaranLine {
   suggestedProductId  String?
   suggestionDismissed Boolean         @default(false)
   lineOrder           Int             @default(0) // Posición en el documento origen; createdAt no sirve de desempate (mismo now() en creación anidada)
+  // Qué es una «ud» de esta línea cuando el artículo va en un formato de varias
+  // (caja 3 × 5 L) y el precio no aclara si es la caja o la garrafa: lo elige
+  // el usuario al revisar. Null = se deduce del precio.
+  unitBasis           LineUnitBasis?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -4775,6 +4828,33 @@ model ProductNameCaseBackup {
   backedUpAt DateTime @default(now())
 
   @@map("product_name_case_backups")
+}
+
+// Precio pactado de cada oferta tal como estaba antes de pasarlo de € por
+// formato a € por unidad de referencia (migración 20261221220000). Solo para
+// poder deshacerlo; la aplicación no lo lee.
+model AgreedPriceRefBackup {
+  offerId       String   @id
+  tenantId      String
+  agreedPrice   Float
+  unitSize      Float
+  purchasePrice Float?
+  backedUpAt    DateTime @default(now())
+
+  @@map("agreed_price_ref_backups")
+}
+
+// Desviaciones de precio pactado tal como estaban antes de pasarlas a € por
+// unidad de referencia (migración 20261221220000). Solo para poder deshacerlo.
+model PriceDeviationRefBackup {
+  deviationId   String   @id
+  tenantId      String
+  agreedPrice   Float
+  receivedPrice Float
+  unitSize      Float
+  backedUpAt    DateTime @default(now())
+
+  @@map("price_deviation_ref_backups")
 }
 
 // Filas de stock tal como estaban antes de asignarlas al almacén predeterminado

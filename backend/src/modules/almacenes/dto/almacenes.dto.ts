@@ -2,6 +2,7 @@ import {
   IsString,
   IsOptional,
   IsNumber,
+  IsInt,
   IsBoolean,
   IsArray,
   Min,
@@ -12,6 +13,7 @@ import {
   IsPositive,
   IsIn,
   ValidateNested,
+  Matches,
 } from "class-validator";
 import { Type } from "class-transformer";
 import {
@@ -171,22 +173,45 @@ export class CreateInventoryDto {
   notes?: string;
 }
 
-// Lo contado de un artículo; null lo borra del recuento
-export class InventoryCountDto {
+// Un recuento de una persona: cajas del formato de compra y/o sueltas en la
+// unidad de referencia. El total lo calcula el servidor.
+export class AddInventoryCountEntryDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  countedQuantity: number | null;
+  @Max(1_000_000)
+  boxes?: number;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  unit?: string;
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  loose?: number;
 
   /** Sucio (por defecto) o limpio. */
   @IsOptional()
   @IsIn(STOCK_STATES)
   state?: StockState;
+}
+
+// Código de barras del envase que se guarda en un artículo
+export class SetProductBarcodeDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  @Matches(/^[\x21-\x7E]+$/, {
+    message: "El código solo puede tener letras, números y signos",
+  })
+  barcode: string;
+}
+
+// Balda de un artículo en un almacén; null la quita
+export class SetProductShelfDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(999)
+  shelf: number | null;
 }
 
 // DTO para consulta de stock

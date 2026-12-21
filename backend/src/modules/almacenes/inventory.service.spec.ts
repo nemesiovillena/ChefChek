@@ -292,44 +292,115 @@ describe("InventoryService.complete con valor", () => {
   });
 });
 
-describe("InventoryService.setCount", () => {
-  const prismaFor = (product: any) =>
-    ({
+describe("InventoryService.findOne", () => {
+  it("ordena por balda del almacén y pone el nombre de quien contó", async () => {
+    const prisma: any = {
       inventory: {
-        findFirst: jest.fn(async () => ({ id: "inv", status: "PENDING" })),
+        findFirst: jest.fn(async () => ({
+          id: "inv",
+          tenantId: "t1",
+          warehouseId: "w-barra",
+          mode: "ADJUST",
+          status: "PENDING",
+          items: [{ productId: "cola", state: "RAW", actualQuantity: 36 }],
+          entries: [
+            {
+              id: "e1",
+              productId: "cola",
+              state: "RAW",
+              userId: "ana",
+              boxes: 1,
+              loose: 0,
+              quantity: 24,
+              createdAt: new Date(),
+            },
+            {
+              id: "e2",
+              productId: "cola",
+              state: "RAW",
+              userId: "luis",
+              boxes: null,
+              loose: 12,
+              quantity: 12,
+              createdAt: new Date(),
+            },
+          ],
+        })),
       },
-      product: { findFirst: jest.fn(async () => product) },
-      inventoryItem: { upsert: jest.fn(), deleteMany: jest.fn() },
-    }) as any;
-
-  it("guarda lo contado limpio aparte de lo sucio", async () => {
-    const prisma = prismaFor({ ...chipiron, referenceUnit: "kg" });
-    await new InventoryService(prisma).setCount("t1", "inv", "chipiron", {
-      countedQuantity: 8,
-      state: "CLEAN",
-    });
-    expect(prisma.inventoryItem.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          inventoryId_productId_state: {
-            inventoryId: "inv",
-            productId: "chipiron",
-            state: "CLEAN",
+      warehouse: {
+        findFirst: jest.fn(async () => ({ id: "w-barra", name: "Barra" })),
+      },
+      stock: {
+        findMany: jest.fn(async () => [
+          {
+            productId: "agua",
+            warehouseId: "w-barra",
+            state: "RAW",
+            quantity: 5,
           },
-        },
+          {
+            productId: "vino",
+            warehouseId: "w-barra",
+            state: "RAW",
+            quantity: 3,
+          },
+          {
+            productId: "cola",
+            warehouseId: "w-barra",
+            state: "RAW",
+            quantity: 30,
+          },
+        ]),
+      },
+      product: {
+        findMany: jest.fn(async () =>
+          ["agua", "cola", "vino"].map((id) => ({
+            id,
+            name: id,
+            referenceUnit: "ud",
+            purchaseFormat: "",
+            storedClean: false,
+            purchasePrice: 0,
+            unitSize: 1,
+            discountPercentage: 0,
+            wastePercentage: 0,
+          })),
+        ),
+      },
+      productShelf: {
+        findMany: jest.fn(async () => [
+          { productId: "vino", shelf: 1 },
+          { productId: "cola", shelf: 2 },
+        ]),
+      },
+      user: {
+        findMany: jest.fn(async () => [
+          { id: "ana", name: "Ana" },
+          { id: "luis", name: "Luis" },
+        ]),
+      },
+    };
+
+    const detail = await new InventoryService(prisma).findOne("t1", "inv");
+
+    expect(detail.lines.map((l) => [l.productId, l.shelf])).toEqual([
+      ["vino", 1],
+      ["cola", 2],
+      ["agua", null],
+    ]);
+    const cola = detail.lines.find((l) => l.productId === "cola")!;
+    expect(cola.counts[0].counted).toBe(36);
+    expect(cola.counts[0].entries.map((e) => [e.userName, e.quantity])).toEqual(
+      [
+        ["Ana", 24],
+        ["Luis", 12],
+      ],
+    );
+    expect(prisma.productShelf.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: "t1", warehouseId: "w-barra" },
       }),
     );
-  });
-
-  it("no deja contar limpio un artículo sin la marca", async () => {
-    const prisma = prismaFor({ ...chipiron, storedClean: false });
-    await expect(
-      new InventoryService(prisma).setCount("t1", "inv", "chipiron", {
-        countedQuantity: 8,
-        state: "CLEAN",
-      }),
-    ).rejects.toThrow("no está marcado «Puede guardarse limpio»");
-    expect(prisma.inventoryItem.upsert).not.toHaveBeenCalled();
   });
 });
 

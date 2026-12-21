@@ -30,13 +30,17 @@ import {
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
+import { InventoryCountEntryService } from "./inventory-count-entry.service";
+import { ProductBarcodeService } from "./product-barcode.service";
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
   CreateStockMovementDto,
   StockDto,
   CreateInventoryDto,
-  InventoryCountDto,
+  AddInventoryCountEntryDto,
+  SetProductShelfDto,
+  SetProductBarcodeDto,
   StockQueryDto,
   TransferStockDto,
   ConfirmStockUnitsDto,
@@ -52,6 +56,8 @@ export class AlmacenesController {
     private readonly warehousesService: WarehousesService,
     private readonly inventoryService: InventoryService,
     private readonly stockUnitReviewService: StockUnitReviewService,
+    private readonly countEntryService: InventoryCountEntryService,
+    private readonly barcodeService: ProductBarcodeService,
   ) {}
 
   // Revisión de unidades del stock (antes de las rutas con :id)
@@ -266,19 +272,77 @@ export class AlmacenesController {
     return await this.inventoryService.findOne(req.tenantId, inventoryId);
   }
 
-  @Put("inventarios/:id/recuento/:productId")
+  @Post("inventarios/:id/recuentos/:productId")
   @ApiOperation({
-    summary: "Apuntar lo contado de un artículo (null lo borra)",
+    summary:
+      "Apuntar un recuento de un artículo a nombre de quien cuenta; se suma a los demás",
   })
-  async setInventoryCount(
+  async addInventoryCountEntry(
     @Req() req: any,
     @Param("id") inventoryId: string,
     @Param("productId") productId: string,
-    @Body() dto: InventoryCountDto,
+    @Body() dto: AddInventoryCountEntryDto,
   ) {
-    return await this.inventoryService.setCount(
+    return await this.countEntryService.addEntry(
+      req.tenantId,
+      req.user?.id,
+      inventoryId,
+      productId,
+      dto,
+    );
+  }
+
+  @Delete("inventarios/:id/recuentos/:entryId")
+  @ApiOperation({ summary: "Borrar un recuento equivocado" })
+  async deleteInventoryCountEntry(
+    @Req() req: any,
+    @Param("id") inventoryId: string,
+    @Param("entryId") entryId: string,
+  ) {
+    return await this.countEntryService.deleteEntry(
       req.tenantId,
       inventoryId,
+      entryId,
+    );
+  }
+
+  @Get("codigo/:code")
+  @ApiOperation({
+    summary: "Artículos con ese código de barras (para encontrarlos al contar)",
+  })
+  async findProductsByBarcode(@Req() req: any, @Param("code") code: string) {
+    return await this.barcodeService.findByBarcode(req.tenantId, code);
+  }
+
+  @Put("articulos/:productId/codigo")
+  @ApiOperation({
+    summary: "Guardar el código de barras del envase en un artículo",
+  })
+  async setProductBarcode(
+    @Req() req: any,
+    @Param("productId") productId: string,
+    @Body() dto: SetProductBarcodeDto,
+  ) {
+    return await this.barcodeService.setBarcode(
+      req.tenantId,
+      productId,
+      dto.barcode,
+    );
+  }
+
+  @Put(":warehouseId/baldas/:productId")
+  @ApiOperation({
+    summary: "Poner o quitar la balda de un artículo en un almacén",
+  })
+  async setProductShelf(
+    @Req() req: any,
+    @Param("warehouseId") warehouseId: string,
+    @Param("productId") productId: string,
+    @Body() dto: SetProductShelfDto,
+  ) {
+    return await this.countEntryService.setShelf(
+      req.tenantId,
+      warehouseId,
       productId,
       dto,
     );

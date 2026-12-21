@@ -1,5 +1,5 @@
 import type { Albaran, AlbaranLine } from '@/lib/api-albaran';
-import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
+import { linePriceChange } from '@/lib/albaran-line-price-change';
 import { referencePriceChanged } from '@/hooks/use-products';
 
 /**
@@ -31,7 +31,7 @@ export interface AlbaranConfirmSummary {
 
 /**
  * Lo que va a pasar al confirmar el albarán, con la misma cuenta de precio que
- * la columna «Variación» de las líneas (precio efectivo frente al de la ficha).
+ * la columna «Variación» de las líneas (precio por formato frente al de la ficha).
  */
 export function buildAlbaranConfirmSummary(albaran: Albaran, lines: AlbaranLine[]): AlbaranConfirmSummary {
   const confirmed = lines.filter((l) => l.lineStatus === 'CONFIRMADO');
@@ -43,16 +43,10 @@ export function buildAlbaranConfirmSummary(albaran: Albaran, lines: AlbaranLine[
       newProducts.push(line.description);
       continue;
     }
-    const previous = line.matchedProduct.purchasePrice;
-    const next = resolveAlbaranLineCost({
-      applyDiscountToCost: !!albaran.applyDiscountToCost,
-      quantity: Number(line.quantity),
-      unitPrice: line.unitPrice,
-      totalPrice: line.totalPrice,
-      discountPercentage: line.matchedProduct.discountPercentage,
-    });
     // Regalo o abono: no cambia el precio. Sin precio previo no hay variación.
-    if (next <= 0 || !previous || previous <= 0) continue;
+    const change = linePriceChange(albaran, line);
+    if (!change || !change.previous || change.previous <= 0) continue;
+    const { previous, next } = change;
     if (!referencePriceChanged(previous, next)) continue;
     priceChanges.push({
       name: line.matchedProduct.name,

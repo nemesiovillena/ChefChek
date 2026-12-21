@@ -1,0 +1,291 @@
+'use client';
+
+import { useState } from 'react';
+import { Loader2, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useConfirm } from '@/contexts/confirm.context';
+import { useNotification } from '@/components/notification-system';
+import { resolveErrorMessage } from '@/hooks/use-api';
+import { useInventory, type InventoryCountEntry, type InventoryLine } from '@/hooks/use-inventory';
+import { formatQuantity } from '@/lib/utils';
+import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
+import {
+  boxesLabel,
+  detectUnitMixup,
+  entryBreakdown,
+  formatPlural,
+  looseLabel,
+  quantityText,
+  unitWords,
+} from '@/lib/inventory-count-units';
+
+const fieldClass =
+  'mt-1 min-h-[44px] w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base';
+
+/** Texto del campo → número; null si está vacío, undefined si no es válido. */
+const parseQty = (raw: string) => {
+  const t = raw.trim().replace(',', '.');
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+interface Props {
+  inventoryId: string;
+  warehouseId: string;
+  warehouseName: string;
+  line: InventoryLine;
+  onClose: () => void;
+}
+
+/**
+ * Contar un artículo: cajas y sueltas en campos separados, con el total a la
+ * vista antes de apuntarlo. Cada recuento queda a nombre de quien cuenta y se
+ * suma a los de los demás; aquí se ven y se puede borrar uno equivocado.
+ * También se pone la balda del artículo en este almacén.
+ */
+export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose }: Props) {
+  const { addEntry, deleteEntry, setShelf } = useInventory(inventoryId);
+  const confirm = useConfirm();
+  const addNotification = useNotification();
+  const [state, setState] = useState<StockState>(line.counts[0].state);
+  const [boxesRaw, setBoxesRaw] = useState('');
+  const [looseRaw, setLooseRaw] = useState('');
+  const [shelfRaw, setShelfRaw] = useState(line.shelf === null ? '' : String(line.shelf));
+
+  const unit = line.unit || 'ud';
+  const split = line.counts.length > 1;
+  const withBoxes = line.formatSize > 1 && !!line.purchaseFormat;
+  const count = line.counts.find((c) => c.state === state) ?? line.counts[0];
+
+  const boxes = parseQty(boxesRaw);
+  const loose = parseQty(looseRaw);
+  const invalid = boxes === undefined || loose === undefined;
+  const empty = boxes === null && loose === null;
+  const total = invalid ? null : (boxes ?? 0) * line.formatSize + (loose ?? 0);
+  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'quantity'>) =>
+    entryBreakdown(e, unit, line.purchaseFormat);
+
+  /** Si lo escrito parece de la otra unidad, pregunta antes de apuntarlo. */
+  const confirmUnits = async () => {
+    if (invalid) return false;
+    const mixup = detectUnitMixup({
+      boxes,
+      loose,
+      // Sin campo de cajas no hay confusión posible.
+      formatSize: withBoxes ? line.formatSize : 1,
+      already: count.counted ?? 0,
+      system: count.systemQuantity,
+    });
+    if (!mixup) return true;
+    const boxesName = formatPlural(line.purchaseFormat).toLowerCase();
+    const inBoxes = formatQuantity(count.systemQuantity / line.formatSize);
+    const typed = breakdown({ boxes, loose, quantity: total ?? 0 });
+    return confirm({
+      title: `¿Son ${boxesName} o sueltas?`,
+      description:
+        `Figuran ${quantityText(count.systemQuantity, unit)} (${inBoxes} ${boxesName}). ` +
+        (mixup === 'boxes-as-units'
+          ? `Has escrito ${typed} ${unitWords(unit).feminine ? 'sueltas' : 'sueltos'}. Si has contado ${boxesName}, corrígelo y escríbelo en el campo de ${boxesName}.`
+          : `Has escrito ${typed}, que son ${quantityText(total ?? 0, unit)}. Si has contado sueltas, corrígelo.`),
+      confirmText: `Sí, son ${typed}`,
+      cancelText: 'Corregir',
+      variant: 'warning',
+    });
+  };
+
+  const submit = async () => {
+    if (invalid || empty || addEntry.isPending) return;
+    if (!(await confirmUnits())) return;
+    try {
+      await addEntry.mutateAsync({
+        productId: line.productId,
+        state,
+        boxes: boxes ?? undefined,
+        loose: loose ?? undefined,
+      });
+      addNotification({
+        type: 'success',
+        title: 'Recuento apuntado',
+        message: `${line.productName}: ${quantityText(total ?? 0, unit)}.`,
+      });
+      onClose();
+    } catch (err) {
+      addNotification({ type: 'error', title: 'No se apuntó el recuento', message: resolveErrorMessage(err, '') });
+    }
+  };
+
+  const removeEntry = async (entry: InventoryCountEntry) => {
+    const ok = await confirm({
+      title: 'Borrar recuento',
+      description: `Se borra el recuento de ${entry.userName} (${breakdown(entry)}). El total pasa a la suma de los demás.`,
+      confirmText: 'Borrar',
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    try {
+      await deleteEntry.mutateAsync(entry.id);
+    } catch (err) {
+      addNotification({ type: 'error', title: 'No se borró el recuento', message: resolveErrorMessage(err, '') });
+    }
+  };
+
+  const saveShelf = async () => {
+    const t = shelfRaw.trim();
+    const shelf = t === '' ? null : Number(t);
+    if (shelf !== null && (!Number.isInteger(shelf) || shelf < 1 || shelf > 999)) {
+      addNotification({ type: 'error', title: 'Balda no válida', message: 'Escribe un número del 1 al 999.' });
+      return;
+    }
+    if (shelf === line.shelf) return;
+    try {
+      await setShelf.mutateAsync({ warehouseId, productId: line.productId, shelf });
+    } catch (err) {
+      addNotification({ type: 'error', title: 'No se guardó la balda', message: resolveErrorMessage(err, '') });
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="pr-8">{line.productName}</DialogTitle>
+          <DialogDescription>
+            {warehouseName} · figuran {quantityText(count.systemQuantity, unit)}
+            {split && ` ${STOCK_STATE_LABEL[state].toLowerCase()}`}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {split && (
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sucio o limpio">
+              {line.counts.map((c) => (
+                <button
+                  key={c.state}
+                  type="button"
+                  role="radio"
+                  aria-checked={state === c.state}
+                  onClick={() => setState(c.state)}
+                  className={`min-h-[44px] cursor-pointer rounded-lg border text-sm font-semibold ${
+                    state === c.state
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-[var(--outline-variant)] hover:bg-[var(--surface-container-high)]'
+                  }`}
+                >
+                  {STOCK_STATE_LABEL[c.state]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className={withBoxes ? 'grid grid-cols-2 gap-3' : ''}>
+            {withBoxes && (
+              <label className="block text-sm">
+                <span className="text-[var(--on-surface-variant)]">
+                  {boxesLabel(line.purchaseFormat, line.formatSize, unit)}
+                </span>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={boxesRaw}
+                  onChange={(e) => setBoxesRaw(e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+            )}
+            <label className="block text-sm">
+              <span className="text-[var(--on-surface-variant)]">
+                {looseLabel(unit, withBoxes)}
+              </span>
+              <input
+                autoFocus={!withBoxes}
+                inputMode="decimal"
+                value={looseRaw}
+                onChange={(e) => setLooseRaw(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+                className={fieldClass}
+              />
+            </label>
+          </div>
+
+          <p className="text-sm" aria-live="polite">
+            {invalid ? (
+              <span className="text-error">Escribe solo números.</span>
+            ) : empty ? (
+              <span className="text-[var(--on-surface-variant)]">Escribe lo que has contado.</span>
+            ) : (
+              <>
+                Apuntas <strong className="text-lg tabular-nums">{quantityText(total ?? 0, unit)}</strong>
+                {count.entries.length > 0 && (
+                  <span className="text-[var(--on-surface-variant)]">
+                    {' '}
+                    · total con los demás {quantityText((count.counted ?? 0) + (total ?? 0), unit)}
+                  </span>
+                )}
+              </>
+            )}
+          </p>
+
+          {count.entries.length > 0 && (
+            <div>
+              <p className="mb-1 text-sm text-[var(--on-surface-variant)]">Ya contado</p>
+              <ul className="divide-y divide-[var(--outline-variant)] rounded-lg border border-[var(--outline-variant)]">
+                {count.entries.map((e) => (
+                  <li key={e.id} className="flex items-center justify-between gap-2 py-1 pl-3 pr-1 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-medium">{e.userName}</span>{' '}
+                      <span className="tabular-nums">{breakdown(e)}</span>{' '}
+                      <span className="text-xs text-[var(--on-surface-variant)]">{timeOf(e.createdAt)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeEntry(e)}
+                      disabled={deleteEntry.isPending}
+                      aria-label={`Borrar el recuento de ${e.userName}`}
+                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)] hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 aria-hidden className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-[var(--on-surface-variant)]">Balda en {warehouseName}</span>
+            <input
+              inputMode="numeric"
+              value={shelfRaw}
+              onChange={(e) => setShelfRaw(e.target.value)}
+              onBlur={saveShelf}
+              placeholder="Sin balda"
+              className="min-h-[44px] w-28 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-right text-base"
+            />
+          </label>
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={addEntry.isPending}>
+            Cerrar
+          </Button>
+          <Button onClick={submit} disabled={invalid || empty || addEntry.isPending}>
+            {addEntry.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Apuntar recuento
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

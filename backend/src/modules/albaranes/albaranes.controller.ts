@@ -350,7 +350,7 @@ export class AlbaranesController {
   @ApiResponse({ status: 200, description: "Detalle del albarán" })
   async findOne(@Param("id") id: string, @Req() req: any) {
     const tenantId = req.user?.tenantId;
-    return this.albaranesService.findOne(id, tenantId);
+    return this.albaranesService.findOneWithPricePreview(id, tenantId);
   }
 
   @Put(":id")
