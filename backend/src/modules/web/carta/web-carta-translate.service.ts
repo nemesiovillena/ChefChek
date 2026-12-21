@@ -98,6 +98,9 @@ export class WebCartaTranslateService {
     );
     const incoming = result.get(dishId);
     if (!incoming) {
+      this.logger.warn(
+        `La IA no devolvió traducción para el plato ${dishId}; queda el texto principal.`,
+      );
       return;
     }
     const merged = mergeTranslations(
