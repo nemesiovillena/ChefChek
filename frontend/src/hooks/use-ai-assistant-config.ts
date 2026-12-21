@@ -15,12 +15,20 @@ export interface AiAssistantConfig {
   hasApiKey: boolean;
   /** Proveedor, modelo y clave presentes: se puede llamar a la IA. */
   isReady: boolean;
+  /** Modelo de respaldo: se usa si el principal falla. */
+  fallbackProvider: AiAssistantProvider | null;
+  fallbackModel: string | null;
+  hasFallbackApiKey: boolean;
 }
 
 export interface AiAssistantConfigInput {
   provider?: AiAssistantProvider;
   model?: string;
   apiKey?: string; // omitir para conservar la key guardada
+  fallbackProvider?: AiAssistantProvider;
+  fallbackModel?: string;
+  fallbackApiKey?: string; // omitir para conservar la key de respaldo guardada
+  clearFallback?: boolean; // quitar el modelo de respaldo
 }
 
 const AI_ASSISTANT_CONFIG_KEY = ['ai-assistant-config'];

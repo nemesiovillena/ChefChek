@@ -21,6 +21,7 @@ const PROVIDER_LABELS: Record<AiAssistantProvider, string> = {
   gemini: 'Gemini',
   anthropic: 'Anthropic',
   opencode: 'OpenCode Zen',
+  openrouter: 'OpenRouter',
 };
 
 /** Proveedor del almacén «Claves API» que corresponde a cada proveedor del asistente. */
@@ -46,6 +47,8 @@ export function AiAssistantConfigSection() {
     provider: 'openai' as AiAssistantProvider,
     model: '',
   });
+  /** Modelo de respaldo ('' = ninguno). Se usa si el principal falla. */
+  const [fallbackModelId, setFallbackModelId] = useState('');
 
   // Re-render en vivo cuando cambien las keys en «Claves API» (misma pestaña u otra).
   useSyncExternalStore(subscribeToApiKeyChanges, getApiKeyPresenceSnapshot, () => '');
@@ -72,6 +75,7 @@ export function AiAssistantConfigSection() {
       model = DEFAULT_MODEL_ID;
     }
     setForm({ provider, model });
+    setFallbackModelId(config?.fallbackModel ?? '');
     setEditing(true);
   };
 
@@ -85,10 +89,19 @@ export function AiAssistantConfigSection() {
       // dispositivo), igual que al elegir el motor de extracción OCR. Vacía
       // (= proveedor visible solo por key de servidor) → conservar la guardada.
       const apiKey = getApiKey(KEY_STORE_PROVIDER[form.provider]);
+      const fallback = AI_MODELS.find((m) => m.id === fallbackModelId);
+      const fallbackKey = fallback ? getApiKey(KEY_STORE_PROVIDER[fallback.provider]) : '';
       await saveMut.mutateAsync({
         provider: form.provider,
         model: form.model.trim(),
         apiKey: apiKey || undefined,
+        ...(fallback
+          ? {
+              fallbackProvider: fallback.provider,
+              fallbackModel: fallback.id,
+              fallbackApiKey: fallbackKey || undefined,
+            }
+          : { clearFallback: Boolean(config?.fallbackModel) }),
       });
       setEditing(false);
       addNotification({
@@ -130,6 +143,10 @@ export function AiAssistantConfigSection() {
           {config?.provider ? (
             <p className="text-sm text-[var(--on-surface)]">
               {config.model ? aiModelName(config.model) : PROVIDER_LABELS[config.provider]}
+              {(() => {
+                const cost = AI_MODELS.find((m) => m.id === config.model)?.cost;
+                return cost ? <span className="text-[var(--on-surface-variant)]"> ({cost}/llamada)</span> : null;
+              })()}
               {' · '}
               {keyReady(config.provider) ? (
                 <span className="inline-flex items-center gap-1 font-medium text-green-600">
@@ -144,6 +161,12 @@ export function AiAssistantConfigSection() {
           ) : (
             <p className="text-sm italic text-[var(--on-surface-variant)]">
               Sin configurar: el asistente todavía no puede responder preguntas.
+            </p>
+          )}
+          {config?.fallbackModel && (
+            <p className="w-full text-xs text-[var(--on-surface-variant)]">
+              Respaldo: {aiModelName(config.fallbackModel)}
+              {config.hasFallbackApiKey ? '' : ' · sin clave guardada en el servidor'}
             </p>
           )}
           <button
@@ -192,6 +215,31 @@ export function AiAssistantConfigSection() {
           <p className="text-[11px] text-[var(--on-surface-variant)]">
             Los modelos atenuados necesitan la clave de su proveedor en «Claves de IA».
           </p>
+
+          {/* Respaldo: si el modelo principal falla, el asistente reintenta con este. */}
+          <div className="space-y-1">
+            <label htmlFor="ai-fallback-model" className="block text-sm font-medium text-[var(--on-surface)]">
+              Modelo de respaldo (opcional)
+            </label>
+            <select
+              id="ai-fallback-model"
+              value={fallbackModelId}
+              onChange={(e) => setFallbackModelId(e.target.value)}
+              className="w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-sm text-[var(--on-surface)]"
+            >
+              <option value="">Ninguno</option>
+              {AI_MODELS.filter((m) => m.id !== form.model).map((m) => (
+                <option key={m.id} value={m.id} disabled={!keyReady(m.provider)}>
+                  {PROVIDER_LABELS[m.provider]}: {m.name} ({m.cost}/llamada)
+                  {keyReady(m.provider) ? '' : ' · sin clave'}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-[var(--on-surface-variant)]">
+              Si el modelo principal falla (saturación, clave o modelo retirado), el asistente
+              reintenta una vez con este. Necesita su propia clave en «Claves de IA».
+            </p>
+          </div>
 
           {/* Descripción del modelo elegido + aviso de key (igual que el motor OCR) */}
           <p className="text-xs text-[var(--on-surface-variant)]">

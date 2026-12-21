@@ -8,7 +8,19 @@ import {
   AiAssistantConfigDto,
   AiAssistantConfigPublic,
   AiAssistantConfigResolved,
+  AiAssistantProvider,
+  AiAssistantTarget,
 } from "./dto/ai-assistant-config.dto";
+
+/** Valores crudos guardados (las keys siguen cifradas). */
+interface StoredValues {
+  provider?: string;
+  model?: string;
+  apiKey?: string;
+  fallbackProvider?: string;
+  fallbackModel?: string;
+  fallbackApiKey?: string;
+}
 
 /**
  * Configuración del proveedor IA del asistente "Chefchek", por tenant.
@@ -20,6 +32,15 @@ const ASSISTANT_CATEGORY = "ASSISTANT";
 const KEY_PROVIDER = "assistant.provider";
 const KEY_MODEL = "assistant.model";
 const KEY_API_KEY = "assistant.api_key";
+const KEY_FALLBACK_PROVIDER = "assistant.fallback_provider";
+const KEY_FALLBACK_MODEL = "assistant.fallback_model";
+const KEY_FALLBACK_API_KEY = "assistant.fallback_api_key";
+const FALLBACK_KEYS = [
+  KEY_FALLBACK_PROVIDER,
+  KEY_FALLBACK_MODEL,
+  KEY_FALLBACK_API_KEY,
+];
+const ALL_KEYS = [KEY_PROVIDER, KEY_MODEL, KEY_API_KEY, ...FALLBACK_KEYS];
 const SALT = "chefchek-assistant";
 
 @Injectable()
@@ -33,6 +54,11 @@ export class AiAssistantConfigService {
       model: v.model ?? null,
       hasApiKey: Boolean(v.apiKey),
       isReady: Boolean(v.provider && v.model && v.apiKey),
+      fallbackProvider:
+        (v.fallbackProvider as AiAssistantConfigPublic["fallbackProvider"]) ??
+        null,
+      fallbackModel: v.fallbackModel ?? null,
+      hasFallbackApiKey: Boolean(v.fallbackApiKey),
     };
   }
 
@@ -41,6 +67,11 @@ export class AiAssistantConfigService {
     dto: AiAssistantConfigDto,
     userId: string,
   ): Promise<AiAssistantConfigPublic> {
+    if (dto.clearFallback) {
+      await this.prisma.configuration.deleteMany({
+        where: { tenantId, key: { in: FALLBACK_KEYS } },
+      });
+    }
     const entries: Array<[string, string, string]> = [];
     if (dto.provider !== undefined) {
       entries.push([
@@ -58,6 +89,28 @@ export class AiAssistantConfigService {
         KEY_API_KEY,
         encryptSecret(dto.apiKey, SALT),
         "API key del proveedor IA del asistente (cifrada)",
+      ]);
+    }
+    // Respaldo: mismo criterio (omitido = conservar). Quitarlo va por clearFallback.
+    if (!dto.clearFallback && dto.fallbackProvider !== undefined) {
+      entries.push([
+        KEY_FALLBACK_PROVIDER,
+        dto.fallbackProvider,
+        "Proveedor IA de respaldo del asistente Chefchek",
+      ]);
+    }
+    if (!dto.clearFallback && dto.fallbackModel !== undefined) {
+      entries.push([
+        KEY_FALLBACK_MODEL,
+        dto.fallbackModel,
+        "Modelo IA de respaldo del asistente Chefchek",
+      ]);
+    }
+    if (!dto.clearFallback && dto.fallbackApiKey) {
+      entries.push([
+        KEY_FALLBACK_API_KEY,
+        encryptSecret(dto.fallbackApiKey, SALT),
+        "API key del proveedor IA de respaldo del asistente (cifrada)",
       ]);
     }
 
@@ -95,24 +148,48 @@ export class AiAssistantConfigService {
     if (!v.provider || !v.model || !v.apiKey) {
       return null;
     }
-    return {
-      provider: v.provider as AiAssistantConfigResolved["provider"],
+    const primary = {
+      provider: v.provider as AiAssistantProvider,
       model: v.model,
       apiKey: decryptSecret(v.apiKey, SALT),
     };
+    const fallback = this.resolveFallback(v, primary);
+    return fallback ? { ...primary, fallback } : primary;
   }
 
-  private async readValues(
-    tenantId: string,
-  ): Promise<{ provider?: string; model?: string; apiKey?: string }> {
+  /** Respaldo completo y distinto del principal; si no, undefined. */
+  private resolveFallback(
+    v: StoredValues,
+    primary: AiAssistantTarget,
+  ): AiAssistantTarget | undefined {
+    if (!v.fallbackProvider || !v.fallbackModel || !v.fallbackApiKey) {
+      return undefined;
+    }
+    if (
+      v.fallbackProvider === primary.provider &&
+      v.fallbackModel === primary.model
+    ) {
+      return undefined;
+    }
+    return {
+      provider: v.fallbackProvider as AiAssistantProvider,
+      model: v.fallbackModel,
+      apiKey: decryptSecret(v.fallbackApiKey, SALT),
+    };
+  }
+
+  private async readValues(tenantId: string): Promise<StoredValues> {
     const rows = await this.prisma.configuration.findMany({
-      where: { tenantId, key: { in: [KEY_PROVIDER, KEY_MODEL, KEY_API_KEY] } },
+      where: { tenantId, key: { in: ALL_KEYS } },
     });
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     return {
       provider: byKey[KEY_PROVIDER],
       model: byKey[KEY_MODEL],
       apiKey: byKey[KEY_API_KEY],
+      fallbackProvider: byKey[KEY_FALLBACK_PROVIDER],
+      fallbackModel: byKey[KEY_FALLBACK_MODEL],
+      fallbackApiKey: byKey[KEY_FALLBACK_API_KEY],
     };
   }
 }

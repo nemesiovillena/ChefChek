@@ -79,6 +79,7 @@ export const ASSISTANT_KEY_STORE_PROVIDER: Record<string, string> = {
   gemini: 'google',
   anthropic: 'anthropic',
   opencode: 'opencode',
+  openrouter: 'openrouter',
 };
 
 const STORAGE_KEY_PREFIX = 'ai_api_key_';

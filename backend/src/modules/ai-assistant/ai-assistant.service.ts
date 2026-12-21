@@ -11,6 +11,7 @@ import { OpenAiProviderAdapter } from "./providers/openai-provider.adapter";
 import { GeminiProviderAdapter } from "./providers/gemini-provider.adapter";
 import { AnthropicProviderAdapter } from "./providers/anthropic-provider.adapter";
 import { OpenCodeProviderAdapter } from "./providers/opencode-provider.adapter";
+import { OpenRouterProviderAdapter } from "./providers/openrouter-provider.adapter";
 import {
   ChatMessage,
   ProviderAdapter,
@@ -18,6 +19,7 @@ import {
 import { AiAssistantProvider } from "./config/dto/ai-assistant-config.dto";
 import { AssistantAction, extractAssistantAction } from "./assistant-actions";
 import { toUserFacingProviderError } from "./provider-error-message.util";
+import { chatWithFallback } from "./chat-with-fallback.util";
 import { RoleAccessService } from "../role-access/role-access.service";
 import { ModulesService } from "../modules/modules.service";
 import { canSeeSales } from "../gestion/gestion-roles";
@@ -79,8 +81,9 @@ export class AiAssistantService {
     gemini: GeminiProviderAdapter,
     anthropic: AnthropicProviderAdapter,
     opencode: OpenCodeProviderAdapter,
+    openrouter: OpenRouterProviderAdapter,
   ) {
-    this.adapters = { openai, gemini, anthropic, opencode };
+    this.adapters = { openai, gemini, anthropic, opencode, openrouter };
   }
 
   async ask(
@@ -152,7 +155,6 @@ export class AiAssistantService {
       ),
     ];
 
-    const adapter = this.adapters[config.provider];
     const toolSchemas = this.toolRegistry.getToolSchemas({
       canViewCosts,
       canViewSales,
@@ -168,11 +170,13 @@ export class AiAssistantService {
     while (turns < MAX_TOOL_TURNS) {
       let result;
       try {
-        result = await adapter.chat(
-          config.apiKey,
-          config.model,
+        // Si el principal falla y hay respaldo configurado, se reintenta con él.
+        result = await chatWithFallback(
+          this.adapters,
+          config,
           messages,
           toolSchemas,
+          this.logger,
         );
       } catch (e: any) {
         // Nunca reenviar el error crudo del proveedor al usuario (podría filtrar

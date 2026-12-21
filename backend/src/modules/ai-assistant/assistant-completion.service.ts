@@ -8,6 +8,7 @@ import { OpenAiProviderAdapter } from "./providers/openai-provider.adapter";
 import { GeminiProviderAdapter } from "./providers/gemini-provider.adapter";
 import { AnthropicProviderAdapter } from "./providers/anthropic-provider.adapter";
 import { OpenCodeProviderAdapter } from "./providers/opencode-provider.adapter";
+import { OpenRouterProviderAdapter } from "./providers/openrouter-provider.adapter";
 import {
   ChatMessage,
   ChatOptions,
@@ -38,8 +39,9 @@ export class AssistantCompletionService {
     gemini: GeminiProviderAdapter,
     anthropic: AnthropicProviderAdapter,
     opencode: OpenCodeProviderAdapter,
+    openrouter: OpenRouterProviderAdapter,
   ) {
-    this.adapters = { openai, gemini, anthropic, opencode };
+    this.adapters = { openai, gemini, anthropic, opencode, openrouter };
   }
 
   /** Lanza 400 con un mensaje accionable si falta proveedor, modelo o clave. */
