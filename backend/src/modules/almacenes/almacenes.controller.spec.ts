@@ -3,6 +3,7 @@ import { AlmacenesController } from "./almacenes.controller";
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
+import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { AuthGuard } from "../../guards/auth.guard";
 import { SectionAccessGuard } from "../../guards/section-access.guard";
 import { TenantGuard } from "../../guards/tenant.guard";
@@ -39,6 +40,7 @@ describe("AlmacenesController", () => {
         { provide: WarehousesService, useValue: mockWarehousesService },
         { provide: InventoryService, useValue: {} },
         { provide: StockUnitReviewService, useValue: {} },
+        { provide: InventoryCountEntryService, useValue: {} },
       ],
     })
       .overrideGuard(AuthGuard)

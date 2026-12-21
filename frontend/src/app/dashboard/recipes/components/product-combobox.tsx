@@ -27,6 +27,9 @@ export interface ComboboxProduct {
   wastePercentage?: number;
   /** «Puede guardarse limpio»: su stock puede ser sucio o limpio. */
   storedClean?: boolean;
+  /** Formato de compra y unidades de referencia que trae (contar en cajas). */
+  purchaseFormat?: string;
+  unitSize?: number;
 }
 
 interface ProductComboboxProps {
@@ -102,6 +105,8 @@ export default function ProductCombobox({
                         allergens: product.allergens,
                         wastePercentage: product.wastePercentage,
                         storedClean: product.storedClean,
+                        purchaseFormat: product.purchaseFormat,
+                        unitSize: product.unitSize,
                       });
                       setOpen(false);
                     }}

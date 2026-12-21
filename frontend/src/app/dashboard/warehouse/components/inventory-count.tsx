@@ -1,37 +1,78 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Loader2, Search } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { ArrowLeft, Loader2, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
 import { MODE_LABEL, useInventory, type InventoryLine } from '@/hooks/use-inventory';
 import { formatEuro } from '@/lib/utils';
-import type { StockState } from '@/lib/stock-state';
-import ProductCombobox from '@/app/dashboard/recipes/components/product-combobox';
-import InventoryCountLine from './inventory-count-line';
+import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
+import { InventoryCountCard } from './inventory-count-card';
+import { InventoryCountDialog } from './inventory-count-dialog';
 
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
 
+/** Línea vacía para un artículo que no salía en la lista (a 0 en el sistema). */
+const extraLine = (p: ComboboxProduct): InventoryLine => ({
+  productId: p.id,
+  productName: p.name,
+  unit: p.referenceUnit ?? '',
+  purchaseFormat: p.purchaseFormat ?? '',
+  formatSize: p.unitSize && p.unitSize > 0 ? p.unitSize : 1,
+  wastePercentage: p.wastePercentage ?? 0,
+  shelf: null,
+  // El precio llega del servidor al apuntar el primer recuento.
+  counts: (p.storedClean ? (['RAW', 'CLEAN'] as const) : (['RAW'] as const)).map((state) => ({
+    state,
+    unitCost: null,
+    systemQuantity: 0,
+    sourceQuantity: 0,
+    counted: null,
+    difference: null,
+    value: null,
+    entries: [],
+  })),
+});
+
+/** Agrupa por balda, en el orden en que llegan (ya vienen ordenadas por balda). */
+function groupByShelf(lines: InventoryLine[]) {
+  const groups: { shelf: number | null; lines: InventoryLine[] }[] = [];
+  for (const line of lines) {
+    const last = groups[groups.length - 1];
+    if (last && last.shelf === line.shelf) last.lines.push(line);
+    else groups.push({ shelf: line.shelf, lines: [line] });
+  }
+  return groups;
+}
+
 /**
- * Recuento de un inventario: una fila por artículo con lo que figura, un
- * campo para lo contado (sucio y limpio por separado) y su valor. Se guarda
- * al salir del campo. Al cerrar se aplica todo de una vez (ajuste o reparto
- * desde General) y el valor queda fijo.
+ * Recuento de un inventario, con el aspecto del contador de platos: tarjetas
+ * agrupadas por balda del almacén. Varias personas cuentan a la vez, cada una
+ * desde su móvil; sus recuentos se suman. Al cerrar se aplica todo de una vez
+ * (ajuste o reparto desde General) y el valor queda fijo.
  */
 export default function InventoryCount({ inventoryId, onBack }: { inventoryId: string; onBack: () => void }) {
-  const { inventory, isLoading, setCount, complete, discard } = useInventory(inventoryId);
+  const { inventory, isLoading, isError, refetch, complete, discard } = useInventory(inventoryId);
   const confirm = useConfirm();
   const addNotification = useNotification();
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [extra, setExtra] = useState<InventoryLine[]>([]);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [countingId, setCountingId] = useState<string | null>(null);
 
+  if (isError && !inventory) {
+    return (
+      <div className="space-y-3 py-12 text-center">
+        <p className="text-sm text-[var(--on-surface-variant)]">No se pudo cargar el inventario.</p>
+        <Button variant="outline" onClick={() => refetch()} className="min-h-[44px]">
+          Volver a intentarlo
+        </Button>
+      </div>
+    );
+  }
   if (isLoading || !inventory) {
     return (
       <div className="flex justify-center py-12">
@@ -51,22 +92,9 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       (!term || l.productName.toLowerCase().includes(term)) &&
       (open ? !onlyPending || !isCounted(l) : isCounted(l)),
   );
-
-  const save = async (line: InventoryLine, state: StockState, quantity: number | null) => {
-    setSavingKey(`${line.productId}:${state}`);
-    try {
-      await setCount.mutateAsync({
-        productId: line.productId,
-        state,
-        countedQuantity: quantity,
-        unit: line.unit || undefined,
-      });
-    } catch (err) {
-      addNotification({ type: 'error', title: 'No se guardó el recuento', message: resolveErrorMessage(err, '') });
-    } finally {
-      setSavingKey(null);
-    }
-  };
+  const groups = groupByShelf(lines);
+  // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
+  const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
 
   const handleComplete = async () => {
     const ok = await confirm({
@@ -100,7 +128,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const handleDiscard = async () => {
     const ok = await confirm({
       title: 'Descartar inventario',
-      description: 'Se borra el recuento hecho hasta ahora. El stock no cambia.',
+      description: 'Se borra el recuento de todos hasta ahora. El stock no cambia.',
       confirmText: 'Descartar',
       variant: 'destructive',
     });
@@ -111,25 +139,29 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onBack} className="flex items-center gap-2 text-sm text-text-muted">
-        <ArrowLeft className="h-4 w-4" /> Inventarios
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]"
+      >
+        <ArrowLeft aria-hidden className="h-4 w-4" /> Inventarios
       </button>
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-bold">{inventory.name}</h2>
           <Badge variant={open ? 'default' : 'secondary'}>{open ? 'Abierto' : 'Cerrado'}</Badge>
         </div>
-        <p className="mt-1 text-sm text-text-muted">
+        <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
           {MODE_LABEL[inventory.mode]}
           {distribute ? ` · de ${sourceName} a ${inventory.warehouse.name}` : ` · ${inventory.warehouse.name}`}
         </p>
       </div>
 
       {/* Arriba y no fijo abajo: en móvil el pie lo tapan el menú y el asistente. */}
-      <div className="space-y-3 rounded-lg border border-line p-3">
+      <div className="space-y-3 rounded-lg border border-[var(--outline-variant)] p-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-text-muted">{open ? 'Valor de lo contado' : 'Valor del inventario'}</p>
+            <p className="text-xs text-[var(--on-surface-variant)]">{open ? 'Valor de lo contado' : 'Valor del inventario'}</p>
             <p className="text-2xl font-bold">
               {open
                 ? formatEuro(inventory.countedValue)
@@ -138,11 +170,11 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
                   : 'Sin valorar'}
             </p>
             {!open && inventory.totalValue === null && (
-              <p className="text-xs text-text-muted">Se cerró antes de que los inventarios guardaran precios.</p>
+              <p className="text-xs text-[var(--on-surface-variant)]">Se cerró antes de que los inventarios guardaran precios.</p>
             )}
           </div>
           <div className="text-right">
-            <p className="text-xs text-text-muted">Contados</p>
+            <p className="text-xs text-[var(--on-surface-variant)]">Contados</p>
             <p className="text-sm font-semibold">
               {inventory.countedCount}
               {open && ` de ${allLines.length}`}
@@ -151,10 +183,14 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
         </div>
         {open && (
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={handleDiscard} disabled={discard.isPending}>
+            <Button variant="outline" onClick={handleDiscard} disabled={discard.isPending} className="min-h-[44px]">
               Descartar
             </Button>
-            <Button onClick={handleComplete} disabled={inventory.countedCount === 0 || complete.isPending}>
+            <Button
+              onClick={handleComplete}
+              disabled={inventory.countedCount === 0 || complete.isPending}
+              className="min-h-[44px]"
+            >
               {complete.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Cerrar inventario
             </Button>
@@ -162,18 +198,32 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-          <Input
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-48 max-w-md flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--on-surface-variant)]"
+          />
+          <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar artículo"
-            className="pl-9 text-base sm:text-sm"
+            aria-label="Buscar artículo"
+            className="min-h-[44px] w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-2 pl-9 pr-10 text-base"
           />
+          {search && (
+            <button
+              type="button"
+              aria-label="Borrar búsqueda"
+              onClick={() => setSearch('')}
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--surface-container-high)]"
+            >
+              <X aria-hidden className="h-4 w-4" />
+            </button>
+          )}
         </div>
         {open && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />
             Solo sin contar
           </label>
@@ -182,51 +232,69 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
 
       {open && (
         <div>
-          <p className="mb-1 text-xs text-text-muted">¿Falta un artículo? Añádelo:</p>
+          <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
           <ProductCombobox
             value=""
-            onSelect={(p) =>
-              setExtra((prev) => [
-                {
-                  productId: p.id,
-                  productName: p.name,
-                  unit: p.referenceUnit ?? '',
-                  purchaseFormat: '',
-                  formatSize: 1,
-                  wastePercentage: 0,
-                  // El precio llega del servidor al guardar lo contado.
-                  counts: (p.storedClean ? (['RAW', 'CLEAN'] as const) : (['RAW'] as const)).map((state) => ({
-                    state,
-                    unitCost: null,
-                    systemQuantity: 0,
-                    sourceQuantity: 0,
-                    counted: null,
-                    difference: null,
-                    value: null,
-                  })),
-                },
-                ...prev,
-              ])
-            }
+            onSelect={(p) => {
+              setExtra((prev) => [extraLine(p), ...prev]);
+              setCountingId(p.id);
+            }}
           />
         </div>
       )}
 
-      <Card className="divide-y divide-line">
-        {lines.length === 0 && <p className="p-6 text-center text-sm text-text-muted">Nada que mostrar.</p>}
-        {lines.map((line) => (
-          <InventoryCountLine
-            key={line.productId}
-            line={line}
-            open={open}
-            distribute={distribute}
-            sourceName={sourceName}
-            savingKey={savingKey}
-            onSave={save}
-          />
-        ))}
-      </Card>
+      {lines.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[var(--outline-variant)] p-8 text-center text-sm text-[var(--on-surface-variant)]">
+          {allLines.length === 0
+            ? open
+              ? 'Este almacén no tiene stock. Añade los artículos que veas.'
+              : 'En este inventario no se contó nada.'
+            : onlyPending && !term
+              ? 'Ya está todo contado.'
+              : 'Ningún artículo coincide con la búsqueda.'}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {groups.map((g) => {
+            const done = g.lines.filter(isCounted).length;
+            return (
+              <section key={g.shelf ?? 'sin-balda'} aria-label={g.shelf === null ? 'Sin balda' : `Balda ${g.shelf}`}>
+                <h3 className="sticky top-0 z-10 mb-2 flex items-baseline gap-2 border-b border-[var(--outline-variant)] bg-background pb-1 pt-1">
+                  <span className="text-base font-semibold text-primary">
+                    {g.shelf === null ? 'Sin balda' : `Balda ${g.shelf}`}
+                  </span>
+                  <span className="text-sm text-[var(--on-surface-variant)]">
+                    {open ? `${done} de ${g.lines.length} contados` : g.lines.length}
+                  </span>
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.lines.map((line) => (
+                    <InventoryCountCard
+                      key={line.productId}
+                      line={line}
+                      open={open}
+                      distribute={distribute}
+                      sourceName={sourceName}
+                      onOpen={() => setCountingId(line.productId)}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
+      {open && countingLine && (
+        <InventoryCountDialog
+          key={countingLine.productId}
+          inventoryId={inventoryId}
+          warehouseId={inventory.warehouse.id}
+          warehouseName={inventory.warehouse.name}
+          line={countingLine}
+          onClose={() => setCountingId(null)}
+        />
+      )}
     </div>
   );
 }

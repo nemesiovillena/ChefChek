@@ -266,6 +266,7 @@ model Product {
   recipeIngredients        RecipeIngredient[]
   stockMovements           StockMovement[]
   stocks                   Stock[]
+  shelves                  ProductShelf[]
   purchaseFormats          PurchaseFormat[]
   nutritionalInfo          NutritionalInfo?
   albaranLines             AlbaranLine[]               @relation("AlbaranLineMatchedProduct")
@@ -1031,6 +1032,7 @@ model Warehouse {
   movements   StockMovement[]
   stocks      Stock[]
   inventories Inventory[]
+  shelves     ProductShelf[]
   albaranes   Albaran[]
   lots        Lot[]
 
@@ -2441,9 +2443,10 @@ model Inventory {
   // antes de valorarse y en los abiertos.
   totalValue  Float?
 
-  warehouse Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
-  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  warehouse Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   items     InventoryItem[]
+  entries   InventoryCountEntry[]
 
   @@index([tenantId])
   @@index([warehouseId])
@@ -2475,6 +2478,47 @@ model InventoryItem {
   @@index([inventoryId])
   @@index([productId])
   @@map("inventory_items")
+}
+
+// Recuento de una persona en un inventario abierto. Lo que cuentan varias
+// personas del mismo artículo se suma: InventoryItem.actualQuantity es la
+// suma de sus entradas.
+model InventoryCountEntry {
+  id          String   @id @default(cuid())
+  tenantId    String
+  inventoryId String
+  productId   String
+  // RAW (sucio) o CLEAN (limpio), como InventoryItem.state
+  state       String   @default("RAW")
+  // Lo que se escribió: cajas del formato de compra y sueltas en unidad de
+  // referencia. null en las entradas creadas a partir de recuentos antiguos.
+  boxes       Float?
+  loose       Float?
+  // Total en unidad de referencia (boxes × tamaño del formato + loose)
+  quantity    Float
+  userId      String
+  createdAt   DateTime @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryId, productId, state])
+  @@map("inventory_count_entries")
+}
+
+// Balda de un artículo en un almacén. Cada almacén numera sus baldas desde 1.
+model ProductShelf {
+  id          String @id @default(cuid())
+  tenantId    String
+  productId   String
+  warehouseId String
+  shelf       Int
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, warehouseId])
+  @@index([tenantId, warehouseId])
+  @@map("product_shelves")
 }
 
 // Configuration por Tenant
