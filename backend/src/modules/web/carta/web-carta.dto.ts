@@ -1,5 +1,9 @@
 import { Type } from "class-transformer";
 import {
+  DESCRIPTION_TONES,
+  DescriptionTone,
+} from "./web-carta-description-check.util";
+import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
@@ -209,6 +213,13 @@ export class SetFamilyExcludedDto {
 
   @IsBoolean()
   excluded!: boolean;
+}
+
+/** Tono de la descripción propuesta por la IA (no se guarda). */
+export class GenerateDishDescriptionDto {
+  @IsOptional()
+  @IsIn(DESCRIPTION_TONES)
+  tone?: DescriptionTone;
 }
 
 /** Texto de un plato para proponer su traducción (no se guarda). */
