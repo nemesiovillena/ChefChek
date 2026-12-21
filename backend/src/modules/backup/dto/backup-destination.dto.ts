@@ -1,6 +1,8 @@
+import { BackupDestinationProvider } from "@prisma/client";
 import {
   IsBoolean,
   IsEmail,
+  IsEnum,
   IsOptional,
   IsString,
   MaxLength,
@@ -11,6 +13,12 @@ export class CreateBackupKeyDto {
   @IsOptional()
   @IsBoolean()
   replace?: boolean;
+}
+
+/** «Copiar ahora» va solo al destino elegido; la copia de cada noche, a todos. */
+export class RunDestinationBackupDto {
+  @IsEnum(BackupDestinationProvider)
+  provider!: BackupDestinationProvider;
 }
 
 export class ConfirmBackupKeyDto {
