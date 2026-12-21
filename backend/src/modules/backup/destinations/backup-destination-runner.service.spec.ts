@@ -278,7 +278,8 @@ describe("Copia en la cuenta del restaurante", () => {
     expect(uploadUpdateFor("d2")).toEqual(
       expect.objectContaining({
         status: "COMPLETED",
-        storageKey: "ChefChek copias/casa_2026-12-02T04-15-00-000Z.json.gz.age",
+        storageKey:
+          "ChefChek-casa-copia-seguridad/casa_2026-12-02T04-15-00-000Z.json.gz.age",
       }),
     );
   });

@@ -22,6 +22,7 @@ import {
   isValidZoneName,
   sha256Hex,
 } from "./tenant-bunny-storage.client";
+import { driveFolderName } from "./tenant-google-drive.client";
 import { S3_SERVICES } from "./tenant-s3-storage.client";
 
 /** Salt propio: un secreto filtrado de otro módulo no sirve para este. */
@@ -53,7 +54,11 @@ export class BackupDestinationsService {
     googleDriveAvailable = false,
     dropboxAvailable = false,
   ) {
-    const [key, destinations, uploads, totals] = await Promise.all([
+    const [tenant, key, destinations, uploads, totals] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { slug: true },
+      }),
       this.prisma.backupEncryptionKey.findUnique({ where: { tenantId } }),
       this.prisma.backupDestination.findMany({ where: { tenantId } }),
       this.prisma.backupDestinationUpload.findMany({
@@ -109,6 +114,7 @@ export class BackupDestinationsService {
       bunny: describe("BUNNY"),
       googleDrive: describe("GOOGLE_DRIVE"),
       googleDriveAvailable,
+      googleDriveFolder: driveFolderName(tenant?.slug ?? tenantId),
       dropbox: describe("DROPBOX"),
       dropboxAvailable,
       s3: describe("S3"),
