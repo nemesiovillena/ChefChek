@@ -152,6 +152,28 @@ export interface MenuEngineeringParams extends DateRange {
   popularityFactor: PopularityFactor;
 }
 
+/** Resultado de simular un PVP distinto para un plato (solo lectura en el servidor). */
+export interface PriceSimulationResult {
+  group: string | null;
+  target: {
+    before: { margin: number; profitable: boolean; popular: boolean; menuClass: MenuClass };
+    after: { margin: number; profitable: boolean; popular: boolean; menuClass: MenuClass };
+  };
+  items: { key: string; before: { menuClass: MenuClass }; after: { menuClass: MenuClass } }[];
+  popularityThreshold: number;
+  averageMargin: { before: number; after: number };
+}
+
+export interface PriceSimulationParams extends MenuEngineeringParams {
+  dishKey: string;
+  /** PVP sin IVA simulado. */
+  price: number;
+}
+
+export async function simulateMenuEngineeringPrice(params: PriceSimulationParams): Promise<PriceSimulationResult> {
+  return (await apiClient.post(`${GESTION_BASE}/menu-engineering/simulate`, params)).data;
+}
+
 export function useGestionMenuEngineering(params: MenuEngineeringParams, enabled = true) {
   return useQuery<MenuEngineeringAnalysis, Error>({
     queryKey: ['gestion', 'menu-engineering', params],
