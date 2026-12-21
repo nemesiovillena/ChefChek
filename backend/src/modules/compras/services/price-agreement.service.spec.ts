@@ -194,6 +194,50 @@ describe("PriceAgreementService", () => {
       expect(payload.message).toContain("ALB-23");
     });
 
+    it("caja 3 × 5 l: compara el precio de la caja pasado a €/l con el pacto en €/l", async () => {
+      prismaMock.productSupplierOffer.findFirst.mockResolvedValue({
+        agreedPrice: 2.25,
+        agreedUntil: null,
+        unitSize: 15,
+        referenceUnit: "litro",
+      });
+      prismaMock.configuration.findUnique.mockResolvedValue(null);
+      prismaMock.priceDeviation.create.mockResolvedValue({ id: "dev-1" });
+
+      // 34,50 €/caja = 2,30 €/l frente a 2,25 €/l pactado.
+      await service.evaluateAndRecord(tenantId, "offer-1", 34.5, {
+        productName: "Aceite jet",
+        supplierName: "Jet Extramar",
+      });
+
+      expect(prismaMock.priceDeviation.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          agreedPrice: 2.25,
+          receivedPrice: 2.3,
+        }),
+      });
+      const [, payload] = notificationsMock.createNotification.mock.calls[0];
+      expect(payload.message).toContain("pactado 2.25€/l");
+      expect(payload.message).toContain("recibido 2.30€/l");
+    });
+
+    it("dentro del pacto en €/l no registra nada aunque el precio de la caja sea alto", async () => {
+      prismaMock.productSupplierOffer.findFirst.mockResolvedValue({
+        agreedPrice: 2.3,
+        agreedUntil: null,
+        unitSize: 15,
+        referenceUnit: "litro",
+      });
+      prismaMock.configuration.findUnique.mockResolvedValue(null);
+
+      await service.evaluateAndRecord(tenantId, "offer-1", 34.5, {
+        productName: "Aceite jet",
+        supplierName: "Jet Extramar",
+      });
+
+      expect(prismaMock.priceDeviation.create).not.toHaveBeenCalled();
+    });
+
     it("usa el client `tx` cuando se pasa (lee su propia escritura dentro de la misma transacción)", async () => {
       const txMock = {
         productSupplierOffer: {

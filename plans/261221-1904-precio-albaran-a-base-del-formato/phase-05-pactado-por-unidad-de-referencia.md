@@ -13,3 +13,10 @@ Decisión del usuario 21/12: el pacto se guarda en €/litro (€/kg, €/ud).
 
 ## Tests
 - price-agreement spec: desviación con pacto por referencia. products/offers spec: alta copia purchasePrice/unitSize.
+
+## Hecho (PR, sin fusionar)
+- Migración `20261221220000_agreed_price_per_reference_unit`: copia en `agreed_price_ref_backups` y `price_deviation_ref_backups` (con tenantId, entran en la copia por restaurante). Regla: de los dos candidatos (pacto tal cual / pacto ÷ unitSize) queda el más cercano a purchasePrice ÷ unitSize; la regla ±2 % se cambió porque dejaba fuera pactos ya por referencia con precio que ha cambiado desde entonces.
+- Prod (21/12, solo lectura): 138 ofertas con unitSize ≠ 1 → 135 se dividen, 3 se quedan (aceite jet 2,25 €/l, entre ellas). 115 claras; 20 dudosas (a más de ±35 % del precio de hoy con cualquier regla) = fichas con formato o precio mal, no fallo de la regla. 43 desviaciones pasan a €/ref (el % no cambia).
+- Desviaciones nuevas: lo recibido (€/formato) se pasa a €/ref antes de comparar; aviso «pactado 2.25€/l / recibido 2.30€/l».
+- Front: «Pactado: 1,62 €/l», el campo pide €/l, el botón copiar usa el precio por unidad; comparativa y panel de desviaciones con «/l».
+- Pendiente: OK del usuario a la lista antes de publicar.

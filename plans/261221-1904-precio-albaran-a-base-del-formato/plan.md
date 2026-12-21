@@ -23,7 +23,7 @@ Ejemplos: jet 30 l × 2,231 → 66,93 € / 30 L × 15 = 33,47 €/caja. Ruiz 18
 | 2 | Frontend: revisión de líneas compara en la misma base | [phase-02](phase-02-frontend-revision-lineas.md) | hecho (PR) |
 | 3 | Datos: artículos con precio en base equivocada | [phase-03](phase-03-datos-precios-base-equivocada.md) | auditado; cardo pendiente de OK |
 | 4 | Descuento del proveedor en la ficha (investigar) | [phase-04](phase-04-descuento-proveedor-en-ficha.md) | pendiente |
-| 5 | Precio pactado en €/unidad de referencia | [phase-05](phase-05-pactado-por-unidad-de-referencia.md) | pendiente |
+| 5 | Precio pactado en €/unidad de referencia | [phase-05](phase-05-pactado-por-unidad-de-referencia.md) | hecho (PR); falta OK a la lista |
 
 Dependencias: 2 y 3 tras 1. 5 con 1 (la comparación del pacto cambia de base a la vez). 4 independiente.
 

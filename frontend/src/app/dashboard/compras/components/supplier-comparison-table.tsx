@@ -9,6 +9,7 @@ import {
   useOfferComparison,
   useSetOfferLocationOverride,
 } from '@/hooks/use-supplier-comparison';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 import { ProductSearchInput, type PickedProduct } from './product-search-input';
 
 export function SupplierComparisonTable() {
@@ -116,7 +117,9 @@ export function SupplierComparisonTable() {
                   {formatEuro(row.purchasePrice)}
                   {row.purchaseFormat ? ` · ${row.purchaseFormat}` : ''}
                   {row.referenceUnit ? ` · ${formatEuro(row.referencePrice)}/${row.referenceUnit}` : ''}
-                  {row.agreedPrice != null ? ` · pactado ${formatEuro(row.agreedPrice)}` : ''}
+                  {row.agreedPrice != null
+                    ? ` · pactado ${formatEuro(row.agreedPrice)}/${referenceUnitLabel(row.referenceUnit)}`
+                    : ''}
                 </p>
               </div>
 
