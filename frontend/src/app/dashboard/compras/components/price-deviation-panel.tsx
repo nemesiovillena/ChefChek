@@ -12,6 +12,7 @@ import {
   type PriceDeviation,
   type PriceDeviationStatus,
 } from '@/hooks/use-price-deviations';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 import { formatPercent } from '@/lib/utils';
 
 const euro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -180,10 +181,10 @@ export function PriceDeviationPanel({ canManage }: { canManage: boolean }) {
                       {deviation.offer.supplier.name}
                     </td>
                     <td className="px-4 py-2 text-right text-[var(--on-surface)]">
-                      {euro.format(deviation.agreedPrice)}
+                      {euro.format(deviation.agreedPrice)}/{referenceUnitLabel(deviation.offer.referenceUnit)}
                     </td>
                     <td className="px-4 py-2 text-right font-medium text-[var(--error)]">
-                      {euro.format(deviation.receivedPrice)}
+                      {euro.format(deviation.receivedPrice)}/{referenceUnitLabel(deviation.offer.referenceUnit)}
                     </td>
                     <td className="px-4 py-2 text-right font-medium text-[var(--error)]">
                       {formatPercent(deviation.deviationPercent, 1, true)}

@@ -6,7 +6,7 @@ import { cn, formatQuantity } from '@/lib/utils';
 import { updateLine } from '@/lib/api-albaran';
 import type { AlbaranLine, LineUnitBasis } from '@/lib/api-albaran';
 import { useNotification } from '@/components/notification-system';
-import { referenceUnitLabel } from '@/components/albaranes/line-price-preview';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 
 interface LineUnitBasisChoiceProps {
   albaranId: string;

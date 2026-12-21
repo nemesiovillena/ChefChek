@@ -26,6 +26,7 @@ import {
   type OfferFormatState,
   type SupplierOfferEdit,
 } from './supplier-offer-edit';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 import { SupplierOffersFichaDialog } from '@/app/dashboard/proveedores/components/supplier-offers-ficha-dialog';
 
 const emptyOfferFormat = (referenceUnit = ''): OfferFormatState => ({
@@ -510,7 +511,8 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
             {/* Precio pactado (control de desviaciones, módulo Compras) */}
             <AgreedPriceCell
               agreedPrice={offer.agreedPrice}
-              currentPrice={offer.purchasePrice}
+              currentPrice={offer.purchasePrice / (offer.unitsPerFormat * offer.referenceUnitSize || 1)}
+              unit={referenceUnitLabel(offer.referenceUnit)}
               isSaving={updateOffer.isPending}
               onSave={(value) => handleSaveAgreed(offer, value)}
             />

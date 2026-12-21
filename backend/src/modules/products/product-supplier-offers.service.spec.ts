@@ -751,6 +751,31 @@ describe("ProductSupplierOffersService", () => {
         expect(offer.agreedAt).toBeInstanceOf(Date);
       });
 
+      it("primera oferta de una caja 3 × 5 l: el pacto queda en €/l, no en €/caja", async () => {
+        (prisma.product.findFirst as jest.Mock).mockResolvedValue({
+          ...baseProduct,
+          unitsPerFormat: 3,
+          referenceUnitSize: 5,
+          unitSize: 15,
+        });
+        (prisma.productSupplierOffer.findFirst as jest.Mock).mockResolvedValue(
+          null,
+        );
+        (prisma.productSupplierOffer.count as jest.Mock).mockResolvedValue(0);
+        (prisma.productSupplierOffer.create as jest.Mock).mockImplementation(
+          ({ data }) => Promise.resolve({ id: "offer-new", ...data }),
+        );
+
+        const offer = await service.upsertOffer(
+          productId,
+          supplierId,
+          tenantId,
+          { purchasePrice: 34.5 },
+        );
+
+        expect(offer.agreedPrice).toBe(2.3);
+      });
+
       it("primera oferta con agreedPrice explícito respeta el valor enviado, no el purchasePrice", async () => {
         (prisma.product.findFirst as jest.Mock).mockResolvedValue(baseProduct);
         (prisma.productSupplierOffer.findFirst as jest.Mock).mockResolvedValue(

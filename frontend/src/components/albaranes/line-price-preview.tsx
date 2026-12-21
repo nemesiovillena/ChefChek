@@ -1,16 +1,8 @@
 'use client';
 
 import { formatEuro } from '@/lib/utils';
-import { normalizeUnitSymbol } from '@/lib/unit-symbols';
+import { referenceUnitLabel } from '@/lib/unit-symbols';
 import type { LinePricePreview } from '@/lib/api-albaran';
-
-/** «l», «kg», «ud»: la unidad de referencia tal como se lee en una etiqueta de precio. */
-export function referenceUnitLabel(unit: string | null): string {
-  const symbol = normalizeUnitSymbol(unit ?? '');
-  if (symbol === 'L') return 'l';
-  if (symbol === 'und') return 'ud';
-  return symbol ?? unit ?? '';
-}
 
 interface LinePricePreviewNoteProps {
   preview: LinePricePreview;

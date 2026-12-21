@@ -19,3 +19,11 @@ export function normalizeUnitSymbol(unit: string): 'kg' | 'L' | 'und' | null {
 export function formatUnitSymbol(unit: string): string {
   return unit === 'units' ? 'ud' : unit;
 }
+
+/** «l», «kg», «ud»: la unidad de referencia tal como se lee en un precio («2,30 €/l»). */
+export function referenceUnitLabel(unit: string | null | undefined): string {
+  const symbol = normalizeUnitSymbol(unit ?? '');
+  if (symbol === 'L') return 'l';
+  if (symbol === 'und') return 'ud';
+  return symbol ?? unit ?? '';
+}
