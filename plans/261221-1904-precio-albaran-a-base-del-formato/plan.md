@@ -1,6 +1,6 @@
 # Precio del albarán convertido a la base del formato
 
-Estado: en curso (fase 1 hecha). Fases 1 y 2 deben salir en la misma release: la 1 bloquea confirmar líneas dudosas y la 2 da el selector para resolverlas. · Creado 21/12/2026 · Tenant afectado hoy: warynessy
+Estado: en curso (fases 1 y 2 hechas). Fases 1 y 2 deben salir en la misma release: la 1 bloquea confirmar líneas dudosas y la 2 da el selector para resolverlas. · Creado 21/12/2026 · Tenant afectado hoy: warynessy
 
 ## Problema
 Al confirmar un albarán, el precio de la línea se copia tal cual en «Precio de compra», que en la ficha es el precio del FORMATO entero (caja 3×5 L = 15 L). Si el proveedor factura en otra unidad (litro, garrafa), el precio queda en una base equivocada y el €/L de los escandallos se hunde.
@@ -20,7 +20,7 @@ Ejemplos: jet 30 l × 2,231 → 66,93 € / 30 L × 15 = 33,47 €/caja. Ruiz 18
 | # | Fase | Archivo | Estado |
 |---|---|---|---|
 | 1 | Backend: precio de línea → base del formato | [phase-01](phase-01-backend-convertir-precio-linea.md) | hecho (PR) |
-| 2 | Frontend: revisión de líneas compara en la misma base | [phase-02](phase-02-frontend-revision-lineas.md) | pendiente |
+| 2 | Frontend: revisión de líneas compara en la misma base | [phase-02](phase-02-frontend-revision-lineas.md) | hecho (PR) |
 | 3 | Datos: artículos con precio en base equivocada | [phase-03](phase-03-datos-precios-base-equivocada.md) | pendiente |
 | 4 | Descuento del proveedor en la ficha (investigar) | [phase-04](phase-04-descuento-proveedor-en-ficha.md) | pendiente |
 | 5 | Precio pactado en €/unidad de referencia | [phase-05](phase-05-pactado-por-unidad-de-referencia.md) | pendiente |

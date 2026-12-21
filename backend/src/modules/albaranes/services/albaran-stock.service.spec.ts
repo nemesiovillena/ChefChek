@@ -1638,6 +1638,80 @@ describe("AlbaranStockService", () => {
     });
   });
 
+  describe("linePricePreviews", () => {
+    const jet = {
+      id: "jet",
+      purchasePrice: 34.5,
+      referenceUnit: "litro",
+      purchaseFormat: "Caja 3x5 l",
+      unitsPerFormat: 3,
+      referenceUnitSize: 5,
+      unitSize: 15,
+      avgUnitWeight: null,
+      discountPercentage: 0,
+      createdAt: new Date("2026-08-01T10:00:00Z"),
+    };
+    const albaranWith = (lines: any[]) => ({
+      createdAt: new Date("2026-12-17T10:00:00Z"),
+      supplierId: null,
+      applyDiscountToCost: true,
+      lines,
+    });
+
+    it("litros con neto del papel: precio de la caja y sin pregunta", async () => {
+      const previews = await service.linePricePreviews(
+        albaranWith([
+          {
+            id: "l1",
+            lineStatus: LineStatus.PENDIENTE,
+            matchedProductId: "jet",
+            matchedProduct: jet,
+            quantity: 30,
+            unit: "l",
+            unitPrice: 2.3,
+            totalPrice: 66.93,
+            unitBasis: null,
+          },
+        ]),
+        mockTenantId,
+      );
+      expect(previews.l1).toEqual({
+        formatPrice: 33.465,
+        currentPrice: 34.5,
+        needsBasis: false,
+        purchaseFormat: "Caja 3x5 l",
+        unitsPerFormat: 3,
+        referenceUnitSize: 5,
+        unitSize: 15,
+        referenceUnit: "litro",
+      });
+    });
+
+    it("«ud» dudosa: pregunta, y con la respuesta ya da el precio", async () => {
+      const line = {
+        id: "l1",
+        lineStatus: LineStatus.PENDIENTE,
+        matchedProductId: "jet",
+        matchedProduct: jet,
+        quantity: 6,
+        unit: "ud",
+        unitPrice: 20,
+        totalPrice: null,
+        unitBasis: "SINGLE",
+      };
+      const previews = await service.linePricePreviews(
+        albaranWith([
+          line,
+          { ...line, id: "rechazada", lineStatus: LineStatus.RECHAZADO },
+        ]),
+        mockTenantId,
+      );
+      expect(previews.l1.needsBasis).toBe(true);
+      expect(previews.l1.formatPrice).toBe(60);
+      expect(previews.rechazada).toBeUndefined();
+    });
+  });
+
   describe("findLinesNeedingUnitBasis", () => {
     const caja = {
       id: "aceite",

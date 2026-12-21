@@ -407,6 +407,26 @@ export class AlbaranesService {
     return albaran;
   }
 
+  /**
+   * Detalle para la pantalla: cada línea lleva `pricePreview`, el precio que
+   * dejaría en la ficha al confirmar (convertido al formato) y si hay que
+   * preguntar qué es 1 ud.
+   */
+  async findOneWithPricePreview(id: string, tenantId: string) {
+    const albaran = await this.findOne(id, tenantId);
+    const previews = await this.stockService.linePricePreviews(
+      albaran,
+      tenantId,
+    );
+    return {
+      ...albaran,
+      lines: albaran.lines.map((line) => ({
+        ...line,
+        pricePreview: previews[line.id] ?? null,
+      })),
+    };
+  }
+
   /** Update albaran header (only in PENDIENTE/REVISADO) */
   async update(id: string, dto: UpdateAlbaranDto, tenantId: string) {
     const albaran = await this.findOne(id, tenantId);

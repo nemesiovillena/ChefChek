@@ -6,7 +6,11 @@ import { ProductSupplierOffersService } from "../../products/product-supplier-of
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
 import { CostingConfigService } from "../../costing-config/costing-config.service";
 import { LotService } from "./lot.service";
-import { withSupplierFormat } from "./supplier-stock-format";
+import {
+  applySupplierOffer,
+  SUPPLIER_FORMAT_OFFER_FIELDS,
+  withSupplierFormat,
+} from "./supplier-stock-format";
 import {
   detectChargeChange,
   previousChargeAmounts,
@@ -18,6 +22,7 @@ import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
 import {
   LineUnitBasisChoice,
   STOCK_UNIT_PRODUCT_FIELDS,
+  StockUnitProduct,
   toFormatPrice,
   toReferenceQuantity,
   toStockEntry,
@@ -74,6 +79,71 @@ function stockEntry(
     normalizeUnit(product.referenceUnit || "kilo"),
     basis,
   );
+}
+
+/** Lo que dejaría una línea en la ficha si se confirma (ver linePricePreviews). */
+export interface LinePricePreview {
+  /** € por formato que quedaría; null si es regalo o abono. */
+  formatPrice: number | null;
+  /** € por formato que tiene ahora la ficha (o la oferta del proveedor). */
+  currentPrice: number | null;
+  /** «ud» que el precio no aclara: hay que elegir formato o unidad suelta. */
+  needsBasis: boolean;
+  purchaseFormat: string | null;
+  unitsPerFormat: number;
+  referenceUnitSize: number;
+  unitSize: number;
+  referenceUnit: string | null;
+}
+
+/**
+ * Precio de compra de la ficha (€ por formato) que deja una línea al
+ * confirmarse. El proveedor factura en su unidad (litro, garrafa, caja) y la
+ * ficha guarda el del formato que se pide: se convierte con la misma regla que
+ * el stock (toFormatPrice). La «ud» dudosa la resuelve el usuario (unitBasis):
+ * la confirmación no deja pasar una línea sin resolver.
+ *
+ * Excepción: un artículo creado inline durante la revisión de ESTE albarán ya
+ * guarda el precio POR FORMATO convertido desde el precio por unidad de
+ * referencia del papel ("72 ud × 1,3221" con caja de 24 → 31,73 €/caja). Se
+ * detecta porque nació con el albarán y su precio coincide con línea × formato,
+ * y la línea se lleva a esa misma base.
+ */
+function lineFormatPrice(
+  product: {
+    purchasePrice: number | null;
+    unitSize: number;
+    createdAt: Date;
+  },
+  stockProduct: StockUnitProduct,
+  albaranCreatedAt: Date,
+  line: {
+    quantity: number;
+    unit: string | null;
+    unitPrice: number;
+    unitBasis?: LineUnitBasisChoice | null;
+  },
+  unitCost: number,
+): number {
+  const currentPrice = Number(product.purchasePrice);
+  const grossLinePrice = Number(line.unitPrice);
+  const createdInlineFromThisAlbaran =
+    product.unitSize > 1 &&
+    grossLinePrice > 0 &&
+    product.createdAt >= albaranCreatedAt &&
+    Math.abs(currentPrice - grossLinePrice * product.unitSize) <=
+      Math.max(0.01, currentPrice * 0.005);
+  if (createdInlineFromThisAlbaran) {
+    return unitCost * product.unitSize;
+  }
+  return toFormatPrice(
+    stockProduct,
+    Number(line.quantity),
+    line.unit || "kilo",
+    grossLinePrice,
+    unitCost,
+    line.unitBasis,
+  ).price;
 }
 
 @Injectable()
@@ -146,6 +216,94 @@ export class AlbaranStockService {
         await this.generateSupplierHints(tx, albaran, confirmedLines, tenantId);
       }
     });
+  }
+
+  /**
+   * Vista previa, por línea, del precio que dejaría la confirmación en la ficha
+   * (€ por formato del proveedor) frente al de ahora, con el formato para
+   * pintar «= 34,50 €/caja · 2,30 €/l» y si hay que preguntar qué es 1 ud.
+   * Misma cuenta que la confirmación; no escribe nada.
+   */
+  async linePricePreviews(
+    albaran: {
+      createdAt: Date;
+      supplierId: string | null;
+      applyDiscountToCost: boolean | null;
+      lines: any[];
+    },
+    tenantId: string,
+  ): Promise<Record<string, LinePricePreview>> {
+    const lines = albaran.lines.filter(
+      (l) => l.matchedProduct && l.lineStatus !== LineStatus.RECHAZADO,
+    );
+    if (lines.length === 0) {
+      return {};
+    }
+    const offers = albaran.supplierId
+      ? await this.prisma.productSupplierOffer.findMany({
+          where: {
+            tenantId,
+            supplierId: albaran.supplierId,
+            deletedAt: null,
+            productId: { in: lines.map((l) => l.matchedProductId) },
+          },
+          select: { productId: true, ...SUPPLIER_FORMAT_OFFER_FIELDS },
+        })
+      : [];
+    const offerByProduct = new Map(offers.map((o) => [o.productId, o]));
+
+    const previews: Record<string, LinePricePreview> = {};
+    for (const line of lines) {
+      const product = line.matchedProduct;
+      const stockProduct = applySupplierOffer(
+        product,
+        offerByProduct.get(product.id) ?? null,
+      );
+      const quantity = Number(line.quantity);
+      const unitCost = resolveAlbaranLineCost({
+        applyDiscountToCost: !!albaran.applyDiscountToCost,
+        quantity,
+        unitPrice: Number(line.unitPrice),
+        totalPrice:
+          line.totalPrice === null || line.totalPrice === undefined
+            ? null
+            : Number(line.totalPrice),
+        discountPercentage: product.discountPercentage,
+      });
+      const unitsPerFormat = Math.max(
+        Number(stockProduct.unitsPerFormat) || 1,
+        1,
+      );
+      const referenceUnitSize = Number(stockProduct.referenceUnitSize) || 1;
+      previews[line.id] = {
+        formatPrice:
+          unitCost > 0
+            ? lineFormatPrice(
+                product,
+                stockProduct,
+                albaran.createdAt,
+                line,
+                unitCost,
+              )
+            : null,
+        currentPrice: Number(stockProduct.purchasePrice) || null,
+        needsBasis:
+          quantity > 0 &&
+          !!toReferenceQuantity(
+            stockProduct,
+            quantity,
+            line.unit,
+            Number(line.unitPrice),
+          ).needsBasis,
+        purchaseFormat: stockProduct.purchaseFormat || null,
+        unitsPerFormat,
+        referenceUnitSize,
+        unitSize:
+          Number(stockProduct.unitSize) || unitsPerFormat * referenceUnitSize,
+        referenceUnit: stockProduct.referenceUnit || null,
+      };
+    }
+    return previews;
   }
 
   /**
@@ -573,37 +731,13 @@ export class AlbaranStockService {
       const currentPrice = Number(product.purchasePrice);
       const lineUnitPrice = lineCost(product.discountPercentage);
 
-      // Un artículo creado inline durante la revisión de ESTE albarán ya
-      // guarda purchasePrice POR FORMATO (el formulario convierte el
-      // precio de la línea cuando el papel factura por unidad: "72 ud ×
-      // 1,3221" con caja de 24 → 31,73 €/caja). El precio de línea llega
-      // en la base del papel (por unidad): volcarlo en crudo pisaría
-      // 31,73 con 1,3221 y dejaría el €/ud dividido entre 24. Se detecta
-      // ese alta inline (artículo nacido con este albarán cuyo precio
-      // plano coincide con línea × formato) y se lleva el precio de línea
-      // a la misma base de formato. Para cualquier otro artículo el
-      // comportamiento es idéntico al anterior.
-      const grossLinePrice = Number(line.unitPrice);
-      const createdInlineFromThisAlbaran =
-        product.unitSize > 1 &&
-        grossLinePrice > 0 &&
-        product.createdAt >= albaran.createdAt &&
-        Math.abs(currentPrice - grossLinePrice * product.unitSize) <=
-          Math.max(0.01, currentPrice * 0.005);
-      // El proveedor factura en su unidad (litro, garrafa, caja) y la ficha
-      // guarda el precio del formato que se pide: se convierte con la misma
-      // regla que el stock. La «ud» dudosa ya la ha resuelto el usuario
-      // (unitBasis): la confirmación no deja pasar una línea sin resolver.
-      const offerLinePrice = createdInlineFromThisAlbaran
-        ? lineUnitPrice * product.unitSize
-        : toFormatPrice(
-            stockProduct,
-            lineQuantity,
-            lineUnit,
-            grossLinePrice,
-            lineUnitPrice,
-            line.unitBasis,
-          ).price;
+      const offerLinePrice = lineFormatPrice(
+        product,
+        stockProduct,
+        albaran.createdAt,
+        line,
+        lineUnitPrice,
+      );
 
       // Regalo (dto. 100 %), abono o envase devuelto: importe ≤ 0. No es un
       // precio de compra: el stock entra igual, pero oferta, coste del
