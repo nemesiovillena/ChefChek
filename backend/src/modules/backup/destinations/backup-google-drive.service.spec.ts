@@ -27,6 +27,7 @@ describe("Conexión del Google Drive del restaurante", () => {
       process.env[k] = v;
     }
     prisma = {
+      tenant: { findUnique: jest.fn().mockResolvedValue({ slug: "casa" }) },
       backupDestination: {
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn(),
@@ -49,6 +50,9 @@ describe("Conexión del Google Drive del restaurante", () => {
     jest
       .spyOn(driveClient.TenantGoogleDriveClient.prototype, "createFolder")
       .mockResolvedValue("carpeta-nueva");
+    jest
+      .spyOn(driveClient.TenantGoogleDriveClient.prototype, "findFolder")
+      .mockResolvedValue(null);
     jest
       .spyOn(driveClient.TenantGoogleDriveClient.prototype, "accountEmail")
       .mockResolvedValue("cocina@example.com");
@@ -146,6 +150,42 @@ describe("Conexión del Google Drive del restaurante", () => {
       "u1",
       "DRIVE_CHANGED",
     );
+  });
+
+  it("sin carpeta guardada, crea una con el nombre del restaurante", async () => {
+    const { url } = await service.start("t1", "u1");
+    await service.complete("t1", "u1", "codigo", stateOf(url));
+
+    expect(
+      driveClient.TenantGoogleDriveClient.prototype.findFolder,
+    ).toHaveBeenCalledWith("ChefChek-casa-copia-seguridad");
+    expect(
+      driveClient.TenantGoogleDriveClient.prototype.createFolder,
+    ).toHaveBeenCalledWith("ChefChek-casa-copia-seguridad");
+  });
+
+  it("si la carpeta guardada ya no existe, reutiliza la del restaurante por su nombre", async () => {
+    prisma.backupDestination.findUnique.mockResolvedValue({
+      id: "d2",
+      folderId: "carpeta-borrada",
+      secretEncrypted: "x",
+    });
+    jest
+      .spyOn(driveClient.TenantGoogleDriveClient.prototype, "folderExists")
+      .mockResolvedValue(false);
+    jest
+      .spyOn(driveClient.TenantGoogleDriveClient.prototype, "findFolder")
+      .mockResolvedValue("carpeta-del-restaurante");
+
+    const { url } = await service.start("t1", "u1");
+    await service.complete("t1", "u1", "codigo", stateOf(url));
+
+    expect(
+      prisma.backupDestination.upsert.mock.calls[0][0].update.folderId,
+    ).toBe("carpeta-del-restaurante");
+    expect(
+      driveClient.TenantGoogleDriveClient.prototype.createFolder,
+    ).not.toHaveBeenCalled();
   });
 
   it("sin la app de Google configurada, no se puede conectar", async () => {

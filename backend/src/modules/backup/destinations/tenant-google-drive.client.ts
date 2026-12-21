@@ -11,6 +11,12 @@ const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const DRIVE_URL = "https://www.googleapis.com/drive/v3";
 const UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+
+/** Lleva el restaurante para no mezclar copias de varios en un mismo Drive. */
+export function driveFolderName(tenantSlug: string): string {
+  return `ChefChek-${tenantSlug}-copia-seguridad`;
+}
 
 /** Múltiplo de 256 KB, como exige la subida reanudable de Google. */
 export const DRIVE_CHUNK_BYTES = 32 * 256 * 1024;
@@ -148,7 +154,7 @@ export class TenantGoogleDriveClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
-        mimeType: "application/vnd.google-apps.folder",
+        mimeType: FOLDER_MIME,
       }),
     });
     const { id } = (await res.json()) as { id?: string };
@@ -156,6 +162,26 @@ export class TenantGoogleDriveClient {
       throw new GoogleDriveError("Google Drive no creó la carpeta.");
     }
     return id;
+  }
+
+  /**
+   * Carpeta con ese nombre exacto, fuera de la papelera. Con `drive.file` solo
+   * aparecen las que creó ChefChek, así que nunca se adopta una ajena.
+   */
+  async findFolder(name: string): Promise<string | null> {
+    const escaped = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const q = `name = '${escaped}' and mimeType = '${FOLDER_MIME}' and trashed = false`;
+    const params = new URLSearchParams({
+      q,
+      fields: "files(id)",
+      orderBy: "createdTime",
+      pageSize: "1",
+    });
+    const res = await this.api(`${DRIVE_URL}/files?${params.toString()}`, {
+      method: "GET",
+    });
+    const body = (await res.json()) as { files?: { id?: string }[] };
+    return body.files?.[0]?.id ?? null;
   }
 
   /** La carpeta sigue existiendo y no está en la papelera. */

@@ -7,11 +7,11 @@ import { encryptForRecipient } from "./backup-encryption.util";
 import { BackupDestinationAlertsService } from "./backup-destination-alerts.service";
 import { BackupDestinationsService } from "./backup-destinations.service";
 import { TenantBunnyError } from "./tenant-bunny-storage.client";
+import { BackupGoogleDriveService } from "./backup-google-drive.service";
 import {
-  BackupGoogleDriveService,
-  DRIVE_FOLDER_NAME,
-} from "./backup-google-drive.service";
-import { GoogleDriveError } from "./tenant-google-drive.client";
+  GoogleDriveError,
+  driveFolderName,
+} from "./tenant-google-drive.client";
 import { BackupDropboxService, DROPBOX_FOLDER } from "./backup-dropbox.service";
 import { DropboxError } from "./tenant-dropbox.client";
 import { BackupS3Service } from "./backup-s3.service";
@@ -28,6 +28,7 @@ interface PreparedCopy {
   encrypted: Buffer;
   filename: string;
   backupId: string;
+  tenantSlug: string;
 }
 
 /** Imágenes y adjuntos: el paquete se cifra solo si algún destino lo necesita. */
@@ -223,6 +224,7 @@ export class BackupDestinationRunnerService {
       encrypted,
       filename: `${exported.filename}.age`,
       backupId: exported.backupId,
+      tenantSlug: tenant?.slug ?? tenantId,
       files,
     };
   }
@@ -270,9 +272,10 @@ export class BackupDestinationRunnerService {
     uploadId: string,
     prepared: PreparedCopy & { files: PreparedFiles },
   ): Promise<void> {
-    const { encrypted, filename, backupId } = prepared;
+    const { encrypted, filename, backupId, tenantSlug } = prepared;
     const { storageKey, sha256 } = await this.put(
       destination,
+      tenantSlug,
       filename,
       encrypted,
     );
@@ -289,7 +292,11 @@ export class BackupDestinationRunnerService {
     });
     // Los datos ya están a salvo: un problema con los archivos se avisa
     // como error del destino, pero no anula la copia de datos.
-    const filesProblem = await this.uploadFiles(destination, prepared.files);
+    const filesProblem = await this.uploadFiles(
+      destination,
+      tenantSlug,
+      prepared.files,
+    );
     await this.release(destination.id, {
       lastSuccessAt: new Date(),
       lastError: filesProblem,
@@ -315,6 +322,7 @@ export class BackupDestinationRunnerService {
    */
   private async uploadFiles(
     destination: BackupDestination,
+    tenantSlug: string,
     prepared: PreparedFiles,
   ): Promise<string | null> {
     const { files, problem } = prepared;
@@ -326,7 +334,12 @@ export class BackupDestinationRunnerService {
       destination.filesFingerprint !== files.fingerprint
     ) {
       try {
-        await this.put(destination, prepared.filename, prepared.encrypted);
+        await this.put(
+          destination,
+          tenantSlug,
+          prepared.filename,
+          prepared.encrypted,
+        );
       } catch (error) {
         return `Las imágenes y adjuntos no se han copiado. ${publicReason(error)}`;
       }
@@ -340,6 +353,7 @@ export class BackupDestinationRunnerService {
 
   private async put(
     destination: BackupDestination,
+    tenantSlug: string,
     filename: string,
     content: Buffer,
   ): Promise<{ storageKey: string; sha256: string }> {
@@ -350,7 +364,7 @@ export class BackupDestinationRunnerService {
         client.upload(filename, folderId, content),
       );
       return {
-        storageKey: `${DRIVE_FOLDER_NAME}/${filename}`,
+        storageKey: `${driveFolderName(tenantSlug)}/${filename}`,
         sha256: result.sha256,
       };
     }
