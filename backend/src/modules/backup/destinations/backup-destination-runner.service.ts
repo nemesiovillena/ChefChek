@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
-import { BackupDestination } from "@prisma/client";
+import { BackupDestination, BackupDestinationProvider } from "@prisma/client";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { BackupService } from "../backup.service";
 import { encryptForRecipient } from "./backup-encryption.util";
@@ -94,12 +94,19 @@ export class BackupDestinationRunnerService {
     }
   }
 
-  /** «Copiar ahora»: responde enseguida y la copia sigue en segundo plano. */
-  async startManual(tenantId: string, userId: string | null): Promise<void> {
-    const destinations = await this.lock(tenantId);
+  /**
+   * «Copiar ahora» en un solo destino: responde enseguida y la copia sigue en
+   * segundo plano. Los demás destinos no se tocan.
+   */
+  async startManual(
+    tenantId: string,
+    userId: string | null,
+    provider: BackupDestinationProvider,
+  ): Promise<void> {
+    const destinations = await this.lock(tenantId, provider);
     if (destinations.length === 0) {
       throw new BadRequestException(
-        "Ya hay una copia en curso o no hay ningún destino conectado.",
+        "Ya hay una copia en curso o ese destino no está conectado.",
       );
     }
     void this.runLocked(tenantId, destinations, userId, "MANUAL").catch(
@@ -119,15 +126,20 @@ export class BackupDestinationRunnerService {
   }
 
   /**
-   * Bloqueo en BD: solo una copia a la vez por restaurante. Se bloquean a la
-   * vez todos sus destinos y se devuelven los que ha bloqueado esta llamada.
+   * Bloqueo en BD: solo una copia a la vez por destino. Se bloquean a la vez
+   * los destinos pedidos (todos, o solo `provider`) y se devuelven los que ha
+   * bloqueado esta llamada.
    */
-  private async lock(tenantId: string): Promise<BackupDestination[]> {
+  private async lock(
+    tenantId: string,
+    provider?: BackupDestinationProvider,
+  ): Promise<BackupDestination[]> {
     const now = new Date();
     const { count } = await this.prisma.backupDestination.updateMany({
       where: {
         tenantId,
         enabled: true,
+        ...(provider ? { provider } : {}),
         OR: [
           { runningSince: null },
           { runningSince: { lt: new Date(now.getTime() - LOCK_EXPIRES_MS) } },
@@ -139,7 +151,12 @@ export class BackupDestinationRunnerService {
       return [];
     }
     return this.prisma.backupDestination.findMany({
-      where: { tenantId, enabled: true, runningSince: now },
+      where: {
+        tenantId,
+        enabled: true,
+        runningSince: now,
+        ...(provider ? { provider } : {}),
+      },
       orderBy: { createdAt: "asc" },
     });
   }

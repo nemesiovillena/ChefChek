@@ -178,8 +178,32 @@ describe("Copia en la cuenta del restaurante", () => {
     prisma.backupDestination.findMany.mockResolvedValue([]);
 
     await runner.runForTenant("t1", null, "SCHEDULED");
-    await expect(runner.startManual("t1", "u1")).rejects.toThrow("en curso");
+    await expect(runner.startManual("t1", "u1", "BUNNY")).rejects.toThrow(
+      "en curso",
+    );
     expect(backups.exportTenantNow).not.toHaveBeenCalled();
+  });
+
+  it("«Copiar ahora» solo bloquea y sube al destino elegido", async () => {
+    prisma.backupDestination.findMany.mockResolvedValue([driveDestination()]);
+
+    await runner.startManual("t1", "u1", "GOOGLE_DRIVE");
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(prisma.backupDestination.updateMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenantId: "t1", provider: "GOOGLE_DRIVE" }),
+    );
+    expect(prisma.backupDestination.findMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ provider: "GOOGLE_DRIVE" }),
+    );
+  });
+
+  it("la copia de cada noche bloquea todos los destinos", async () => {
+    await runner.runForTenant("t1", null, "SCHEDULED");
+
+    expect(
+      prisma.backupDestination.updateMany.mock.calls[0][0].where,
+    ).not.toHaveProperty("provider");
   });
 
   it("si falla su zona, guarda el motivo, suelta el bloqueo y avisa una sola vez", async () => {
