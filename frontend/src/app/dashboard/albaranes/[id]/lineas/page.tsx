@@ -15,9 +15,12 @@ import { useAlbaranReturns } from '@/hooks/use-albaran-returns';
 import { LineMatchBadge } from '@/components/albaranes/line-match-badge';
 import { formatQuantity } from '@/lib/utils';
 import { resolveAlbaranLineCost } from '@/lib/albaran-line-cost';
+import { linePriceChange } from '@/lib/albaran-line-price-change';
 import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
 import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
+import { LinePricePreviewNote } from '@/components/albaranes/line-price-preview';
+import { LineUnitBasisChoice } from '@/components/albaranes/line-unit-basis-choice';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
 import { ProductPickerDialog } from '@/components/albaranes/product-picker-dialog';
 import { SupplierPickerDialog } from '@/components/albaranes/supplier-picker-dialog';
@@ -758,6 +761,14 @@ export default function AlbaranLineasPage() {
                                 )}
                               </div>
                             )}
+                            {line.matchedProduct && line.lineStatus !== 'RECHAZADO' && (
+                              <LineUnitBasisChoice
+                                albaranId={id}
+                                line={line}
+                                editable={canRelink(line)}
+                                onSaved={refetch}
+                              />
+                            )}
                             {/* Candidato de baja confianza (MATCH_DUDOSO o NUEVO): antes se
                                 calculaba y se tiraba sin mostrar nada. Aceptar reutiliza el
                                 mismo endpoint que "Elegir"; descartar persiste (no vuelve a
@@ -984,22 +995,27 @@ export default function AlbaranLineasPage() {
                         </TableCell>
                         <TableCell className={MOBILE_CELL} data-label="Variación">
                           {(() => {
-                            if (!line.matchedProduct) return null;
-                            const lineQuantity = Number(line.quantity);
-                            const effectivePrice = resolveAlbaranLineCost({
+                            // Precio por formato que quedará en la ficha frente al de
+                            // ahora. Regalo o abono: no cambia el precio del artículo.
+                            const change = albaran ? linePriceChange(albaran, line) : null;
+                            if (!change || !line.matchedProduct) return null;
+                            const lineUnitCost = resolveAlbaranLineCost({
                               applyDiscountToCost: !!albaran?.applyDiscountToCost,
-                              quantity: lineQuantity,
+                              quantity: Number(line.quantity),
                               unitPrice: line.unitPrice,
                               totalPrice: line.totalPrice,
                               discountPercentage: line.matchedProduct.discountPercentage,
                             });
-                            // Regalo o abono: no cambia el precio del artículo.
-                            if (effectivePrice <= 0) return null;
                             return (
-                              <LinePriceChangeBadge
-                                effectivePrice={effectivePrice}
-                                previousPrice={line.matchedProduct.purchasePrice}
-                              />
+                              <div className="flex flex-col items-start gap-0.5">
+                                <LinePriceChangeBadge
+                                  effectivePrice={change.next}
+                                  previousPrice={change.previous}
+                                />
+                                {line.pricePreview && (
+                                  <LinePricePreviewNote preview={line.pricePreview} lineUnitCost={lineUnitCost} />
+                                )}
+                              </div>
                             );
                           })()}
                         </TableCell>

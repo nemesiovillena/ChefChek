@@ -170,9 +170,17 @@ export class ProductSupplierOffersService {
           // Primera compra de este proveedor a este artículo: si no viene un
           // pacto explícito, el precio de esta compra ES el precio pactado
           // (así el control de desviaciones queda activo desde el día 1 en
-          // vez de depender de que alguien lo fije a mano más tarde).
+          // vez de depender de que alguien lo fije a mano más tarde). El
+          // pacto va por unidad de referencia (€/l, €/kg, €/ud), no por
+          // formato: sigue valiendo si cambia la caja.
           ...this.buildAgreedFields(
-            { ...data, agreedPrice: data.agreedPrice ?? data.purchasePrice },
+            {
+              ...data,
+              agreedPrice:
+                data.agreedPrice ??
+                Math.round((data.purchasePrice / (unitSize || 1)) * 10000) /
+                  10000,
+            },
             null,
           ),
         },

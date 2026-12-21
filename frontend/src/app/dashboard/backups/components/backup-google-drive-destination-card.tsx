@@ -21,7 +21,7 @@ export function BackupGoogleDriveDestinationCard({ overview }: { overview: Backu
       status={overview.googleDrive}
       available={overview.googleDriveAvailable}
       keyReady={Boolean(overview.key.confirmedAt)}
-      folder="ChefChek copias"
+      folder={overview.googleDriveFolder}
       permissionNote="Google te pedirá permiso: ChefChek solo podrá ver los archivos que cree él, no el resto de tu Drive."
       start={start}
       test={test}

@@ -8,7 +8,7 @@ import {
 } from "class-validator";
 import { Transform } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { AlbaranStatus } from "@prisma/client";
+import { AlbaranStatus, LineUnitBasis } from "@prisma/client";
 
 /**
  * Los importes de estos DTOs se declaran como string (el servicio hace
@@ -114,6 +114,16 @@ export class UpdateAlbaranLineDto {
   @IsOptional()
   @IsString()
   matchedProductId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Qué es 1 ud cuando el precio no lo aclara: FORMAT (la caja entera) o SINGLE (una unidad suelta); null para que se deduzca del precio",
+    enum: LineUnitBasis,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(LineUnitBasis)
+  unitBasis?: LineUnitBasis | null;
 }
 
 export class MatchLineDto {

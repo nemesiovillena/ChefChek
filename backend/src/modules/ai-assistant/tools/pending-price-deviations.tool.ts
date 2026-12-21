@@ -17,8 +17,10 @@ export function createPendingPriceDeviationsTool(
       return deviations.map((d) => ({
         productName: d.offer.product.name,
         supplierName: d.offer.supplier.name,
+        // Pactado y recibido van en € por unidad de referencia.
         agreedPrice: d.agreedPrice,
         receivedPrice: d.receivedPrice,
+        unidad: d.offer.referenceUnit,
         deviationPercent: d.deviationPercent,
         documento:
           d.albaran?.internalNumber ?? d.purchaseOrder?.orderNumber ?? null,

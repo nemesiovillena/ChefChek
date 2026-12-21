@@ -19,6 +19,7 @@ import {
   TenantGoogleDriveClient,
   buildGoogleAuthUrl,
   createPkcePair,
+  driveFolderName,
   exchangeGoogleCode,
   googleDriveAppFromEnv,
   revokeGoogleToken,
@@ -26,7 +27,6 @@ import {
 
 /** Salt propio: un secreto filtrado de otro módulo no sirve para este. */
 export const GOOGLE_DRIVE_SECRET_SALT = "chefchek-backup-destination-google";
-export const DRIVE_FOLDER_NAME = "ChefChek copias";
 const PROVIDER = "GOOGLE_DRIVE" as const;
 /** Tiempo para volver de Google con el permiso. */
 const STATE_TTL_MS = 10 * 60_000;
@@ -110,13 +110,20 @@ export class BackupGoogleDriveService {
     const existing = await this.prisma.backupDestination.findUnique({
       where: { tenantId_provider: { tenantId, provider: PROVIDER } },
     });
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { slug: true },
+    });
+    const folderName = driveFolderName(tenant?.slug ?? tenantId);
     const client = new TenantGoogleDriveClient(app, refreshToken);
     const { folderId, email } = await this.wrap(async () => {
-      // Al reconectar la misma cuenta se sigue usando la misma carpeta.
+      // Se reutiliza la carpeta guardada aunque se haya renombrado; si no
+      // queda (se desconectó o se borró), la del restaurante por su nombre.
       const id =
         existing?.folderId && (await client.folderExists(existing.folderId))
           ? existing.folderId
-          : await client.createFolder(DRIVE_FOLDER_NAME);
+          : ((await client.findFolder(folderName)) ??
+            (await client.createFolder(folderName)));
       await this.probe(client, id, recipient);
       return { folderId: id, email: await client.accountEmail() };
     });

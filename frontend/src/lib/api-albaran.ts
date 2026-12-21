@@ -36,6 +36,27 @@ export interface AlbaranLine {
   returnAppliedHere?: { id: string } | null;
   /** Línea de un abono aparte que cubre una devolución (no se envía a Cuiner). */
   returnCoveredHere?: { id: string } | null;
+  /** Qué es 1 ud cuando el precio no lo aclara: la caja entera o una unidad suelta. */
+  unitBasis?: LineUnitBasis | null;
+  /** Lo que dejaría la línea en la ficha al confirmar (solo en el detalle). */
+  pricePreview?: LinePricePreview | null;
+}
+
+export type LineUnitBasis = 'FORMAT' | 'SINGLE';
+
+/** Precio de la línea llevado al formato de compra, como lo guardará la confirmación. */
+export interface LinePricePreview {
+  /** € por formato que quedaría en la ficha; null si es regalo o abono. */
+  formatPrice: number | null;
+  /** € por formato que tiene ahora la ficha (o la oferta de este proveedor). */
+  currentPrice: number | null;
+  /** «ud» que el precio no aclara: hay que elegir caja o unidad suelta. */
+  needsBasis: boolean;
+  purchaseFormat: string | null;
+  unitsPerFormat: number;
+  referenceUnitSize: number;
+  unitSize: number;
+  referenceUnit: string | null;
 }
 
 export interface Albaran {
@@ -266,6 +287,7 @@ export async function updateLine(
     unit?: string;
     unitPrice?: number;
     matchedProductId?: string;
+    unitBasis?: LineUnitBasis | null;
   }
 ): Promise<AlbaranLine> {
   const response = await fetch(`${API_BASE_URL}/v1/albaranes/${albaranId}/lines/${lineId}`, {
