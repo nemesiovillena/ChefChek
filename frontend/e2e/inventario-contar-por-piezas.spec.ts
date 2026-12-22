@@ -20,7 +20,7 @@ const line = (id: string, name: string, extra: Record<string, unknown>) => ({
   formatSize: 1,
   wastePercentage: 15,
   shelf: null,
-  pieces: { unit: "g", weight: null, suggested: null } as Record<
+  pieces: { unit: "g", weight: null, suggested: null, looseClean: false } as Record<
     string,
     unknown
   > | null,
@@ -53,8 +53,9 @@ async function openCount(page: Page) {
   };
   const lines = [
     line("lomo", "Lomo alto", {
-      pieces: { unit: "g", weight: null, suggested: 370 },
+      pieces: { unit: "g", weight: null, suggested: 370, looseClean: false },
     }),
+    line("chipirones", "Chipirones", { wastePercentage: 5 }),
     line("lata", "Refresco", { unit: "unidad", pieces: null }),
   ];
   await page.route("**/api/v1/**", async (route) => {
@@ -75,7 +76,7 @@ async function openCount(page: Page) {
     if (request.method() === "POST" && path.endsWith("/recuentos/lomo")) {
       const body = request.postDataJSON();
       posts.push(body);
-      lines[0].pieces = { unit: "g", weight: 370, suggested: null };
+      lines[0].pieces = { unit: "g", weight: 370, suggested: null, looseClean: false };
       Object.assign(lines[0].counts[0], {
         counted: 15.6706,
         entries: [
@@ -84,10 +85,37 @@ async function openCount(page: Page) {
             userName: "Ana",
             boxes: null,
             loose: null,
+            looseClean: false,
             pieces: 36,
             pieceWeight: 370,
             quantity: 15.6706,
             createdAt: "2026-12-22T10:05:00.000Z",
+          },
+        ],
+      });
+      return ok({});
+    }
+    if (request.method() === "POST" && path.endsWith("/recuentos/chipirones")) {
+      posts.push(request.postDataJSON());
+      lines[1].pieces = {
+        unit: "g",
+        weight: null,
+        suggested: null,
+        looseClean: true,
+      };
+      Object.assign(lines[1].counts[0], {
+        counted: 6.3158,
+        entries: [
+          {
+            id: "e2",
+            userName: "Ana",
+            boxes: null,
+            loose: 6,
+            looseClean: true,
+            pieces: null,
+            pieceWeight: null,
+            quantity: 6.3158,
+            createdAt: "2026-12-22T10:06:00.000Z",
           },
         ],
       });
@@ -131,6 +159,13 @@ test("cuenta piezas con el peso de la receta y las pasa a kilos", async ({
   );
   await dialog.getByLabel("Piezas", { exact: true }).fill("36");
   await expect(dialog.getByText("15,67 kilos")).toBeVisible();
+  // Las piezas ya van limpias: solo se pregunta si hay kilos sueltos.
+  const clean = dialog.getByRole("radio", { name: "Peso limpio" });
+  await expect(clean).toHaveCount(0);
+  await dialog.getByLabel("Kilos sueltos").fill("6");
+  await expect(clean).toBeVisible();
+  await expect(dialog.getByText("21,67 kilos")).toBeVisible();
+  await dialog.getByLabel("Kilos sueltos").fill("");
   const overflow = await dialog.evaluate((d) => d.scrollWidth - d.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath("piezas-360.png") });
@@ -160,4 +195,28 @@ test("un artículo por unidades no ofrece contar por piezas", async ({
   await expect(
     page.getByRole("button", { name: "Contar por piezas" }),
   ).toHaveCount(0);
+});
+
+test("con el peso limpio suma la merma y lo recuerda", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const posts = await openCount(page);
+  await page.getByRole("button", { name: /Chipirones/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kilos", { exact: true }).fill("6");
+  await expect(dialog.getByText("6 kilos", { exact: true })).toBeVisible();
+  await dialog.getByRole("radio", { name: "Peso limpio" }).click();
+  await expect(dialog.getByText("6,32 kilos")).toBeVisible();
+  await expect(dialog.getByText(/merma del 5 %/)).toBeVisible();
+  const overflow = await dialog.evaluate((d) => d.scrollWidth - d.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: test.info().outputPath("limpio-360.png") });
+  await dialog.getByRole("button", { name: "Apuntar recuento" }).click();
+
+  await expect(page.getByText("Ana 6 kilos limpios")).toBeVisible();
+  expect(posts).toEqual([{ loose: 6, looseClean: true, state: "RAW" }]);
+
+  await page.getByRole("button", { name: /Chipirones/ }).click();
+  await expect(
+    dialog.getByRole("radio", { name: "Peso limpio" }),
+  ).toBeChecked();
 });

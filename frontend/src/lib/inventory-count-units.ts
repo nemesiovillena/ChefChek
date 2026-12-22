@@ -65,6 +65,14 @@ export function looseLabel(unit: string, withBoxes: boolean) {
   return `${capitalize(w.plural)} ${w.feminine ? 'sueltas' : 'sueltos'}`;
 }
 
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+
+/** Peso limpio → cantidad comprada: 6 kilos con un 5 % de merma son 6,3158. */
+export function cleanToRaw(net: number, wastePercentage: number) {
+  const hasWaste = wastePercentage > 0 && wastePercentage < 100;
+  return round4(hasWaste ? net / (1 - wastePercentage / 100) : net);
+}
+
 /**
  * Piezas ya porcionadas → unidad de referencia, para enseñar el total antes de
  * apuntarlo. El peso es limpio: en lo sucio se suma la merma, porque ese stock
@@ -79,25 +87,27 @@ export function piecesToReference(
 ) {
   const small = ['g', 'gr', 'gramo', 'gramos', 'ml'].includes(unit.trim().toLowerCase());
   const net = pieces * pieceWeight * (small ? 1 : 0.001);
-  const hasWaste = !clean && wastePercentage > 0 && wastePercentage < 100;
-  return Math.round((hasWaste ? net / (1 - wastePercentage / 100) : net) * 10000) / 10000;
+  return clean ? round4(net) : cleanToRaw(net, wastePercentage);
 }
 
-/** «2 cajas + 5 unidades», «36 piezas + 6 kilos»; si solo hay sueltas, el total. */
+/** «2 cajas + 5 unidades», «6 kilos limpios»; si solo hay sueltas, el total. */
 export function entryBreakdown(
-  e: { boxes: number | null; loose: number | null; pieces: number | null; quantity: number },
+  e: { boxes: number | null; loose: number | null; looseClean: boolean; pieces: number | null; quantity: number },
   unit: string,
   purchaseFormat: string,
 ) {
-  if (!e.boxes && !e.pieces) return quantityText(e.quantity, unit);
+  if (!e.boxes && !e.pieces && !e.looseClean) return quantityText(e.quantity, unit);
   const parts: string[] = [];
   if (e.boxes) {
     const name = e.boxes === 1 ? formatSingular(purchaseFormat) : formatPlural(purchaseFormat).toLowerCase();
     parts.push(`${formatQuantity(e.boxes)} ${name}`);
   }
   if (e.pieces) parts.push(`${formatQuantity(e.pieces)} ${e.pieces === 1 ? 'pieza' : 'piezas'}`);
-  if (e.loose) parts.push(quantityText(e.loose, unit));
-  return parts.join(' + ');
+  if (e.loose) {
+    const clean = e.looseClean ? (e.loose === 1 ? ' limpio' : ' limpios') : '';
+    parts.push(quantityText(e.loose, unit) + clean);
+  }
+  return parts.join(' + ') || quantityText(e.quantity, unit);
 }
 
 export type UnitMixup = 'boxes-as-units' | 'units-as-boxes';

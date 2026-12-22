@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
 import {
+  STOCK_RAW,
   stockStateFor,
   type StockState,
 } from "../../common/utils/stock-state.util";
@@ -12,7 +13,10 @@ import {
   AddInventoryCountEntryDto,
   SetProductShelfDto,
 } from "./dto/almacenes.dto";
-import { piecesToReference } from "./inventory-piece-weight";
+import { wasteYieldFactor } from "../../common/utils/product-costing.util";
+import { pieceUnitOf, piecesToReference } from "./inventory-piece-weight";
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** Unidades de referencia que trae el formato de compra (1 si se compra suelto). */
 export const formatSizeOf = (product: { unitSize: number }) =>
@@ -57,6 +61,7 @@ export class InventoryCountEntryService {
         unitSize: true,
         wastePercentage: true,
         portionWeight: true,
+        countedClean: true,
       },
     });
     if (!product) {
@@ -74,8 +79,19 @@ export class InventoryCountEntryService {
         "Este artículo ya va por unidades: apúntalas en su campo",
       );
     }
+    if (dto.looseClean && !pieceUnitOf(product.referenceUnit)) {
+      throw new BadRequestException(
+        "El peso limpio solo vale para artículos que van por peso o volumen",
+      );
+    }
+    // En el stock limpio lo suelto ya va sin merma: no hay nada que sumarle.
+    const looseClean =
+      dto.looseClean === true && loose !== null && state === STOCK_RAW;
+    const looseQuantity = looseClean
+      ? round4((loose ?? 0) / wasteYieldFactor(product.wastePercentage))
+      : (loose ?? 0);
     const quantity =
-      (boxes ?? 0) * formatSizeOf(product) + (loose ?? 0) + fromPieces;
+      (boxes ?? 0) * formatSizeOf(product) + looseQuantity + fromPieces;
     const unit = product.referenceUnit || product.purchaseFormat || "ud";
 
     return this.prisma.$transaction(async (tx) => {
@@ -88,17 +104,30 @@ export class InventoryCountEntryService {
           state,
           boxes,
           loose,
+          looseClean,
           pieces,
           pieceWeight,
           quantity,
           userId,
         },
       });
-      // El peso de la pieza se recuerda para el próximo recuento.
-      if (pieceWeight !== null && pieceWeight !== product.portionWeight) {
+      // El peso de la pieza y si se pesa limpio se recuerdan para el próximo
+      // recuento.
+      const remember = {
+        ...(pieceWeight !== null && pieceWeight !== product.portionWeight
+          ? { portionWeight: pieceWeight }
+          : {}),
+        ...(dto.looseClean !== undefined &&
+        loose !== null &&
+        state === STOCK_RAW &&
+        looseClean !== product.countedClean
+          ? { countedClean: looseClean }
+          : {}),
+      };
+      if (Object.keys(remember).length > 0) {
         await tx.product.updateMany({
           where: { id: productId, tenantId },
-          data: { portionWeight: pieceWeight },
+          data: remember,
         });
       }
       const counted = await this.syncItem(

@@ -19,6 +19,7 @@ import { formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
 import {
   boxesLabel,
+  cleanToRaw,
   detectUnitMixup,
   entryBreakdown,
   formatPlural,
@@ -56,6 +57,7 @@ interface Props {
  * suma a los de los demás; aquí se ven y se puede borrar uno equivocado.
  * Lo que se compra a peso y se guarda porcionado se cuenta en piezas: el peso
  * de cada una se escribe la primera vez y queda guardado en el artículo.
+ * Lo que se guarda limpio se pesa limpio y se le suma la merma.
  * También se pone la balda del artículo en este almacén.
  */
 export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose }: Props) {
@@ -73,10 +75,16 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
     String(line.pieces?.weight ?? line.pieces?.suggested ?? '').replace('.', ','),
   );
 
+  const [weighedClean, setWeighedClean] = useState(!!line.pieces?.looseClean);
+
   const unit = line.unit || 'ud';
   const split = line.counts.length > 1;
   const withBoxes = line.formatSize > 1 && !!line.purchaseFormat;
   const count = line.counts.find((c) => c.state === state) ?? line.counts[0];
+
+  // Con stock limpio aparte ya se elige arriba, y sin merma pesa lo mismo.
+  const canWeighClean = !!line.pieces && !split && line.wastePercentage > 0 && line.wastePercentage < 100;
+  const looseClean = canWeighClean && weighedClean;
 
   const boxes = parseQty(boxesRaw);
   const loose = parseQty(looseRaw);
@@ -89,9 +97,9 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   const total = invalid
     ? null
     : (boxes ?? 0) * line.formatSize +
-      (loose ?? 0) +
+      (looseClean ? cleanToRaw(loose ?? 0, line.wastePercentage) : (loose ?? 0)) +
       piecesToReference(pieces ?? 0, pieceWeight ?? 0, unit, line.wastePercentage, state === 'CLEAN');
-  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'pieces' | 'quantity'>) =>
+  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'looseClean' | 'pieces' | 'quantity'>) =>
     entryBreakdown(e, unit, line.purchaseFormat);
 
   /** Si lo escrito parece de la otra unidad, pregunta antes de apuntarlo. */
@@ -109,7 +117,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
     if (!mixup) return true;
     const boxesName = formatPlural(line.purchaseFormat).toLowerCase();
     const inBoxes = formatQuantity(count.systemQuantity / line.formatSize);
-    const typed = breakdown({ boxes, loose, pieces, quantity: total ?? 0 });
+    const typed = breakdown({ boxes, loose, looseClean, pieces, quantity: total ?? 0 });
     return confirm({
       title: `¿Son ${boxesName} o sueltas?`,
       description:
@@ -132,6 +140,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
         state,
         boxes: boxes ?? undefined,
         loose: loose ?? undefined,
+        ...(canWeighClean && loose !== null ? { looseClean } : {}),
         ...(pieces !== null ? { pieces, pieceWeight: pieceWeight ?? undefined } : {}),
       });
       addNotification({
@@ -269,6 +278,38 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
               />
             </label>
           </div>
+
+          {/* Las piezas ya son limpias: solo se pregunta por los kilos sueltos. */}
+          {canWeighClean && (!byPieces || loose !== null) && (
+            <div>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={byPieces ? 'Cómo has pesado lo suelto' : 'Cómo lo has pesado'}>
+                {[
+                  { clean: false, label: 'Sin limpiar' },
+                  { clean: true, label: 'Peso limpio' },
+                ].map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={looseClean === o.clean}
+                    onClick={() => setWeighedClean(o.clean)}
+                    className={`min-h-[44px] cursor-pointer rounded-lg border text-sm font-semibold ${
+                      looseClean === o.clean
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-[var(--outline-variant)] hover:bg-[var(--surface-container-high)]'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {looseClean && (
+                <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
+                  Se le suma la merma del {formatQuantity(line.wastePercentage)} %, porque el stock va en peso de compra.
+                </p>
+              )}
+            </div>
+          )}
 
           {line.pieces && !byPieces && (
             <Button variant="outline" className="min-h-[44px] w-full" onClick={() => setByPieces(true)}>

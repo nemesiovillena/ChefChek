@@ -26,14 +26,19 @@ interface PieceProduct {
   referenceUnit: string;
   wastePercentage: number;
   portionWeight: number | null;
+  countedClean: boolean;
   avgUnitWeight: number | null;
 }
 
-/** Peso limpio de cada pieza (g o ml): el guardado o el propuesto. */
+/**
+ * Peso limpio de cada pieza (g o ml), el guardado o el propuesto, y si lo
+ * suelto se pesó limpio la última vez.
+ */
 export interface PieceCounting {
   unit: "g" | "ml";
   weight: number | null;
   suggested: number | null;
+  looseClean: boolean;
 }
 
 /**
@@ -120,6 +125,7 @@ export class InventoryService {
         referenceUnit: true,
         wastePercentage: true,
         portionWeight: true,
+        countedClean: true,
         avgUnitWeight: true,
       },
     });
@@ -165,6 +171,7 @@ export class InventoryService {
       result.set(p.id, {
         unit,
         weight: p.portionWeight,
+        looseClean: p.countedClean,
         suggested: p.portionWeight
           ? null
           : suggestPieceWeight(
@@ -239,6 +246,7 @@ export class InventoryService {
         purchaseFormat: true,
         storedClean: true,
         portionWeight: true,
+        countedClean: true,
         avgUnitWeight: true,
         ...STOCK_VALUATION_PRODUCT_FIELDS,
       },
@@ -277,6 +285,7 @@ export class InventoryService {
           userName: nameOf.get(e.userId) ?? "Usuario borrado",
           boxes: e.boxes,
           loose: e.loose,
+          looseClean: e.looseClean,
           pieces: e.pieces,
           pieceWeight: e.pieceWeight,
           quantity: e.quantity,

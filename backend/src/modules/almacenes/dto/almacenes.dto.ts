@@ -193,6 +193,11 @@ export class AddInventoryCountEntryDto {
   @Max(1_000_000)
   loose?: number;
 
+  /** Lo suelto se ha pesado ya limpio: se le suma la merma. */
+  @IsOptional()
+  @IsBoolean()
+  looseClean?: boolean;
+
   /** Piezas ya porcionadas; necesitan `pieceWeight`. */
   @IsOptional()
   @IsNumber()

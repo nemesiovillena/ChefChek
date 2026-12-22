@@ -124,6 +124,68 @@ describe("InventoryCountEntryService.addEntry", () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  describe("con el peso limpio", () => {
+    const chipirones = {
+      ...cola,
+      id: "chipirones",
+      name: "Chipirones",
+      referenceUnit: "kilo",
+      unitSize: 1,
+      wastePercentage: 5,
+      countedClean: false,
+    };
+    const add = (prisma: any, dto: any) =>
+      new InventoryCountEntryService(prisma).addEntry(
+        "t1",
+        "ana",
+        "inv",
+        "chipirones",
+        dto,
+      );
+
+    it("suma la merma y lo recuerda en el artículo", async () => {
+      const { prisma, entries } = makePrisma({ product: chipirones });
+      const result = await add(prisma, { loose: 6, looseClean: true });
+      expect(result.counted).toBe(6.3158);
+      expect(entries[0]).toMatchObject({ loose: 6, looseClean: true });
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { id: "chipirones", tenantId: "t1" },
+        data: { countedClean: true },
+      });
+    });
+
+    it("sin limpiar se apunta tal cual y olvida la elección anterior", async () => {
+      const { prisma } = makePrisma({
+        product: { ...chipirones, countedClean: true },
+      });
+      const result = await add(prisma, { loose: 6, looseClean: false });
+      expect(result.counted).toBe(6);
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { id: "chipirones", tenantId: "t1" },
+        data: { countedClean: false },
+      });
+    });
+
+    it("en el stock limpio no suma la merma ni cambia lo recordado", async () => {
+      const { prisma } = makePrisma({
+        product: { ...chipirones, storedClean: true },
+      });
+      const result = await add(prisma, {
+        loose: 6,
+        looseClean: true,
+        state: "CLEAN",
+      });
+      expect(result.counted).toBe(6);
+      expect(prisma.product.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("no vale para artículos por unidades", async () => {
+      await expect(
+        add(makePrisma().prisma, { loose: 6, looseClean: true }),
+      ).rejects.toThrow("por peso o volumen");
+    });
+  });
+
   describe("por piezas", () => {
     const lomo = {
       id: "lomo",

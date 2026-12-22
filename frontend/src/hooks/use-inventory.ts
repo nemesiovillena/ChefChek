@@ -31,6 +31,8 @@ export interface InventoryCountEntry {
   boxes: number | null;
   /** Sueltas escritas, en unidad de referencia. */
   loose: number | null;
+  /** Lo suelto se pesó limpio; en `quantity` va con la merma sumada. */
+  looseClean: boolean;
   /** Piezas ya porcionadas y peso limpio de cada una (g o ml). */
   pieces: number | null;
   pieceWeight: number | null;
@@ -55,13 +57,15 @@ export interface InventoryCount {
   entries: InventoryCountEntry[];
 }
 
-/** Contar por piezas ya porcionadas un artículo que va por peso o volumen. */
+/** Contar por piezas o con el peso limpio un artículo que va por peso o volumen. */
 export interface PieceCounting {
   unit: 'g' | 'ml';
   /** Peso limpio de cada pieza guardado en el artículo. */
   weight: number | null;
   /** Peso propuesto (receta o ficha) cuando aún no hay ninguno guardado. */
   suggested: number | null;
+  /** La última vez lo suelto se pesó ya limpio. */
+  looseClean: boolean;
 }
 
 /** Para los artículos que se añaden a mano al recuento; los demás ya lo traen. */
@@ -150,6 +154,7 @@ export function useInventory(id: string | null) {
       state: StockState;
       boxes?: number;
       loose?: number;
+      looseClean?: boolean;
       pieces?: number;
       pieceWeight?: number;
     }) =>
@@ -157,6 +162,7 @@ export function useInventory(id: string | null) {
         await apiClient.post(`/v1/almacenes/inventarios/${id}/recuentos/${data.productId}`, {
           boxes: data.boxes,
           loose: data.loose,
+          looseClean: data.looseClean,
           pieces: data.pieces,
           pieceWeight: data.pieceWeight,
           state: data.state,
