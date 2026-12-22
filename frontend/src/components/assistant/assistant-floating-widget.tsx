@@ -7,7 +7,7 @@ import { AssistantChatPanel } from './assistant-chat-panel';
 /**
  * Asistente flotante, montado una vez en dashboard/layout.tsx (que lo oculta
  * en la propia pantalla del asistente). Va por encima de la barra inferior
- * del móvil (h-16, z-50) y en estilo secundario: no compite con la acción
+ * del móvil (h-16, z-40) y en estilo secundario: no compite con la acción
  * principal de cada pantalla.
  */
 export function AssistantFloatingWidget() {
