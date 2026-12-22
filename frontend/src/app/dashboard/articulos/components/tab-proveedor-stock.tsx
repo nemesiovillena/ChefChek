@@ -12,7 +12,7 @@ import {
 } from '@/hooks/use-products';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { UnitSelector } from '@/components/shared/unit-selector';
 import SupplierCombobox from './supplier-combobox';
 import StockByWarehouseTable from './stock-by-warehouse-table';
@@ -110,7 +110,7 @@ function OfferFormatFields({
       </div>
       {price > 0 && totalUnitSize > 0 && (
         <p className="text-xs text-primary">
-          ≈ {formatEuro(refPrice)}/{value.referenceUnit || 'ud'}
+          ≈ {formatUnitPrice(refPrice)}/{value.referenceUnit || 'ud'}
           {totalUnitSize !== 1 ? ` (total ${totalUnitSize} ${value.referenceUnit || 'ud'} por formato)` : ''}
         </p>
       )}
@@ -504,7 +504,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
             ) : offer.unitsPerFormat * offer.referenceUnitSize !== 1 ? (
               <p className="mt-1 pl-6 text-xs text-text-muted">
                 {offer.purchaseFormat || `${offer.unitsPerFormat}×${offer.referenceUnitSize}${offer.referenceUnit}`}
-                {' · '}≈ {formatEuro(offer.purchasePrice / (offer.unitsPerFormat * offer.referenceUnitSize))}/{offer.referenceUnit}
+                {' · '}≈ {formatUnitPrice(offer.purchasePrice / (offer.unitsPerFormat * offer.referenceUnitSize))}/{offer.referenceUnit}
               </p>
             ) : null}
 

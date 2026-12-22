@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { UnitSelector } from '@/components/shared/unit-selector';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { normalizeUnitSymbol } from '@/lib/unit-symbols';
 import { Category, CategoryTreeNode, mergeAddedCategories } from '@/hooks/use-categories';
 import CategoryCombobox from '@/components/shared/category-combobox';
@@ -248,7 +248,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
       {price > 0 && (
         <div className="bg-secondary-container/50 border border-primary/30 rounded-lg px-4 py-2 flex items-center justify-between">
           <span className="text-sm text-primary">
-            Precio de referencia: <strong>{formatEuro(refPrice)}/{formData.referenceUnit || 'kilo'}</strong>
+            Precio de referencia: <strong>{formatUnitPrice(refPrice)}/{formData.referenceUnit || 'kilo'}</strong>
           </span>
           {calculatedUnitSize !== 1 && (
             <span className="text-xs text-primary">

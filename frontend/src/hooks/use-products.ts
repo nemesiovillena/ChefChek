@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCrud as createCrudHooks, useApiMutation, useApiQuery } from './use-api';
 import apiClient from '@/lib/api-client';
-import { formatEuro } from '@/lib/utils';
+import { formatUnitPrice } from '@/lib/utils';
 import { PaginatedResponse } from '@/types/api.types';
 import type { StockState } from '@/lib/stock-state';
 
@@ -387,7 +387,7 @@ export function referencePriceChanged(previous: number, current: number): boolea
 
 /** Format reference price for display: "5,00 €/kg" */
 export function formatRefPrice(price: number, unit: string): string {
-  return `${formatEuro(price)}/${unit}`;
+  return `${formatUnitPrice(price)}/${unit}`;
 }
 
 /**

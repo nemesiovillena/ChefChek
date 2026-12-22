@@ -1,7 +1,7 @@
 'use client';
 
 import { Recipe, RecipeCost } from '@/hooks/use-recipes';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { formatUnitSymbol } from '@/lib/unit-symbols';
 
 const formatPercent = (value: number, decimals = 1) => `${value.toFixed(decimals)}%`;
@@ -39,7 +39,7 @@ export function IngredientsTable({ costData }: { costData: RecipeCost }) {
                 <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{formatPercent(ingredient.yieldPercentage, 0)}</td>
                 <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{formatPercent(ingredient.wastePercentage, 0)}</td>
                 <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{formatWeight(ingredient.netWeight)} {formatUnitSymbol(ingredient.unit)}</td>
-                <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{formatEuro(ingredient.realPrice)}/{ingredient.referenceUnit}</td>
+                <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{formatUnitPrice(ingredient.realPrice)}/{ingredient.referenceUnit}</td>
                 <td className="px-4 py-3 text-sm text-text-strong text-right font-medium whitespace-nowrap">{formatEuro(ingredient.cost)}</td>
               </tr>
             ))}
