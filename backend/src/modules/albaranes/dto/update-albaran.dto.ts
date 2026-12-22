@@ -124,6 +124,15 @@ export class UpdateAlbaranLineDto {
   @IsOptional()
   @IsEnum(LineUnitBasis)
   unitBasis?: LineUnitBasis | null;
+
+  @ApiPropertyOptional({
+    description:
+      "Almacén donde se guarda esta línea; null para que decida su artículo o categoría",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  warehouseId?: string | null;
 }
 
 export class MatchLineDto {

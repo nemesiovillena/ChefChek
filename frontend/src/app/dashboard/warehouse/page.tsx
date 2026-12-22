@@ -30,13 +30,17 @@ import {
   AlertTriangle,
   Loader2,
   Star,
+  Pencil,
   ArrowLeftRight,
   ClipboardList,
   Scale,
+  MapPin,
 } from 'lucide-react';
 import InventoryTab from './components/inventory-tab';
 import StockUnitReviewTab from './components/stock-unit-review-tab';
 import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
+import EditWarehouseDialog from './components/edit-warehouse-dialog';
+import StoragePlacesTab from './components/storage-places-tab';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
@@ -44,7 +48,7 @@ import { formatQuantity, formatShortDate } from '@/lib/utils';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
-const TAB_IDS = ['almacenes', 'movimientos', 'inventarios', 'revisar'] as const;
+const TAB_IDS = ['almacenes', 'movimientos', 'inventarios', 'revisar', 'sitios'] as const;
 
 export const dynamic = 'force-dynamic';
 export default function WarehousePage() {
@@ -57,6 +61,8 @@ export default function WarehousePage() {
     error,
     refetch,
     createWarehouse,
+    updateWarehouse,
+    isUpdating,
     createStockMovement,
     setDefaultWarehouse,
     isSettingDefault,
@@ -76,6 +82,7 @@ export default function WarehousePage() {
   const setCurrentStep = (index: number) =>
     router.replace(`/dashboard/warehouse?tab=${TAB_IDS[index]}`, { scroll: false });
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
+  const [editingWarehouseId, setEditingWarehouseId] = useState<string | null>(null);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [newWarehouseName, setNewWarehouseName] = useState('');
@@ -100,11 +107,14 @@ export default function WarehousePage() {
     return null;
   }
 
+  const editingWarehouse = warehouses.find((w) => w.id === editingWarehouseId);
+
   const steps = [
     { title: 'Almacenes', icon: Warehouse },
     { title: 'Movimientos', icon: Package },
     { title: 'Inventarios', icon: ClipboardList },
     { title: 'Revisar unidades', icon: Scale },
+    { title: 'Dónde se guarda', icon: MapPin },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -278,28 +288,50 @@ export default function WarehousePage() {
                               </div>
                             </div>
                           </div>
-                          {!warehouse.isDefault && warehouse.isActive && (
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={isSettingDefault}
-                              onClick={() =>
-                                setDefaultWarehouse(warehouse.id).catch((err) =>
-                                  console.error('Error setting default warehouse:', err),
-                                )
-                              }
-                              title="Recibirá los albaranes y movimientos que no indiquen almacén"
+                              className="max-sm:h-11"
+                              onClick={() => setEditingWarehouseId(warehouse.id)}
+                              aria-label={`Editar ${warehouse.name}`}
                             >
-                              <Star className="h-4 w-4 mr-2" />
-                              Hacer predeterminado
+                              <Pencil className="h-4 w-4 mr-2" />
+                              Editar
                             </Button>
-                          )}
+                            {!warehouse.isDefault && warehouse.isActive && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={isSettingDefault}
+                                onClick={() =>
+                                  setDefaultWarehouse(warehouse.id).catch((err) =>
+                                    console.error('Error setting default warehouse:', err),
+                                  )
+                                }
+                                title="Recibirá los albaranes y movimientos que no indiquen almacén"
+                              >
+                                <Star className="h-4 w-4 mr-2" />
+                                Hacer predeterminado
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </Card>
                     ))
                   )}
                 </div>
               </ScrollArea>
+            )}
+
+            {editingWarehouse && (
+              <EditWarehouseDialog
+                key={editingWarehouse.id}
+                warehouse={editingWarehouse}
+                onSave={updateWarehouse}
+                isSaving={isUpdating}
+                onClose={() => setEditingWarehouseId(null)}
+              />
             )}
           </div>
         );
@@ -549,6 +581,9 @@ export default function WarehousePage() {
 
       case 3:
         return <StockUnitReviewTab />;
+
+      case 4:
+        return <StoragePlacesTab warehouses={warehouses} />;
 
       default:
         return null;

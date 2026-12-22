@@ -19,6 +19,7 @@ import { LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
+import { StorageWarehouseService } from "../../almacenes/storage-warehouse.service";
 import {
   LineUnitBasisChoice,
   STOCK_UNIT_PRODUCT_FIELDS,
@@ -161,6 +162,7 @@ export class AlbaranStockService {
     private readonly priceAgreementService: PriceAgreementService,
     private readonly lotService: LotService,
     private readonly costingConfigService: CostingConfigService,
+    private readonly storageWarehouses: StorageWarehouseService,
   ) {}
 
   /**
@@ -203,7 +205,13 @@ export class AlbaranStockService {
 
       // Las líneas negativas (devoluciones, envases) van al final: una
       // devolución resta del lote de su línea original, que ha de existir ya.
-      const ordered = [...confirmedLines].sort(
+      const placed = await this.fixLineWarehouses(
+        tx,
+        albaran,
+        confirmedLines,
+        tenantId,
+      );
+      const ordered = [...placed].sort(
         (a, b) =>
           Number(Number(a.quantity) < 0) - Number(Number(b.quantity) < 0),
       );
@@ -393,7 +401,40 @@ export class AlbaranStockService {
     tenantId: string,
   ): Promise<void> {
     const target = await this.withWarehouse(tx, albaran, tenantId);
-    await this.processConfirmedLine(tx, target, line, tenantId);
+    const [placed] = await this.fixLineWarehouses(tx, target, [line], tenantId);
+    await this.processConfirmedLine(tx, target, placed, tenantId);
+  }
+
+  /**
+   * Decide el almacén de cada línea (el elegido en ella, el de su artículo o
+   * categoría, o el de la cabecera) y lo deja guardado si no es el de la
+   * cabecera: correcciones y devoluciones posteriores van al mismo sitio aunque
+   * después se cambie dónde se guarda esa categoría.
+   */
+  private async fixLineWarehouses(
+    tx: any,
+    albaran: { warehouseId: string | null },
+    lines: any[],
+    tenantId: string,
+  ): Promise<any[]> {
+    const destinations = await this.storageWarehouses.resolveForLines(
+      tenantId,
+      lines,
+      tx,
+    );
+    const placed: any[] = [];
+    for (const line of lines) {
+      const warehouseId =
+        destinations.get(line.id)?.warehouseId ?? albaran.warehouseId;
+      if (warehouseId !== (line.warehouseId ?? albaran.warehouseId)) {
+        await tx.albaranLine.update({
+          where: { id: line.id },
+          data: { warehouseId },
+        });
+      }
+      placed.push({ ...line, warehouseId });
+    }
+    return placed;
   }
 
   /**
@@ -444,6 +485,7 @@ export class AlbaranStockService {
       unit: string | null;
       unitPrice?: number | null;
       unitBasis?: LineUnitBasisChoice | null;
+      warehouseId?: string | null;
     },
     oldQuantity: number,
     newQuantity: number,
@@ -454,6 +496,7 @@ export class AlbaranStockService {
       return;
     }
     albaran = await this.withWarehouse(tx, albaran, tenantId);
+    const warehouseId = line.warehouseId ?? albaran.warehouseId;
     const product = await tx.product.findFirst({
       where: { id: line.matchedProductId, tenantId },
       select: { id: true, tracksInventory: true, ...STOCK_UNIT_PRODUCT_FIELDS },
@@ -480,7 +523,7 @@ export class AlbaranStockService {
     await tx.stockMovement.create({
       data: {
         productId: product.id,
-        warehouseId: albaran.warehouseId,
+        warehouseId,
         lotId: lot?.id,
         type: "ADJUSTMENT",
         ...entry.movement,
@@ -491,7 +534,7 @@ export class AlbaranStockService {
     const existingStock = await tx.stock.findFirst({
       where: {
         productId: product.id,
-        warehouseId: albaran.warehouseId || null,
+        warehouseId: warehouseId || null,
         tenantId,
         state: STOCK_RAW,
       },
@@ -506,7 +549,7 @@ export class AlbaranStockService {
         data: {
           tenantId,
           productId: product.id,
-          warehouseId: albaran.warehouseId,
+          warehouseId,
           quantity: entry.quantity,
         },
       });
@@ -541,6 +584,22 @@ export class AlbaranStockService {
       );
       return;
     }
+
+    // El género sale de donde entró: el almacén de la línea original.
+    const original = albaranReturn.lineId
+      ? await tx.albaranLine.findUnique({
+          where: { id: albaranReturn.lineId },
+          select: {
+            warehouseId: true,
+            albaran: { select: { warehouseId: true } },
+          },
+        })
+      : null;
+    const warehouseId =
+      original?.warehouseId ??
+      original?.albaran?.warehouseId ??
+      line.warehouseId ??
+      albaran.warehouseId;
 
     const quantity = Number(line.quantity); // negativa
     const product = line.matchedProductId
@@ -578,7 +637,7 @@ export class AlbaranStockService {
       await tx.stockMovement.create({
         data: {
           productId: product.id,
-          warehouseId: albaran.warehouseId,
+          warehouseId,
           lotId: lot?.id,
           type: "ADJUSTMENT",
           ...entry.movement,
@@ -589,7 +648,7 @@ export class AlbaranStockService {
       const existingStock = await tx.stock.findFirst({
         where: {
           productId: product.id,
-          warehouseId: albaran.warehouseId || null,
+          warehouseId: warehouseId || null,
           tenantId,
           state: STOCK_RAW,
         },
@@ -604,7 +663,7 @@ export class AlbaranStockService {
           data: {
             tenantId,
             productId: product.id,
-            warehouseId: albaran.warehouseId,
+            warehouseId,
             quantity: entry.quantity,
           },
         });
@@ -644,6 +703,7 @@ export class AlbaranStockService {
       return;
     }
 
+    const warehouseId = line.warehouseId ?? albaran.warehouseId;
     const lineQuantity = Number(line.quantity);
     const lineCost = (discountPercentage?: number | null) =>
       resolveAlbaranLineCost({
@@ -866,7 +926,7 @@ export class AlbaranStockService {
               albaranLineId: line.id,
               lotNumber: line.lot,
               quantity: lineQuantity,
-              warehouseId: albaran.warehouseId,
+              warehouseId,
               supplierId: albaran.supplierId,
             })
           : null;
@@ -892,7 +952,7 @@ export class AlbaranStockService {
         await tx.stockMovement.create({
           data: {
             productId: product.id,
-            warehouseId: albaran.warehouseId,
+            warehouseId,
             lotId: lot?.id,
             type: "ENTRANCE",
             ...entry.movement,
@@ -904,7 +964,7 @@ export class AlbaranStockService {
         const existingStock = await tx.stock.findFirst({
           where: {
             productId: product.id,
-            warehouseId: albaran.warehouseId || null,
+            warehouseId: warehouseId || null,
             tenantId,
             state: STOCK_RAW,
           },
@@ -920,7 +980,7 @@ export class AlbaranStockService {
             data: {
               tenantId,
               productId: product.id,
-              warehouseId: albaran.warehouseId,
+              warehouseId,
               quantity: entry.quantity,
             },
           });
@@ -974,7 +1034,7 @@ export class AlbaranStockService {
             albaranLineId: line.id,
             lotNumber: line.lot,
             quantity: lineQuantity,
-            warehouseId: albaran.warehouseId,
+            warehouseId,
             supplierId: albaran.supplierId,
           })
         : null;
@@ -983,7 +1043,7 @@ export class AlbaranStockService {
       await tx.stockMovement.create({
         data: {
           productId: newProduct.id,
-          warehouseId: albaran.warehouseId,
+          warehouseId,
           lotId: newProductLot?.id,
           type: "ENTRANCE",
           quantity: lineQuantity,
@@ -997,7 +1057,7 @@ export class AlbaranStockService {
         data: {
           tenantId,
           productId: newProduct.id,
-          warehouseId: albaran.warehouseId,
+          warehouseId,
           quantity: lineQuantity,
         },
       });

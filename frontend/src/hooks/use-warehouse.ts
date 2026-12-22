@@ -46,6 +46,12 @@ export interface CreateWarehouseData {
   capacity?: number;
 }
 
+export interface UpdateWarehouseData {
+  id: string;
+  name: string;
+  location: string;
+}
+
 interface RawWarehouse {
   id: string;
   name: string;
@@ -83,6 +89,21 @@ export function useWarehouse() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+    },
+  });
+
+  const updateWarehouseMutation = useMutation({
+    mutationFn: async ({ id, ...data }: UpdateWarehouseData) => {
+      const response = await apiClient.put<RawWarehouse>(`/v1/almacenes/${id}`, data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      // El nombre también sale en movimientos, inventarios, albaranes y Cuiner.
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+      queryClient.invalidateQueries({ queryKey: ['inventories'] });
+      queryClient.invalidateQueries({ queryKey: ['albaran-warehouse-options'] });
+      queryClient.invalidateQueries({ queryKey: ['cuiner', 'warehouses'] });
     },
   });
 
@@ -148,6 +169,8 @@ export function useWarehouse() {
     error: error || movementsError,
     refetch,
     createWarehouse: createWarehouseMutation.mutateAsync,
+    updateWarehouse: updateWarehouseMutation.mutateAsync,
+    isUpdating: updateWarehouseMutation.isPending,
     createStockMovement: createStockMovementMutation.mutateAsync,
     setDefaultWarehouse: setDefaultWarehouseMutation.mutateAsync,
     transferStock: transferStockMutation.mutateAsync,

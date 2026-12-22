@@ -13,6 +13,7 @@ import {
   explodeRecipe,
 } from "./cuiner-recipe-consumption";
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
+import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /** Líneas pendientes procesadas por cada pulsación de «Aplicar ventas». */
@@ -59,7 +60,10 @@ export interface SalesConsumptionPlan {
  */
 @Injectable()
 export class CuinerStockService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storageWarehouses: StorageWarehouseService,
+  ) {}
 
   async preview(tenantId: string) {
     const plan = await this.buildPlan(tenantId);
@@ -80,9 +84,10 @@ export class CuinerStockService {
         "El conector de Cuiner no está configurado",
       );
     }
-    // Sin almacén elegido, las ventas descuentan del almacén predeterminado
-    // («General»), el mismo en el que suman los albaranes sin almacén.
-    const warehouseId =
+    // Cada artículo se descuenta de donde se guarda (el mismo sitio en el que lo
+    // suman los albaranes). Los que no tienen sitio decidido, del almacén elegido
+    // en Cuiner o del predeterminado.
+    const fallbackWarehouseId =
       config.warehouseId ??
       (await resolveDefaultWarehouseId(this.prisma, tenantId));
     const plan = await this.buildPlan(tenantId);
@@ -94,6 +99,10 @@ export class CuinerStockService {
       return { applied: 0, unmapped: 0, ignored: 0, movements: 0 };
     }
 
+    const storage = await this.storageWarehouses.resolveForProducts(
+      tenantId,
+      plan.consumption.map((c) => c.productId),
+    );
     const products = await this.prisma.product.findMany({
       where: { tenantId, id: { in: plan.consumption.map((c) => c.productId) } },
       select: {
@@ -145,6 +154,8 @@ export class CuinerStockService {
           // El plan va en formatos de compra; el stock, en la unidad de
           // referencia del artículo (formatos × tamaño del formato).
           const product = productOf.get(item.productId);
+          const warehouseId =
+            storage.get(item.productId)?.warehouseId ?? fallbackWarehouseId;
           const formats = Math.round(Math.abs(item.formats) * 10000) / 10000;
           const unitSize =
             product && product.unitSize > 0 ? product.unitSize : 1;

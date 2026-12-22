@@ -5,6 +5,7 @@ import { NotificationsService } from "../../core/notifications.service";
 import { ProductSupplierOffersService } from "../../products/product-supplier-offers.service";
 import { PriceAgreementService } from "../../compras/services/price-agreement.service";
 import { LotService } from "./lot.service";
+import { StorageWarehouseService } from "../../almacenes/storage-warehouse.service";
 import { LineStatus, LineMatchStatus, AlbaranStatus } from "@prisma/client";
 import { CostingConfigService } from "../../costing-config/costing-config.service";
 
@@ -22,9 +23,11 @@ describe("AlbaranStockService", () => {
   const mockWarehouseId = "warehouse-123";
 
   const getPriceChangeAlertPercentage = jest.fn();
+  const resolveForLines = jest.fn();
 
   beforeEach(async () => {
     getPriceChangeAlertPercentage.mockResolvedValue(10);
+    resolveForLines.mockResolvedValue(new Map());
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AlbaranStockService,
@@ -85,6 +88,10 @@ describe("AlbaranStockService", () => {
           useValue: {
             evaluateAndRecord: jest.fn(),
           },
+        },
+        {
+          provide: StorageWarehouseService,
+          useValue: { resolveForLines },
         },
         {
           provide: LotService,
@@ -2020,6 +2027,86 @@ describe("AlbaranStockService", () => {
     });
   });
 
+  describe("almacén de cada línea", () => {
+    it("cada línea entra en su sitio y se deja fijado en la línea", async () => {
+      const lineOf = (id: string, warehouseId: string | null) => ({
+        id,
+        matchedProductId: id,
+        lineStatus: LineStatus.CONFIRMADO,
+        description: id,
+        quantity: 2,
+        unit: "kg",
+        unitPrice: 5,
+        lot: "L1",
+        warehouseId,
+      });
+      const tx = {
+        stockMovement: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+        },
+        albaran: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: mockAlbaranId,
+            internalNumber: "ALB-1",
+            warehouseId: mockWarehouseId,
+            supplierId: null,
+            createdAt: new Date("2026-12-17"),
+            lines: [
+              lineOf("salmon", null),
+              lineOf("bacalao", "w-cong1"),
+              lineOf("aceite", null),
+            ],
+          }),
+        },
+        product: {
+          findFirst: jest.fn(async ({ where }: any) => ({
+            id: where.id,
+            name: where.id,
+            referenceUnit: "kilo",
+            purchasePrice: 5,
+            unitSize: 1,
+            tracksInventory: true,
+            createdAt: new Date("2026-01-01"),
+          })),
+          update: jest.fn(),
+        },
+        stock: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
+        albaranLine: { update: jest.fn() },
+        productSupplierOffer: { findFirst: jest.fn() },
+      };
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(tx));
+      resolveForLines.mockResolvedValue(
+        new Map([
+          ["salmon", { warehouseId: "w-cong", source: "CATEGORY" }],
+          ["bacalao", { warehouseId: "w-cong1", source: "LINE" }],
+        ]),
+      );
+
+      await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
+
+      const expected = [
+        ["salmon", "w-cong"],
+        ["bacalao", "w-cong1"],
+        ["aceite", mockWarehouseId],
+      ];
+      const pairs = (fn: jest.Mock) =>
+        fn.mock.calls.map(([{ data }]) => [data.productId, data.warehouseId]);
+      expect(pairs(tx.stockMovement.create)).toEqual(expected);
+      expect(pairs(tx.stock.create)).toEqual(expected);
+      expect(
+        lotService.createLotFromReception.mock.calls.map(([, d]) => [
+          d.productId,
+          d.warehouseId,
+        ]),
+      ).toEqual(expected);
+      // Solo se guarda lo que no estaba ya decidido en la línea o cabecera.
+      expect(tx.albaranLine.update.mock.calls).toEqual([
+        [{ where: { id: "salmon" }, data: { warehouseId: "w-cong" } }],
+      ]);
+    });
+  });
+
   describe("devoluciones al proveedor", () => {
     const albaran = {
       id: mockAlbaranId,
@@ -2041,6 +2128,13 @@ describe("AlbaranStockService", () => {
           name: "MAYONESA",
           tracksInventory: true,
         }),
+      },
+      albaranLine: {
+        findUnique: jest.fn().mockResolvedValue({
+          warehouseId: "w-congelador",
+          albaran: { warehouseId: mockWarehouseId },
+        }),
+        update: jest.fn(),
       },
       lot: {
         findUnique: jest.fn().mockResolvedValue({ id: "lot-1" }),
@@ -2081,7 +2175,12 @@ describe("AlbaranStockService", () => {
         data: { quantity: { increment: -1 } },
       });
       expect(tx.stockMovement.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ type: "ADJUSTMENT", quantity: -1 }),
+        data: expect.objectContaining({
+          type: "ADJUSTMENT",
+          quantity: -1,
+          // Sale del congelador donde entró, no del almacén de la cabecera.
+          warehouseId: "w-congelador",
+        }),
       });
       expect(tx.stock.update).toHaveBeenCalledWith({
         where: { id: "stock-1" },
@@ -2182,6 +2281,29 @@ describe("AlbaranStockService", () => {
       expect(
         tx.stock.update.mock.calls[0][0].data.quantity.increment,
       ).toBeCloseTo(-1.2);
+    });
+
+    it("corrige en el almacén de la línea, no en el de la cabecera", async () => {
+      const tx = makeTx();
+      tx.product.findFirst.mockResolvedValue({
+        id: mockProductId,
+        tracksInventory: true,
+      });
+      tx.stock.findFirst.mockResolvedValue({ id: "stock-1" });
+      await service.applyQuantityCorrection(
+        tx,
+        alb,
+        { ...line, warehouseId: "w-congelador" },
+        5,
+        4,
+        mockTenantId,
+      );
+      expect(tx.stockMovement.create.mock.calls[0][0].data.warehouseId).toBe(
+        "w-congelador",
+      );
+      expect(tx.stock.findFirst.mock.calls[0][0].where.warehouseId).toBe(
+        "w-congelador",
+      );
     });
 
     it("no toca stock en artículos sin inventario", async () => {

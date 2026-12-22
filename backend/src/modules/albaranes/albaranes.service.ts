@@ -1,3 +1,4 @@
+import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import {
   Injectable,
   Logger,
@@ -155,6 +156,7 @@ export class AlbaranesService {
     private readonly pythonOcrService: PythonOcrService,
     private readonly ocrConfigService: OcrConfigService,
     private readonly productSupplierOffersService: ProductSupplierOffersService,
+    private readonly storageWarehouses: StorageWarehouseService,
   ) {}
 
   /**
@@ -391,6 +393,7 @@ export class AlbaranesService {
           include: {
             matchedProduct: true,
             suggestedProduct: true,
+            warehouse: { select: { id: true, name: true } },
             // Devolución al proveedor que aplica esta línea negativa, o que
             // cubre esta línea de un abono aparte (para pintar y cuadrar totales).
             returnAppliedHere: { select: { id: true } },
@@ -410,7 +413,7 @@ export class AlbaranesService {
   /**
    * Detalle para la pantalla: cada línea lleva `pricePreview`, el precio que
    * dejaría en la ficha al confirmar (convertido al formato) y si hay que
-   * preguntar qué es 1 ud.
+   * preguntar qué es 1 ud. También `destination`: el almacén al que irá (o fue).
    */
   async findOneWithPricePreview(id: string, tenantId: string) {
     const albaran = await this.findOne(id, tenantId);
@@ -418,11 +421,38 @@ export class AlbaranesService {
       albaran,
       tenantId,
     );
+    // Confirmado: el almacén quedó fijado en la línea; ya no manda la categoría.
+    const settled =
+      albaran.status === AlbaranStatus.CONFIRMADO ||
+      albaran.status === AlbaranStatus.ARCHIVADO;
+    const destinations = settled
+      ? null
+      : await this.storageWarehouses.resolveForLines(tenantId, albaran.lines);
+    const destinationOf = (line: (typeof albaran.lines)[number]) => {
+      const found = destinations?.get(line.id);
+      if (found) {
+        return found;
+      }
+      const warehouse = (settled && line.warehouse) || albaran.warehouse;
+      return warehouse
+        ? {
+            warehouseId: warehouse.id,
+            warehouseName: warehouse.name,
+            source: "ALBARAN" as const,
+            categoryName: null,
+          }
+        : null;
+    };
     return {
       ...albaran,
       lines: albaran.lines.map((line) => ({
         ...line,
         pricePreview: previews[line.id] ?? null,
+        // Portes y tasas no entran en ningún almacén.
+        destination:
+          line.matchedProduct?.tracksInventory === false
+            ? null
+            : destinationOf(line),
       })),
     };
   }
@@ -602,6 +632,16 @@ export class AlbaranesService {
       (dto.unit !== undefined && dto.unit !== line.unit)
     ) {
       updateData.unitBasis = null;
+    }
+    if (dto.warehouseId !== undefined) {
+      updateData.warehouseId = dto.warehouseId
+        ? await this.resolveAlbaranWarehouse(tenantId, dto.warehouseId)
+        : null;
+    } else if (
+      dto.matchedProductId !== undefined &&
+      dto.matchedProductId !== line.matchedProductId
+    ) {
+      updateData.warehouseId = null;
     }
     if (
       updateData.lineAmount !== undefined &&
@@ -1134,8 +1174,10 @@ export class AlbaranesService {
         matchedProductId: productId,
         matchStatus: "MATCH_ALTO",
         confidence: 1.0,
-        // Otro artículo, otro formato: lo que era 1 ud se vuelve a deducir.
-        ...(productId !== line.matchedProductId ? { unitBasis: null } : {}),
+        // Otro artículo, otro formato y otro sitio: se vuelven a deducir.
+        ...(productId !== line.matchedProductId
+          ? { unitBasis: null, warehouseId: null }
+          : {}),
       },
     });
 
@@ -1194,6 +1236,7 @@ export class AlbaranesService {
         matchStatus: "NUEVO",
         confidence: 0,
         unitBasis: null,
+        warehouseId: null,
         suggestedProductId: null,
         suggestionDismissed: true,
         ...(line.lineStatus === LineStatus.CONFIRMADO

@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
 import { CuinerStockService } from "./cuiner-stock.service";
+import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 
 const line = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -119,8 +120,13 @@ function makePrisma(opts: {
   return prisma;
 }
 
+const resolveForProducts = jest.fn(async () => new Map());
+
 const serviceWith = (prisma: ReturnType<typeof makePrisma>) =>
-  new CuinerStockService(prisma as unknown as PrismaService);
+  new CuinerStockService(
+    prisma as unknown as PrismaService,
+    { resolveForProducts } as unknown as StorageWarehouseService,
+  );
 
 describe("CuinerStockService.preview", () => {
   it("calcula el consumo neto por artículo y lista lo que falta enlazar", async () => {
@@ -213,6 +219,21 @@ describe("CuinerStockService.apply", () => {
     expect(prisma.stockMovement.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ warehouseId: "w-general" }),
     });
+  });
+
+  it("descuenta cada artículo de donde se guarda", async () => {
+    const prisma = makePrisma({});
+    resolveForProducts.mockResolvedValueOnce(
+      new Map([["carne", { warehouseId: "w-congelador" }]]),
+    );
+    await serviceWith(prisma).apply("t1");
+    const byProduct = Object.fromEntries(
+      prisma.stockMovement.create.mock.calls.map(([{ data }]) => {
+        const d = data as { productId: string; warehouseId: string };
+        return [d.productId, d.warehouseId];
+      }),
+    );
+    expect(byProduct).toEqual({ carne: "w-congelador", agua: "w1" });
   });
 
   it("descuenta un movimiento por artículo y marca las líneas", async () => {

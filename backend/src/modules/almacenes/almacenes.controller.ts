@@ -32,6 +32,7 @@ import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { ProductBarcodeService } from "./product-barcode.service";
+import { StorageWarehouseService } from "./storage-warehouse.service";
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
@@ -41,6 +42,7 @@ import {
   AddInventoryCountEntryDto,
   SetProductShelfDto,
   SetProductBarcodeDto,
+  SetStorageWarehouseDto,
   StockQueryDto,
   TransferStockDto,
   ConfirmStockUnitsDto,
@@ -58,6 +60,7 @@ export class AlmacenesController {
     private readonly stockUnitReviewService: StockUnitReviewService,
     private readonly countEntryService: InventoryCountEntryService,
     private readonly barcodeService: ProductBarcodeService,
+    private readonly storageService: StorageWarehouseService,
   ) {}
 
   // Revisión de unidades del stock (antes de las rutas con :id)
@@ -106,6 +109,43 @@ export class AlmacenesController {
   @ApiOperation({ summary: "Listar inventarios" })
   async getInventories(@Req() req: any) {
     return await this.inventoryService.list(req.tenantId);
+  }
+
+  // Dónde se guarda cada cosa (antes de las rutas con :id)
+  @Get("donde-se-guarda")
+  @ApiOperation({
+    summary: "Almacén de cada categoría y de los artículos que van aparte",
+  })
+  async getStoragePlaces(@Req() req: any) {
+    return this.storageService.list(req.tenantId);
+  }
+
+  @Put("donde-se-guarda/categorias/:categoryId")
+  @ApiOperation({ summary: "Elegir dónde se guarda una categoría" })
+  async setCategoryStorage(
+    @Req() req: any,
+    @Param("categoryId") categoryId: string,
+    @Body() dto: SetStorageWarehouseDto,
+  ) {
+    return this.storageService.setCategory(
+      req.tenantId,
+      categoryId,
+      dto.warehouseId ?? null,
+    );
+  }
+
+  @Put("donde-se-guarda/articulos/:productId")
+  @ApiOperation({ summary: "Elegir dónde se guarda un artículo" })
+  async setProductStorage(
+    @Req() req: any,
+    @Param("productId") productId: string,
+    @Body() dto: SetStorageWarehouseDto,
+  ) {
+    return this.storageService.setProduct(
+      req.tenantId,
+      productId,
+      dto.warehouseId ?? null,
+    );
   }
 
   @Get(":id")
