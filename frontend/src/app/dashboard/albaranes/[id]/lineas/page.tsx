@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, CheckCircle, CheckCircle2, XCircle, Package, Search, Plus, Check, X, Clock, Pencil, Undo2, ArrowLeftRight } from 'lucide-react';
+import { ALBARANES_LIST_PATH, safeReturnTo } from '@/lib/albaran-list-url';
 import type { AlbaranLine, AlbaranStatus, LineStatus } from '@/lib/api-albaran';
 
 // Móvil: la tabla de 10 columnas no cabe (quedaba recortada tras un scroll
@@ -60,7 +61,7 @@ export default function AlbaranLineasPage() {
   // Si se llegó desde un Pedido (ver ReceptionSection), "Confirmar" y "Volver"
   // deben regresar allí en vez de al listado de Albaranes por defecto.
   const returnTo = searchParams.get('returnTo');
-  const backHref = returnTo || '/dashboard/albaranes';
+  const backHref = safeReturnTo(returnTo) ?? ALBARANES_LIST_PATH;
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { albaran, loading, error, refetch } = useAlbaranDetail(id);
   const { data: albaranReturns } = useAlbaranReturns(id);

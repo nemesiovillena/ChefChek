@@ -53,11 +53,14 @@ export function AlbaranesTable({
   sort,
   onSortChange,
   onDeleted,
+  detailHref,
 }: {
   albaranes: Albaran[];
   sort: AlbaranSort | null;
   onSortChange: (sort: AlbaranSort) => void;
   onDeleted: (id: string) => void;
+  /** A dónde lleva cada fila: incluye la página del listado para poder volver. */
+  detailHref: (id: string) => string;
 }) {
   const router = useRouter();
 
@@ -109,7 +112,7 @@ export function AlbaranesTable({
           </thead>
           <tbody className={tbodyClass}>
             {albaranes.map((a) => {
-              const href = `/dashboard/albaranes/${a.id}`;
+              const href = detailHref(a.id);
               return (
                 <tr
                   key={a.id}

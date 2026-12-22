@@ -9,6 +9,8 @@ import { formatAlbaranDate, formatEuros } from '@/lib/albaran-list-format';
 
 interface AlbaranCardProps {
   albaran: Albaran;
+  /** A dónde lleva la tarjeta: incluye la página del listado para poder volver. */
+  href: string;
   onDelete?: (id: string) => void;
 }
 
@@ -17,14 +19,14 @@ interface AlbaranCardProps {
  * enlace se estira con after:inset-0) y el menú «⋯» queda por encima, fuera
  * del enlace.
  */
-export function AlbaranCard({ albaran, onDelete }: AlbaranCardProps) {
+export function AlbaranCard({ albaran, href, onDelete }: AlbaranCardProps) {
   const number = supplierAlbaranNumber(albaran.albaranNumber) || 'Sin número';
   return (
     <div className="relative flex flex-col gap-2 rounded-xl border border-line-soft bg-surface-raised py-3 pl-4 pr-2 transition-colors hover:border-line has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       {/* min-w-0 + truncate: un número largo no empuja el estado ni el menú fuera */}
       <div className="flex items-center gap-2">
         <Link
-          href={`/dashboard/albaranes/${albaran.id}`}
+          href={href}
           className="min-w-0 flex-1 truncate font-semibold text-text-strong outline-none after:absolute after:inset-0 after:rounded-xl"
         >
           {number}

@@ -25,6 +25,7 @@ import { getDisplayTotals } from '@/lib/albaran-total-check';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Building2, Calendar, FileText, Trash2, CheckCircle, Archive, Eye, Edit2, ShoppingCart, ArrowUpRight, MoreHorizontal } from 'lucide-react';
+import { ALBARANES_LIST_PATH, safeReturnTo } from '@/lib/albaran-list-url';
 import type { AlbaranStatus } from '@/lib/api-albaran';
 
 export default function AlbaranResumenPage() {
@@ -35,7 +36,7 @@ export default function AlbaranResumenPage() {
   // Si se llegó desde un Pedido (ver ReceptionSection), "Confirmar" y "Volver"
   // deben regresar allí en vez de al listado de Albaranes por defecto.
   const returnTo = searchParams.get('returnTo');
-  const backHref = returnTo || '/dashboard/albaranes';
+  const backHref = safeReturnTo(returnTo) ?? ALBARANES_LIST_PATH;
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { albaran, loading, error, refetch } = useAlbaranDetail(id);
   // Solo mientras se puede actuar sobre el albarán (borrarlo, cambiarlo de
@@ -297,7 +298,7 @@ export default function AlbaranResumenPage() {
                 <button
                   type="button"
                   className="mt-1 font-medium underline"
-                  onClick={() => router.push(`/dashboard/albaranes/${id}/lineas`)}
+                  onClick={() => router.push(`/dashboard/albaranes/${id}/lineas${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`)}
                 >
                   Revisar líneas
                 </button>
@@ -385,7 +386,7 @@ export default function AlbaranResumenPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => router.push(`/dashboard/albaranes/${id}/lineas`)}
+                        onClick={() => router.push(`/dashboard/albaranes/${id}/lineas${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`)}
                         aria-label="Ver líneas del albarán"
                         className="h-6 px-2 text-primary hover:text-primary hover:bg-secondary-container/60"
                       >
