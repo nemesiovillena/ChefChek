@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   Loader2,
   Star,
+  Pencil,
   ArrowLeftRight,
   ClipboardList,
   Scale,
@@ -37,6 +38,7 @@ import {
 import InventoryTab from './components/inventory-tab';
 import StockUnitReviewTab from './components/stock-unit-review-tab';
 import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
+import EditWarehouseDialog from './components/edit-warehouse-dialog';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
@@ -57,6 +59,8 @@ export default function WarehousePage() {
     error,
     refetch,
     createWarehouse,
+    updateWarehouse,
+    isUpdating,
     createStockMovement,
     setDefaultWarehouse,
     isSettingDefault,
@@ -76,6 +80,7 @@ export default function WarehousePage() {
   const setCurrentStep = (index: number) =>
     router.replace(`/dashboard/warehouse?tab=${TAB_IDS[index]}`, { scroll: false });
   const [isCreateWarehouseModalOpen, setIsCreateWarehouseModalOpen] = useState(false);
+  const [editingWarehouseId, setEditingWarehouseId] = useState<string | null>(null);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [newWarehouseName, setNewWarehouseName] = useState('');
@@ -99,6 +104,8 @@ export default function WarehousePage() {
   if (authLoading || !isAuthenticated) {
     return null;
   }
+
+  const editingWarehouse = warehouses.find((w) => w.id === editingWarehouseId);
 
   const steps = [
     { title: 'Almacenes', icon: Warehouse },
@@ -278,28 +285,50 @@ export default function WarehousePage() {
                               </div>
                             </div>
                           </div>
-                          {!warehouse.isDefault && warehouse.isActive && (
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={isSettingDefault}
-                              onClick={() =>
-                                setDefaultWarehouse(warehouse.id).catch((err) =>
-                                  console.error('Error setting default warehouse:', err),
-                                )
-                              }
-                              title="Recibirá los albaranes y movimientos que no indiquen almacén"
+                              className="max-sm:h-11"
+                              onClick={() => setEditingWarehouseId(warehouse.id)}
+                              aria-label={`Editar ${warehouse.name}`}
                             >
-                              <Star className="h-4 w-4 mr-2" />
-                              Hacer predeterminado
+                              <Pencil className="h-4 w-4 mr-2" />
+                              Editar
                             </Button>
-                          )}
+                            {!warehouse.isDefault && warehouse.isActive && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={isSettingDefault}
+                                onClick={() =>
+                                  setDefaultWarehouse(warehouse.id).catch((err) =>
+                                    console.error('Error setting default warehouse:', err),
+                                  )
+                                }
+                                title="Recibirá los albaranes y movimientos que no indiquen almacén"
+                              >
+                                <Star className="h-4 w-4 mr-2" />
+                                Hacer predeterminado
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </Card>
                     ))
                   )}
                 </div>
               </ScrollArea>
+            )}
+
+            {editingWarehouse && (
+              <EditWarehouseDialog
+                key={editingWarehouse.id}
+                warehouse={editingWarehouse}
+                onSave={updateWarehouse}
+                isSaving={isUpdating}
+                onClose={() => setEditingWarehouseId(null)}
+              />
             )}
           </div>
         );
