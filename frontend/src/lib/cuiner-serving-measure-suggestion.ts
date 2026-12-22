@@ -37,11 +37,11 @@ export function unitCategory(unit: string | null | undefined): UnitCategory | nu
   return UNIT_CATEGORY[(unit ?? '').trim().toLowerCase()] ?? null;
 }
 
-/** Medidas que encajan con la unidad en que se cuenta el artículo. */
 /**
  * Medidas que encajan con el artículo: las de su misma magnitud y, si se
  * cuenta en kilos o litros y tiene peso medio por pieza, también las de
- * unidades (una zamburiña = su peso medio). Igual que el servidor.
+ * unidades (una zamburiña = su peso medio). Al revés, una bebida contada en
+ * unidades admite cl y litros si dice cuántos lleva. Igual que el servidor.
  */
 export function measuresForProduct(
   measures: ServingMeasure[],
@@ -50,10 +50,11 @@ export function measuresForProduct(
 ): ServingMeasure[] {
   const ref = unitCategory(referenceUnit);
   if (!ref) return [];
-  const byPieces = ref !== 'unidad' && (avgUnitWeight ?? 0) > 0;
+  const hasContent = (avgUnitWeight ?? 0) > 0;
+  const bridge: UnitCategory | null = hasContent ? (ref === 'unidad' ? 'volumen' : 'unidad') : null;
   return measures.filter((m) => {
     const category = unitCategory(m.unit);
-    return category === ref || (byPieces && category === 'unidad');
+    return category !== null && (category === ref || category === bridge);
   });
 }
 
@@ -70,6 +71,23 @@ export function needsAvgUnitWeight(
     !((avgUnitWeight ?? 0) > 0) &&
     measures.some((m) => unitCategory(m.unit) === 'unidad')
   );
+}
+
+/**
+ * ¿Falta decir cuántos litros lleva cada unidad para poder venderlo por copas?
+ * Solo si el nombre del plato apunta a una medida en cl o litros: un refresco
+ * vendido entero no necesita el dato.
+ */
+export function needsLitresPerUnit(
+  measures: ServingMeasure[],
+  dishName: string,
+  productHint: string,
+  referenceUnit: string,
+  avgUnitWeight?: number | null,
+): boolean {
+  if (unitCategory(referenceUnit) !== 'unidad' || (avgUnitWeight ?? 0) > 0) return false;
+  const byVolume = measures.filter((m) => unitCategory(m.unit) === 'volumen');
+  return suggestMeasure(dishName, byVolume, productHint) !== null;
 }
 
 /** Mayúsculas sin tildes (la Ñ se conserva: CAÑA ≠ CANA). */

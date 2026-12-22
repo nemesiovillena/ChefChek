@@ -27,6 +27,7 @@ import TabNutricion from './tab-nutricion';
 import TabMermas from './tab-mermas';
 import { isCleanStock } from '@/lib/stock-state';
 import TabCodigos from './tab-codigos';
+import { unitCategory } from '@/lib/cuiner-serving-measure-suggestion';
 import { ProductPriceHistoryChart } from '@/components/products/product-price-history-chart';
 import { ProductPriceHistoryTable } from '@/components/products/product-price-history-table';
 import { ProductLotHistoryTable } from '@/components/products/product-lot-history-table';
@@ -200,6 +201,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     () => (initialTab && TABS.some((t) => t.id === initialTab) ? initialTab : 'formato-precio'),
   );
   const [formData, setFormData] = useState(() => deriveFormData(article));
+  const countedInUnits = unitCategory(formData.referenceUnit) === 'unidad';
   const [offerEdit, setOfferEdit] = useState<SupplierOfferEdit | null>(null);
   // Base del precio tecleado. Al crear se suele saber el €/kilo («el kilo a
   // 5,57»); al editar, el campo trae el precio guardado, que es por formato.
@@ -512,19 +514,20 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
               />
               <div className="mt-4 grid gap-1 sm:max-w-xs">
                 <label htmlFor="avg-unit-weight" className="text-sm font-medium text-text-default">
-                  Peso medio por pieza (kg o L)
+                  {countedInUnits ? 'Litros por unidad (o kg, si es comida)' : 'Peso medio por pieza (kg o L)'}
                 </label>
                 <input
                   id="avg-unit-weight"
                   inputMode="decimal"
                   value={formData.avgUnitWeight}
                   onChange={(e) => setFormData({ ...formData, avgUnitWeight: e.target.value })}
-                  placeholder="Ej. 0,04 (una zamburiña)"
+                  placeholder={countedInUnits ? 'Ej. 0,75 (una botella de vino)' : 'Ej. 0,04 (una zamburiña)'}
                   className="w-full px-3 py-2 border border-line rounded-md focus:outline-none focus:ring-ring focus:border-ring"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Para vender o recibir por piezas lo que compras por kilo o litro. Si lo dejas vacío, se aprende al cruzar un pedido en
-                  unidades con un albarán en kilos.
+                  {countedInUnits
+                    ? 'Cuentas y compras en botellas, y puedes venderlas por copas o usarlas en recetas en cl o litros. Con 0,75, una copa de 15 cl descuenta 0,2 botellas.'
+                    : 'Para vender o recibir por piezas lo que compras por kilo o litro. Si lo dejas vacío, se aprende al cruzar un pedido en unidades con un albarán en kilos.'}
                 </p>
               </div>
             </>

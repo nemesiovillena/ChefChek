@@ -180,9 +180,15 @@ export class CuinerServingMeasuresService {
     ) {
       return;
     }
-    const byPieces =
-      getUnitMeta(measure.unit)?.category === "unidad" &&
-      getUnitMeta(product.referenceUnit)?.category !== "unidad";
+    const measureCategory = getUnitMeta(measure.unit)?.category;
+    const countedInUnits =
+      getUnitMeta(product.referenceUnit)?.category === "unidad";
+    if (measureCategory === "volumen" && countedInUnits) {
+      throw new BadRequestException(
+        `Para vender «${product.name}» por copas, indica cuántos litros lleva cada unidad en la ficha del artículo`,
+      );
+    }
+    const byPieces = measureCategory === "unidad" && !countedInUnits;
     throw new BadRequestException(
       byPieces
         ? `Para vender «${product.name}» por unidades, indica su peso medio por unidad en la ficha del artículo`

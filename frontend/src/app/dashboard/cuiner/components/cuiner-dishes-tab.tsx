@@ -9,7 +9,7 @@ import { useProductSearch } from '@/hooks/use-product-search';
 import type { Product } from '@/hooks/use-products';
 import { useCuinerDishes, useDeleteCuinerDishMap, useServingMeasures, useSetCuinerDishMap } from '@/hooks/use-cuiner';
 import { CUINER_DISH_TIPO_LABELS, type CuinerDishRow, type CuinerDishTipo } from '@/lib/cuiner-types';
-import { formatMeasure, measuresForProduct, needsAvgUnitWeight, suggestMeasure } from '@/lib/cuiner-serving-measure-suggestion';
+import { formatMeasure, measuresForProduct, needsAvgUnitWeight, needsLitresPerUnit, suggestMeasure } from '@/lib/cuiner-serving-measure-suggestion';
 import { CuinerBulkLinkPanel } from './cuiner-bulk-link-panel';
 import { Pager, inputCls } from './cuiner-link-cell';
 
@@ -72,6 +72,19 @@ function ServingMeasureStep({
           precio.
         </p>
       )}
+      {!measures.isLoading &&
+        needsLitresPerUnit(
+          measures.data ?? [],
+          dish.nombre,
+          `${product.name} ${product.category?.name ?? ''}`,
+          product.referenceUnit,
+          product.avgUnitWeight,
+        ) && (
+          <p className="text-sm text-warning">
+            Para venderlo por copas, indica los «Litros por unidad» en la ficha del artículo, pestaña Formato y precio. Si no, cada
+            venta descontará una unidad entera.
+          </p>
+        )}
       {!measures.isLoading && options.length === 0 && (
         <p className="text-sm text-text-muted">
           No hay medidas para artículos en {product.referenceUnit || 'esa unidad'}: cada venta descontará 1 unidad entera.
