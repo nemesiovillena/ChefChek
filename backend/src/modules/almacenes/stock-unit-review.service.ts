@@ -4,7 +4,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import { resolveAlbaranLineCost } from "../../common/utils/albaran-line-cost.util";
+import { getUnitMeta } from "../../common/utils/product-costing.util";
 import {
+  ALREADY_IN_STOCK_UNIT,
+  LineUnitBasisChoice,
+  ReferenceQuantity,
   STOCK_UNIT_PRODUCT_FIELDS,
   StockUnitProduct,
   toReferenceQuantity,
@@ -12,9 +17,37 @@ import {
 import { ConfirmStockUnitsDto } from "./dto/almacenes.dto";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
-/** «Caja 24», «pack 6», «C/12», «3x5 l»: formatos que llevan varias unidades. */
-const MULTI_UNIT_FORMAT =
-  /(caja|pack|bandeja|garrafa|saco|c\/)\s*\d+|\b([2-9]|\d{2,})\s*x\s*\d/i;
+/** «3x5 l», «5x30 und»: varias unidades; el grupo 2 es otro recuento si no es peso. */
+const MULTIPLIED_FORMAT =
+  /\b([2-9]|\d{2,})\s*x\s*(\d+(?:[.,]\d+)?)\s*([a-z]*)/i;
+/** «Caja 24», «pack 6», «C/12»: el número cuenta unidades salvo que sea un peso. */
+const COUNTED_FORMAT =
+  /(?:caja|pack|bandeja|garrafa|saco|c\/)\s*(\d+(?:[.,]\d+)?)\s*([a-z]*)/i;
+
+const isMeasureWord = (word: string) => {
+  const meta = getUnitMeta(word);
+  return !!meta && meta.category !== "unidad";
+};
+
+/**
+ * Cuántas unidades anuncia el nombre del formato: 24 en «Caja 24 u», 150 en
+ * «Caja 5x30 und», 5 en «Caja 5x1 kg»; null en «Saco 5KG», que es un peso.
+ */
+export function unitsInFormatName(format: string | null | undefined) {
+  const text = format ?? "";
+  const multiplied = MULTIPLIED_FORMAT.exec(text);
+  if (multiplied) {
+    const inner = Number(multiplied[2].replace(",", "."));
+    const innerIsCount = getUnitMeta(multiplied[3])?.category === "unidad";
+    return Number(multiplied[1]) * (innerIsCount ? inner : 1);
+  }
+  const counted = COUNTED_FORMAT.exec(text);
+  if (!counted || isMeasureWord(counted[2])) {
+    return null;
+  }
+  const units = Number(counted[1].replace(",", "."));
+  return Number.isInteger(units) && units > 1 ? units : null;
+}
 
 /** Id del albarán en el motivo del movimiento: «… (id)» o «… [id]». */
 const ALBARAN_ID_IN_REASON = /[([](c[a-z0-9]{20,})[)\]]/;
@@ -56,6 +89,53 @@ export interface StockUnitReviewItem {
   rows: StockUnitReviewRow[];
 }
 
+type AlbaranLinePrice = {
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number | null;
+  unitBasis: LineUnitBasisChoice | null;
+};
+
+type ReviewProduct = StockUnitProduct & { discountPercentage?: number | null };
+
+/** Lo que decía el documento, antes de convertir. */
+const documentEntry = (m: Movement) =>
+  // Antes de la conversión el movimiento guardaba la cantidad tal cual (sin
+  // original); después, ya convertida y con el original aparte.
+  m.originalUnit === null
+    ? { quantity: m.quantity, unit: m.unit }
+    : { quantity: m.originalQuantity ?? m.quantity, unit: m.originalUnit };
+
+/**
+ * Convierte con el precio de la línea. La ficha puede guardar el precio con el
+ * descuento o la tarifa, así que se prueban los dos; si se contradicen, no se
+ * elige ninguno y la línea queda en duda.
+ */
+function convertWithLine(
+  product: ReviewProduct,
+  quantity: number,
+  unit: string,
+  line: AlbaranLinePrice | null,
+): ReferenceQuantity {
+  if (!line) {
+    return toReferenceQuantity(product, quantity, unit);
+  }
+  const net = resolveAlbaranLineCost({
+    applyDiscountToCost: true,
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    totalPrice: line.totalPrice,
+    discountPercentage: product.discountPercentage,
+  });
+  const [byNet, byGross] = [net, line.unitPrice].map((price) =>
+    toReferenceQuantity(product, quantity, unit, price, line.unitBasis),
+  );
+  if (byNet.certain && byGross.certain && byNet.quantity !== byGross.quantity) {
+    return toReferenceQuantity(product, quantity, unit);
+  }
+  return byNet.certain ? byNet : byGross;
+}
+
 /** Signo con que un movimiento cambia el stock. */
 const signed = (m: { type: string }, quantity: number) =>
   m.type === "EXIT" ? -quantity : quantity;
@@ -85,6 +165,7 @@ export class StockUnitReviewService {
         id: true,
         name: true,
         ...STOCK_UNIT_PRODUCT_FIELDS,
+        discountPercentage: true,
         stocks: {
           // El limpio nace ya en la unidad de referencia: solo se revisa el sucio.
           where: {
@@ -138,12 +219,12 @@ export class StockUnitReviewService {
       }),
     ]);
 
-    // Los movimientos de antes de la conversión no guardaban el precio, pero
-    // su línea de albarán sí: dice si «unidad» era una caja o una suelta.
+    // El movimiento no guarda el precio, pero su línea de albarán sí: dice si
+    // «unidad» era una caja o una suelta.
     const albaranIds = [
       ...new Set(
         movements
-          .filter((m) => m.originalUnit === null)
+          .filter((m) => m.originalUnit === null || m.unitUncertain)
           .map((m) => ALBARAN_ID_IN_REASON.exec(m.reason ?? "")?.[1])
           .filter((id): id is string => !!id),
       ),
@@ -159,6 +240,8 @@ export class StockUnitReviewService {
             matchedProductId: true,
             quantity: true,
             unitPrice: true,
+            totalPrice: true,
+            unitBasis: true,
           },
         })
       : [];
@@ -167,15 +250,17 @@ export class StockUnitReviewService {
       const key = `${l.albaranId}:${l.matchedProductId}`;
       linesOf.set(key, [...(linesOf.get(key) ?? []), l]);
     }
-    const priceOf = (m: Movement): number | null => {
+    const lineOf = (m: Movement): AlbaranLinePrice | null => {
       const albaranId = ALBARAN_ID_IN_REASON.exec(m.reason ?? "")?.[1];
       const candidates = albaranId
         ? (linesOf.get(`${albaranId}:${m.productId}`) ?? [])
         : [];
-      const line =
-        candidates.find((l) => Math.abs(l.quantity) === Math.abs(m.quantity)) ??
-        candidates[0];
-      return line ? line.unitPrice : null;
+      const quantity = Math.abs(documentEntry(m).quantity);
+      return (
+        candidates.find((l) => Math.abs(l.quantity) === quantity) ??
+        candidates[0] ??
+        null
+      );
     };
 
     const resetAt = new Map<string, Date>();
@@ -200,6 +285,7 @@ export class StockUnitReviewService {
     for (const p of withStock) {
       const reasons = new Set<string>();
       const rows: StockUnitReviewRow[] = [];
+      const pending: Movement[] = [];
       for (const stock of p.stocks) {
         const key = `${p.id}@${stock.warehouseId}`;
         const reset = [resetAt.get(key), stock.unitsReviewedAt]
@@ -208,13 +294,14 @@ export class StockUnitReviewService {
         const window = (byRow.get(key) ?? []).filter(
           (m) => !reset || m.createdAt > reset,
         );
-        const row = this.reviewRow(p, stock, window, reasons, priceOf);
+        pending.push(...window);
+        const row = this.reviewRow(p, stock, window, reasons, lineOf);
         if (row) {
           rows.push(row);
         }
       }
 
-      const fichaDoubt = this.fichaDoubt(p);
+      const fichaDoubt = this.fichaDoubt(p, pending);
       if (fichaDoubt) {
         reasons.add(fichaDoubt);
         // Con la ficha mal, cualquier cuenta saldría mal: primero la ficha.
@@ -251,14 +338,24 @@ export class StockUnitReviewService {
   }
 
   /**
-   * Ficha que no cuadra y que falsearía cualquier conversión: formato de
-   * varias unidades contado como 1 («Caja 3x5 l» con 1 unidad), o artículo
-   * por unidades con un tamaño de unidad distinto de 1.
+   * Ficha que no cuadra y que falsearía la conversión de lo que ha entrado:
+   * formato de varias unidades contado como 1 («Caja 3x5 l» con 1 unidad), o
+   * artículo por unidades con un tamaño de unidad distinto de 1. Lo que entró
+   * pesado no depende de la ficha, y lo ya contado o revisado tampoco.
    */
-  private fichaDoubt(p: StockUnitProduct): string | null {
+  private fichaDoubt(p: StockUnitProduct, pending: Movement[]): string | null {
+    const byFormat = pending
+      .filter((m) => m.originalUnit !== ALREADY_IN_STOCK_UNIT)
+      .map(documentEntry)
+      .filter((e) => toReferenceQuantity(p, 1, e.unit).rule === "format");
+    if (byFormat.length === 0) {
+      return null;
+    }
+    const unitsInName =
+      (p.unitsPerFormat ?? 1) <= 1 ? unitsInFormatName(p.purchaseFormat) : null;
     if (
-      (p.unitsPerFormat ?? 1) <= 1 &&
-      MULTI_UNIT_FORMAT.test(p.purchaseFormat ?? "")
+      unitsInName !== null &&
+      !this.countsLooseUnits(p, unitsInName, byFormat)
     ) {
       return `El formato «${p.purchaseFormat}» cuenta como 1 unidad: corrige en la ficha cuántas unidades lleva y vuelve aquí`;
     }
@@ -271,12 +368,28 @@ export class StockUnitReviewService {
   }
 
   /**
+   * «Caja 12 und» comprada siempre de 12 en 12: el albarán ya cuenta unidades
+   * sueltas y la ficha está bien. En un artículo de kilo o litro solo vale si
+   * la ficha dice cuánto pesa cada una: con el tamaño a 1 puede estar sin poner.
+   */
+  private countsLooseUnits(
+    p: StockUnitProduct,
+    unitsInName: number,
+    entries: { quantity: number }[],
+  ): boolean {
+    const sizeIsKnown =
+      getUnitMeta(p.referenceUnit)?.category === "unidad" ||
+      (p.referenceUnitSize ?? 1) !== 1;
+    return sizeIsKnown && entries.every((e) => e.quantity % unitsInName === 0);
+  }
+
+  /**
    * Una fila de stock (artículo en un almacén): si desde la última revisión o
    * inventario entró algo en una unidad que no era la de referencia, propone
    * la cantidad corrigiendo solo esos movimientos.
    */
   private reviewRow(
-    product: StockUnitProduct,
+    product: ReviewProduct,
     stock: {
       id: string;
       quantity: number;
@@ -284,7 +397,7 @@ export class StockUnitReviewService {
     },
     window: Movement[],
     reasons: Set<string>,
-    priceOf: (m: Movement) => number | null,
+    lineOf: (m: Movement) => AlbaranLinePrice | null,
   ): StockUnitReviewRow | null {
     const unitsPerFormat = Math.max(product.unitsPerFormat ?? 1, 1);
     const perUnit =
@@ -299,22 +412,15 @@ export class StockUnitReviewService {
     const seen: string[] = [];
 
     for (const m of window) {
-      // Antes de la conversión el movimiento guardaba la cantidad tal cual
-      // (sin original); después, ya convertida y con el original aparte.
       const legacy = m.originalUnit === null;
-      const raw = legacy ? m.quantity : (m.originalQuantity ?? m.quantity);
-      const unit = legacy ? m.unit : m.originalUnit!;
-      const ref = toReferenceQuantity(
-        product,
-        raw,
-        unit,
-        legacy ? priceOf(m) : null,
-      );
+      if (!legacy && !m.unitUncertain) {
+        continue;
+      }
+      const { quantity: raw, unit } = documentEntry(m);
+      const ref = convertWithLine(product, raw, unit, lineOf(m));
       const isAmbiguous =
         !ref.certain && ref.rule === "format" && unitsPerFormat > 1;
-      const needsReview = legacy
-        ? ref.quantity !== raw || !ref.certain
-        : m.unitUncertain;
+      const needsReview = !ref.certain || ref.quantity !== m.quantity;
       if (!needsReview) {
         continue;
       }

@@ -1,4 +1,8 @@
-import { StockUnitReviewService } from "./stock-unit-review.service";
+import { ALREADY_IN_STOCK_UNIT } from "../../common/utils/stock-units.util";
+import {
+  StockUnitReviewService,
+  unitsInFormatName,
+} from "./stock-unit-review.service";
 
 const almendra = {
   id: "almendra",
@@ -231,6 +235,202 @@ describe("StockUnitReviewService.list", () => {
     );
     // Con la ficha mal no se propone nada: primero hay que corregirla.
     expect(item.rows[0]).toMatchObject({ proposal: null, options: [] });
+  });
+});
+
+describe("unitsInFormatName", () => {
+  it.each([
+    ["Caja 24 u", 24],
+    ["Caja 24", 24],
+    ["CAJA 100 SOBRES", 100],
+    ["Caja 5x30 und", 150],
+    ["Caja 5x1 kg", 5],
+    ["Caja 6x1,6 kg", 6],
+    ["Caja 12x1", 12],
+    ["SACO 5KG", null],
+    ["Caja 4,5 kg", null],
+    ["Caja 1 kg", null],
+    ["Bolsa", null],
+    [null, null],
+  ])("%s → %s", (format, expected) => {
+    expect(unitsInFormatName(format)).toBe(expected);
+  });
+});
+
+describe("StockUnitReviewService.list: falsas alarmas", () => {
+  const list = (...args: Parameters<typeof makePrisma>) =>
+    new StockUnitReviewService(makePrisma(...args)).list("t1");
+  const caja12 = {
+    ...cerveza,
+    purchaseFormat: "Caja 12 und",
+    unitsPerFormat: 1,
+    unitSize: 1,
+    purchasePrice: 4.48,
+  };
+
+  it("caja de 12 comprada de 12 en 12: la ficha está bien", async () => {
+    expect(
+      await list(
+        [{ ...caja12, stocks: [stockRow("s1", 36)] }],
+        [mv("cerveza", 24, "unidad"), mv("cerveza", 12, "unidad")],
+      ),
+    ).toEqual([]);
+  });
+
+  it("caja de 12 de la que entra 1: la ficha está mal", async () => {
+    const [item] = await list(
+      [{ ...caja12, stocks: [stockRow("s1", 1)] }],
+      [mv("cerveza", 1, "unidad")],
+    );
+    expect(item.reasons[0]).toContain("cuenta como 1 unidad");
+  });
+
+  it("artículo de kilo con el tamaño sin poner: sigue pidiendo la ficha", async () => {
+    const [item] = await list(
+      [
+        {
+          ...almendra,
+          purchaseFormat: "Caja 6 un bolsa 2kg",
+          referenceUnitSize: 1,
+          unitSize: 1,
+          stocks: [stockRow("s1", 6)],
+        },
+      ],
+      [mv("almendra", 6, "unidad")],
+    );
+    expect(item.reasons[0]).toContain("cuenta como 1 unidad");
+  });
+
+  it("lo que entró pesado no depende de la ficha", async () => {
+    expect(
+      await list(
+        [
+          {
+            ...almendra,
+            purchaseFormat: "Caja 5x1 kg",
+            referenceUnitSize: 1,
+            unitSize: 1,
+            stocks: [stockRow("s1", 5)],
+          },
+        ],
+        [mv("almendra", 5, "kilo")],
+      ),
+    ).toEqual([]);
+  });
+
+  it("tras contarlo en un inventario, la ficha deja de avisar", async () => {
+    expect(
+      await list(
+        [{ ...caja12, stocks: [stockRow("s1", 7)] }],
+        [
+          mv("cerveza", 1, "unidad"),
+          // El ajuste del propio recuento se guarda justo después del cierre.
+          mv("cerveza", 6, "unidad", {
+            type: "ADJUSTMENT",
+            originalQuantity: 6,
+            originalUnit: ALREADY_IN_STOCK_UNIT,
+            createdAt: new Date("2026-11-10T00:00:01"),
+          }),
+        ],
+        [
+          {
+            warehouseId: "w1",
+            completedAt: new Date("2026-11-10"),
+            items: [{ productId: "cerveza" }],
+          },
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  const albaranId = "cmv9a33vu05mcvju5v9p9zqc8";
+  const reason = `Entrada desde albarán ALB-0177 (${albaranId})`;
+
+  it("compara el precio con el descuento aplicado", async () => {
+    // Tarifa 32,75 €, neto 21 €: es la caja de la ficha.
+    const [item] = await list(
+      [{ ...cerveza, stocks: [stockRow("s1", 2)] }],
+      [mv("cerveza", 2, "unidad", { reason })],
+      [],
+      [
+        {
+          albaranId,
+          matchedProductId: "cerveza",
+          quantity: 2,
+          unitPrice: 32.75,
+          totalPrice: 42,
+        },
+      ],
+    );
+    expect(item.rows[0]).toMatchObject({ proposal: 48, options: [] });
+  });
+
+  it("si tarifa y neto se contradicen, lo deja en duda", async () => {
+    // Paquete de 2 a 10 €: la tarifa parece el paquete y el neto, una unidad.
+    const [item] = await list(
+      [
+        {
+          ...cerveza,
+          unitsPerFormat: 2,
+          unitSize: 2,
+          purchasePrice: 10,
+          stocks: [stockRow("s1", 1)],
+        },
+      ],
+      [mv("cerveza", 1, "unidad", { reason })],
+      [],
+      [
+        {
+          albaranId,
+          matchedProductId: "cerveza",
+          quantity: 1,
+          unitPrice: 10,
+          totalPrice: 5,
+        },
+      ],
+    );
+    expect(item.rows[0].options).toHaveLength(2);
+  });
+
+  it("entrada dudosa que el precio confirma tal como está: no avisa", async () => {
+    expect(
+      await list(
+        [{ ...cerveza, stocks: [stockRow("s1", 48)] }],
+        [
+          mv("cerveza", 48, "unidad", {
+            reason,
+            originalQuantity: 2,
+            originalUnit: "ud",
+            unitUncertain: true,
+          }),
+        ],
+        [],
+        [
+          {
+            albaranId,
+            matchedProductId: "cerveza",
+            quantity: 2,
+            unitPrice: 32.75,
+            totalPrice: 42,
+          },
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  it("los ajustes de un inventario o traspaso no se vuelven a convertir", async () => {
+    expect(
+      await list(
+        [{ ...cerveza, stocks: [stockRow("s1", 30)] }],
+        [
+          mv("cerveza", 5, "unidad", {
+            type: "ADJUSTMENT",
+            originalQuantity: 5,
+            originalUnit: ALREADY_IN_STOCK_UNIT,
+          }),
+        ],
+      ),
+    ).toEqual([]);
   });
 });
 

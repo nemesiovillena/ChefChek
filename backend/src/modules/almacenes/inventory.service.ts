@@ -19,6 +19,7 @@ import {
   stockUnitCost,
 } from "../../common/utils/stock-valuation.util";
 import { wasteYieldFactor } from "../../common/utils/product-costing.util";
+import { ALREADY_IN_STOCK_UNIT } from "../../common/utils/stock-units.util";
 
 /**
  * Inventario físico de un almacén. Se cuenta artículo a artículo (borrador
@@ -387,6 +388,8 @@ export class InventoryService {
               type: "ADJUSTMENT",
               quantity: delta,
               unit: item.unit,
+              originalQuantity: delta,
+              originalUnit: ALREADY_IN_STOCK_UNIT,
               state,
               reason,
             },
@@ -444,6 +447,8 @@ export class InventoryService {
             productId: item.productId,
             type: "EXIT",
             unit: item.unit,
+            originalQuantity: out.quantity,
+            originalUnit: ALREADY_IN_STOCK_UNIT,
             reason,
             ...out,
           },
@@ -453,6 +458,8 @@ export class InventoryService {
             productId: item.productId,
             type: "ENTRANCE",
             unit: item.unit,
+            originalQuantity: into.quantity,
+            originalUnit: ALREADY_IN_STOCK_UNIT,
             reason,
             ...into,
           },
