@@ -226,6 +226,12 @@ function quantityAndPriceDisagree(
   return ratio >= UNIT_MISMATCH_FACTOR || ratio <= 1 / UNIT_MISMATCH_FACTOR;
 }
 
+/**
+ * `originalUnit` de los movimientos que nacen en la unidad del stock (recuentos
+ * y traspasos): no vienen de un documento, así que no hay nada que convertir.
+ */
+export const ALREADY_IN_STOCK_UNIT = "unidad del stock";
+
 /** Campos del artículo que necesita la conversión (para `select`). */
 export const STOCK_UNIT_PRODUCT_FIELDS = {
   referenceUnit: true,

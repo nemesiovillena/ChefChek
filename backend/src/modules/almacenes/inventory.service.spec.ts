@@ -126,12 +126,16 @@ describe("InventoryService.complete", () => {
           warehouseId: "w-general",
           type: "EXIT",
           quantity: 8,
+          originalQuantity: 8,
+          originalUnit: "unidad del stock",
         }),
         expect.objectContaining({
           productId: "carne",
           warehouseId: "w-cong",
           type: "ENTRANCE",
           quantity: 8,
+          originalQuantity: 8,
+          originalUnit: "unidad del stock",
         }),
       ]),
     );
@@ -174,6 +178,8 @@ describe("InventoryService.complete", () => {
         productId: "carne",
         type: "ADJUSTMENT",
         quantity: -3,
+        originalQuantity: -3,
+        originalUnit: "unidad del stock",
       }),
     ]);
     expect(result.data.changed).toBe(1);
