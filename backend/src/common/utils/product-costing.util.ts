@@ -60,15 +60,28 @@ const UNIT_ALIASES: {
  * Si alguna de las dos unidades no se reconoce, o pertenecen a categorías
  * distintas (p.ej. peso vs volumen), se asume que ya está en unidad de
  * referencia (factor 1) — no hay forma segura de convertir entre categorías.
+ * La excepción es una bebida contada en unidades que indica cuántos litros
+ * lleva cada una: 15 cl de una botella de 0,75 L son 0,2 unidades.
  */
 export function getUnitToReferenceFactor(
   ingredientUnit: string,
   referenceUnit: string,
+  litresPerUnit?: number | null,
 ): number {
   const unit = UNIT_ALIASES[(ingredientUnit || "").trim().toLowerCase()];
   const ref = UNIT_ALIASES[(referenceUnit || "").trim().toLowerCase()];
 
-  if (!unit || !ref || unit.category !== ref.category) {
+  if (!unit || !ref) {
+    return 1;
+  }
+  if (
+    unit.category === "volumen" &&
+    ref.category === "unidad" &&
+    Number(litresPerUnit ?? 0) > 0
+  ) {
+    return unit.toBase / Number(litresPerUnit);
+  }
+  if (unit.category !== ref.category) {
     return 1;
   }
 
@@ -126,6 +139,7 @@ export function calculateProductCostPerUnit(
     referenceUnit: string;
     discountPercentage?: number | null;
     wastePercentage?: number | null;
+    avgUnitWeight?: number | null;
   },
   ingredientUnit: string,
 ): number {
@@ -135,7 +149,11 @@ export function calculateProductCostPerUnit(
 
   return (
     (referencePrice / wasteYieldFactor(product.wastePercentage)) *
-    getUnitToReferenceFactor(ingredientUnit, product.referenceUnit)
+    getUnitToReferenceFactor(
+      ingredientUnit,
+      product.referenceUnit,
+      product.avgUnitWeight,
+    )
   );
 }
 

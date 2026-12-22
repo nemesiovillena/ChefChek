@@ -27,7 +27,7 @@ export interface ConsumptionProduct {
   referenceUnit: string;
   unitSize: number;
   tracksInventory: boolean;
-  /** kg o L de una pieza (zamburiña 0,04): puente para vender por unidades. */
+  /** kg o L de una pieza (zamburiña 0,04; botella 0,75): pasa de unidades a peso o litros. */
   avgUnitWeight?: number | null;
   /** Merma (%) del artículo: la receta lleva peso neto, el stock baja en bruto. */
   wastePercentage?: number | null;
@@ -104,7 +104,11 @@ export function explodeRecipe(
       const refQty =
         (ing.quantity *
           fraction *
-          getUnitToReferenceFactor(ing.unit, product.referenceUnit)) /
+          getUnitToReferenceFactor(
+            ing.unit,
+            product.referenceUnit,
+            product.avgUnitWeight,
+          )) /
         wasteYieldFactor(product.wastePercentage);
       const unitSize = product.unitSize > 0 ? product.unitSize : 1;
       formats.set(
@@ -142,7 +146,8 @@ export interface ConsumptionMeasure {
  * Cantidad, en la unidad de referencia del artículo, que sale en una venta
  * con esa medida. Misma magnitud: conversión directa (4 cl → 0,04 L). Medida
  * en unidades sobre un artículo en kilos o litros: piezas × peso medio por
- * pieza del artículo. Devuelve null si no se puede convertir (magnitudes
+ * pieza del artículo. Medida en cl o litros sobre un artículo en unidades:
+ * la parte de la botella que sale, según sus litros. Devuelve null si no se puede convertir (magnitudes
  * distintas sin peso medio): nunca se inventa 1 kilo por pieza.
  */
 export function measureToReferenceQuantity(
@@ -161,6 +166,12 @@ export function measureToReferenceQuantity(
     );
   }
   const weight = product.avgUnitWeight ?? 0;
+  if (m.category === "volumen" && ref.category === "unidad" && weight > 0) {
+    return (
+      measure.quantity *
+      getUnitToReferenceFactor(measure.unit, product.referenceUnit, weight)
+    );
+  }
   if (m.category === "unidad" && ref.category !== "unidad" && weight > 0) {
     const base = ref.category === "peso" ? "kg" : "l";
     return (

@@ -10,6 +10,8 @@ export interface LiveCostProduct {
   referenceUnit: string;
   discountPercentage: number | null;
   wastePercentage: number | null;
+  /** Litros por unidad: permite usar en litros una bebida contada en botellas. */
+  avgUnitWeight?: number | null;
 }
 
 /** Receta con sus líneas y el coste guardado, que solo es el último recurso. */

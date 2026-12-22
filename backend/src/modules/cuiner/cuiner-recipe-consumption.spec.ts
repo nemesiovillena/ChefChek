@@ -206,4 +206,54 @@ describe("directProductFormats", () => {
     });
     expect(directProductFormats(30, barril, null)).toBe(1);
   });
+
+  it("copa de 15 cl de un vino contado en botellas descuenta 0,2 botellas", () => {
+    const vino = product({
+      id: "vino",
+      referenceUnit: "unidad",
+      unitSize: 1,
+      avgUnitWeight: 0.75,
+    });
+    const copa = { quantity: 15, unit: "cl" };
+    expect(directProductFormats(1, vino, copa)).toBeCloseTo(0.2, 10);
+    // La botella entera se sigue vendiendo como una unidad.
+    expect(directProductFormats(1, vino, null)).toBe(1);
+
+    // Comprado en caja de 6: 30 copas son 6 botellas, una caja.
+    const caja = { ...vino, unitSize: 6 };
+    expect(directProductFormats(30, caja, copa)).toBeCloseTo(1, 10);
+  });
+
+  it("copa de un vino en botellas sin litros indicados: no descuenta", () => {
+    const vino = product({ id: "vino", referenceUnit: "unidad", unitSize: 1 });
+    expect(directProductFormats(1, vino, { quantity: 15, unit: "cl" })).toBe(0);
+  });
+
+  it("receta en litros de un vino contado en botellas", () => {
+    const vino = product({
+      id: "vino",
+      referenceUnit: "unidad",
+      unitSize: 1,
+      avgUnitWeight: 0.75,
+    });
+    const { formats } = explodeRecipe(
+      "rabo",
+      1,
+      new Map([
+        [
+          "rabo",
+          {
+            id: "rabo",
+            name: "Rabo de toro",
+            portions: 1,
+            portionSize: 1,
+            ingredients: [{ productId: "vino", quantity: 0.3, unit: "l" }],
+            subRecipes: [],
+          } as any,
+        ],
+      ]),
+      new Map([["vino", vino]]),
+    );
+    expect(formats.get("vino")).toBeCloseTo(0.4, 10);
+  });
 });
