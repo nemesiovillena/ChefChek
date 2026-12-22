@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAlbaranes, useAlbaranStatusCounts } from '@/hooks/use-albaranes';
@@ -20,6 +20,13 @@ import PageContainer from '@/components/shared/page-container';
 import PageHeader from '@/components/shared/page-header';
 import SectionTabs from '@/components/shared/section-tabs';
 import { Input } from '@/components/ui/input';
+import {
+  albaranDetailHref,
+  albaranListHref,
+  parseAlbaranListView,
+  type AlbaranListView,
+  type AlbaranStatusView,
+} from '@/lib/albaran-list-url';
 import { Loader2, Plus, Search, ChevronLeft, ChevronRight, FileUp, FileText, Archive, X, CircleCheck, SearchX } from 'lucide-react';
 
 /**
@@ -39,41 +46,93 @@ function startOfTwoMonthWindow(): string {
  * REVISADO (todo lo que falta por confirmar) y no tiene límite de fecha: un
  * albarán sin confirmar sigue siendo trabajo pendiente aunque sea antiguo.
  */
-type StatusView = 'todos' | 'pendientes' | 'confirmados';
+type StatusView = AlbaranStatusView;
+
+/**
+ * Filtros que se piden al servidor para lo que se ve. Activos queda acotado a
+ * la ventana de dos meses: el "Desde" del usuario solo puede estrecharla, nunca
+ * adelantarla. Pendientes y Archivados no usan la ventana, y buscar tampoco:
+ * quien busca un número o proveedor concreto debe encontrarlo aunque sea
+ * antiguo (el aviso de duplicado al subir mira todo el histórico).
+ */
+function listFilters(view: AlbaranListView, cutoffDate: string) {
+  const pending = !view.archived && view.status === 'pendientes';
+  const searching = view.search.trim() !== '';
+  const windowFrom = view.dateFrom && view.dateFrom > cutoffDate ? view.dateFrom : cutoffDate;
+  return {
+    search: view.search,
+    pending: pending || undefined,
+    status: !view.archived && view.status === 'confirmados' ? ('CONFIRMADO' as const) : undefined,
+    olderThan: view.archived ? cutoffDate : undefined,
+    dateFrom: view.archived || pending || searching ? view.dateFrom || undefined : windowFrom,
+    dateTo: view.dateTo || undefined,
+  };
+}
 
 export default function AlbaranesPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { albaranes, meta, loading, error, refetch, setPage, setFilters } = useAlbaranes();
+  // El listado se abre tal como se dejó (página, filtros, orden): viene en la dirección
+  const searchParams = useSearchParams();
+  const cutoffDate = startOfTwoMonthWindow();
+  const [initialView] = useState(() => parseAlbaranListView(searchParams));
+  const { albaranes, meta, page, loading, error, refetch, setPage, setFilters } = useAlbaranes({
+    ...listFilters(initialView, cutoffDate),
+    sortBy: initialView.sort?.by,
+    sortDir: initialView.sort?.dir,
+    page: initialView.page,
+  });
 
   const queryClient = useQueryClient();
   // Invalida listado y recuentos (ambos cuelgan de la clave 'albaranes')
   const handleAlbaranDelete = () => {
     void queryClient.invalidateQueries({ queryKey: ['albaranes'] });
   };
-  const cutoffDate = startOfTwoMonthWindow();
   const statusCounts = useAlbaranStatusCounts(cutoffDate);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusView, setStatusView] = useState<StatusView>('todos');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [searchTerm, setSearchTerm] = useState(initialView.search);
+  const [statusView, setStatusView] = useState<StatusView>(initialView.status);
+  const [dateFrom, setDateFrom] = useState(initialView.dateFrom);
+  const [dateTo, setDateTo] = useState(initialView.dateTo);
+  // Orden de la tabla. Se pide al servidor para que valga en todas las páginas
+  const [sort, setSort] = useState<AlbaranSort | null>(initialView.sort);
+  // Los archivados no aparecen en el listado general; viven en su propia pestaña
+  const [activeTab, setActiveTab] = useState<'activos' | 'archivados'>(
+    initialView.archived ? 'archivados' : 'activos',
+  );
+  const view: AlbaranListView = {
+    page,
+    search: searchTerm,
+    status: statusView,
+    dateFrom,
+    dateTo,
+    archived: activeTab === 'archivados',
+    sort,
+  };
+  // Dirección de lo que se ve ahora: cada albarán la recibe para volver aquí
+  const listHref = albaranListHref(view);
+  // Guarda en la dirección el cambio que acaba de hacer el usuario. Cualquier
+  // filtro nuevo vuelve a la página 1, igual que hace la lista.
+  const showList = (patch: Partial<AlbaranListView>) =>
+    router.replace(albaranListHref({ ...view, page: 1, ...patch }), { scroll: false });
+  const goToPage = (next: number) => {
+    setPage(next);
+    showList({ page: next });
+  };
   const hasActiveFilters = !!(searchTerm || dateFrom || dateTo) || statusView !== 'todos';
   const clearFilters = () => {
     setSearchTerm('');
     setDateFrom('');
     setDateTo('');
     setStatusView('todos');
+    showList({ search: '', dateFrom: '', dateTo: '', status: 'todos' });
   };
-  // Orden de la tabla. Se pide al servidor para que valga en todas las páginas
-  const [sort, setSort] = useState<AlbaranSort | null>(null);
   const changeSort = (next: AlbaranSort) => {
     setSort(next);
     setFilters({ sortBy: next.by, sortDir: next.dir });
+    showList({ sort: next });
   };
   const [showManualModal, setShowManualModal] = useState(false);
-  // Los archivados no aparecen en el listado general; viven en su propia pestaña
-  const [activeTab, setActiveTab] = useState<'activos' | 'archivados'>('activos');
   // Vacío porque ya está todo confirmado, no porque falten albaranes
   const onlyPendingView =
     activeTab === 'activos' && statusView === 'pendientes' && !searchTerm && !dateFrom && !dateTo;
@@ -98,23 +157,12 @@ export default function AlbaranesPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const archived = activeTab === 'archivados';
-      const pending = !archived && statusView === 'pendientes';
-      // Activos queda acotado a la ventana de dos meses: el "Desde" del
-      // usuario solo puede estrecharla, nunca adelantarla. Pendientes y
-      // Archivados no usan la ventana, y buscar tampoco: quien busca un número
-      // o proveedor concreto debe encontrarlo aunque sea antiguo (el aviso de
-      // duplicado al subir mira todo el histórico).
-      const searching = searchTerm.trim() !== '';
-      const windowFrom = dateFrom && dateFrom > cutoffDate ? dateFrom : cutoffDate;
-      setFilters({
-        search: searchTerm,
-        pending: pending || undefined,
-        status: !archived && statusView === 'confirmados' ? 'CONFIRMADO' : undefined,
-        olderThan: archived ? cutoffDate : undefined,
-        dateFrom: archived || pending || searching ? dateFrom || undefined : windowFrom,
-        dateTo: dateTo || undefined,
-      });
+      setFilters(
+        listFilters(
+          { page: 1, search: searchTerm, status: statusView, dateFrom, dateTo, archived: activeTab === 'archivados', sort: null },
+          cutoffDate,
+        ),
+      );
     }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm, statusView, dateFrom, dateTo, activeTab, cutoffDate, setFilters]);
@@ -179,7 +227,10 @@ export default function AlbaranesPage() {
           { id: 'archivados', label: 'Archivados', icon: Archive },
         ]}
         active={activeTab}
-        onChange={setActiveTab}
+        onChange={(tab) => {
+          setActiveTab(tab);
+          showList({ archived: tab === 'archivados' });
+        }}
       />
 
       {/* Botones de estado: un clic para ver lo que falta por confirmar */}
@@ -196,7 +247,10 @@ export default function AlbaranesPage() {
               key={view.key}
               type="button"
               aria-pressed={statusView === view.key}
-              onClick={() => setStatusView(view.key)}
+              onClick={() => {
+                setStatusView(view.key);
+                showList({ status: view.key });
+              }}
               className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
                 statusView === view.key
                   ? 'border-primary bg-primary text-primary-foreground'
@@ -244,18 +298,29 @@ export default function AlbaranesPage() {
                 id="albaranes-buscar"
                 placeholder="Nº, proveedor o nota"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  showList({ search: e.target.value });
+                }}
                 className="pl-10"
               />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="albaranes-desde">Desde</Label>
-            <Input id="albaranes-desde" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            <Input id="albaranes-desde" type="date" value={dateFrom} onChange={(e) => {
+                setDateFrom(e.target.value);
+                showList({ dateFrom: e.target.value });
+              }}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="albaranes-hasta">Hasta</Label>
-            <Input id="albaranes-hasta" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            <Input id="albaranes-hasta" type="date" value={dateTo} onChange={(e) => {
+                setDateTo(e.target.value);
+                showList({ dateTo: e.target.value });
+              }}
+            />
           </div>
         </div>
         {hasActiveFilters && (
@@ -342,11 +407,17 @@ export default function AlbaranesPage() {
               sort={sort}
               onSortChange={changeSort}
               onDeleted={handleAlbaranDelete}
+              detailHref={(id) => albaranDetailHref(id, listHref)}
             />
           </div>
           <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden">
             {albaranes.map((albaran) => (
-              <AlbaranCard key={albaran.id} albaran={albaran} onDelete={handleAlbaranDelete} />
+              <AlbaranCard
+                key={albaran.id}
+                albaran={albaran}
+                href={albaranDetailHref(albaran.id, listHref)}
+                onDelete={handleAlbaranDelete}
+              />
             ))}
           </div>
 
@@ -357,7 +428,7 @@ export default function AlbaranesPage() {
                 variant="outline"
                 size="sm"
                 disabled={meta.page === 1}
-                onClick={() => setPage(meta.page - 1)}
+                onClick={() => goToPage(meta.page - 1)}
                 aria-label="Página anterior"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -369,7 +440,7 @@ export default function AlbaranesPage() {
                 variant="outline"
                 size="sm"
                 disabled={meta.page === meta.totalPages}
-                onClick={() => setPage(meta.page + 1)}
+                onClick={() => goToPage(meta.page + 1)}
                 aria-label="Página siguiente"
               >
                 <ChevronRight className="h-4 w-4" />
