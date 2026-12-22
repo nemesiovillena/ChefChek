@@ -66,9 +66,10 @@ export function MobileBottomNav({
   return (
     <>
       {current && <SectionOpened key={current} href={current} />}
+      {/* z-40: por debajo de las ventanas (z-50), que si no quedarían con sus botones tapados. */}
       <nav
         aria-label="Accesos rápidos"
-        className="viewport-anchored fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center justify-around border-t border-border/80 bg-surface-container-high/95 px-2 pb-safe shadow-lg backdrop-blur-md md:hidden"
+        className="viewport-anchored fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-border/80 bg-surface-container-high/95 px-2 pb-safe shadow-lg backdrop-blur-md md:hidden"
       >
         <Link href="/dashboard" aria-current={isHome ? 'page' : undefined} className={`${TAB} ${isHome ? TAB_ACTIVE : TAB_IDLE}`}>
           <House aria-hidden className="h-[22px] w-[22px]" />

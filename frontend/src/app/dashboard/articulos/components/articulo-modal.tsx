@@ -630,7 +630,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
         </div>
 
         {/* Footer buttons */}
-        <div className="flex justify-end space-x-3 mt-6 pt-4 border-t border-line-soft">
+        <div className="flex flex-wrap justify-end gap-3 mt-6 pt-4 border-t border-line-soft">
           {article?.id && canLabel && (
             <button
               type="button"
@@ -638,7 +638,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
                 router.push(`/dashboard/etiquetado/nueva?productId=${article.id}`);
                 onClose();
               }}
-              className="mr-auto inline-flex items-center gap-2 px-6 py-2 rounded-md border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 transition-colors"
+              className="mr-auto inline-flex min-h-11 items-center gap-2 px-3 py-2 sm:px-6 rounded-md border border-primary/30 bg-secondary-container/50 text-primary hover:bg-secondary-container/70 transition-colors"
             >
               <Tag className="h-4 w-4" />
               Etiquetar
@@ -647,7 +647,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 bg-surface-hover text-text-default rounded-md hover:bg-surface-hover transition-colors"
+            className="min-h-11 px-3 py-2 sm:px-6 bg-surface-hover text-text-default rounded-md hover:bg-surface-hover transition-colors"
           >
             Cerrar
           </button>
@@ -655,7 +655,7 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="px-6 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className="min-h-11 px-3 py-2 sm:px-6 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 transition-colors"
           >
             {isSaving ? 'Guardando...' : 'Guardar'}
           </button>
