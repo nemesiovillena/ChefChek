@@ -19,10 +19,12 @@ import { formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
 import {
   boxesLabel,
+  cleanToRaw,
   detectUnitMixup,
   entryBreakdown,
   formatPlural,
   looseLabel,
+  piecesToReference,
   quantityText,
   unitWords,
 } from '@/lib/inventory-count-units';
@@ -53,6 +55,9 @@ interface Props {
  * Contar un artículo: cajas y sueltas en campos separados, con el total a la
  * vista antes de apuntarlo. Cada recuento queda a nombre de quien cuenta y se
  * suma a los de los demás; aquí se ven y se puede borrar uno equivocado.
+ * Lo que se compra a peso y se guarda porcionado se cuenta en piezas: el peso
+ * de cada una se escribe la primera vez y queda guardado en el artículo.
+ * Lo que se guarda limpio se pesa limpio y se le suma la merma.
  * También se pone la balda del artículo en este almacén.
  */
 export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose }: Props) {
@@ -64,22 +69,43 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   const [looseRaw, setLooseRaw] = useState('');
   const [shelfRaw, setShelfRaw] = useState(line.shelf === null ? '' : String(line.shelf));
 
+  const [byPieces, setByPieces] = useState(!!line.pieces?.weight);
+  const [piecesRaw, setPiecesRaw] = useState('');
+  const [weightRaw, setWeightRaw] = useState(
+    String(line.pieces?.weight ?? line.pieces?.suggested ?? '').replace('.', ','),
+  );
+
+  const [weighedClean, setWeighedClean] = useState(!!line.pieces?.looseClean);
+
   const unit = line.unit || 'ud';
   const split = line.counts.length > 1;
   const withBoxes = line.formatSize > 1 && !!line.purchaseFormat;
   const count = line.counts.find((c) => c.state === state) ?? line.counts[0];
 
+  // Con stock limpio aparte ya se elige arriba, y sin merma pesa lo mismo.
+  const canWeighClean = !!line.pieces && !split && line.wastePercentage > 0 && line.wastePercentage < 100;
+  const looseClean = canWeighClean && weighedClean;
+
   const boxes = parseQty(boxesRaw);
   const loose = parseQty(looseRaw);
-  const invalid = boxes === undefined || loose === undefined;
-  const empty = boxes === null && loose === null;
-  const total = invalid ? null : (boxes ?? 0) * line.formatSize + (loose ?? 0);
-  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'quantity'>) =>
+  const pieces = byPieces ? parseQty(piecesRaw) : null;
+  const pieceWeight = parseQty(weightRaw);
+  const invalid =
+    boxes === undefined || loose === undefined || pieces === undefined || (byPieces && pieceWeight === undefined);
+  const empty = boxes === null && loose === null && pieces === null;
+  const missingWeight = pieces !== null && !pieceWeight;
+  const total = invalid
+    ? null
+    : (boxes ?? 0) * line.formatSize +
+      (looseClean ? cleanToRaw(loose ?? 0, line.wastePercentage) : (loose ?? 0)) +
+      piecesToReference(pieces ?? 0, pieceWeight ?? 0, unit, line.wastePercentage, state === 'CLEAN');
+  const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'looseClean' | 'pieces' | 'quantity'>) =>
     entryBreakdown(e, unit, line.purchaseFormat);
 
   /** Si lo escrito parece de la otra unidad, pregunta antes de apuntarlo. */
   const confirmUnits = async () => {
     if (invalid) return false;
+    if (pieces !== null) return true;
     const mixup = detectUnitMixup({
       boxes,
       loose,
@@ -91,7 +117,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
     if (!mixup) return true;
     const boxesName = formatPlural(line.purchaseFormat).toLowerCase();
     const inBoxes = formatQuantity(count.systemQuantity / line.formatSize);
-    const typed = breakdown({ boxes, loose, quantity: total ?? 0 });
+    const typed = breakdown({ boxes, loose, looseClean, pieces, quantity: total ?? 0 });
     return confirm({
       title: `¿Son ${boxesName} o sueltas?`,
       description:
@@ -106,7 +132,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   };
 
   const submit = async () => {
-    if (invalid || empty || addEntry.isPending) return;
+    if (invalid || empty || missingWeight || addEntry.isPending) return;
     if (!(await confirmUnits())) return;
     try {
       await addEntry.mutateAsync({
@@ -114,6 +140,8 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
         state,
         boxes: boxes ?? undefined,
         loose: loose ?? undefined,
+        ...(canWeighClean && loose !== null ? { looseClean } : {}),
+        ...(pieces !== null ? { pieces, pieceWeight: pieceWeight ?? undefined } : {}),
       });
       addNotification({
         type: 'success',
@@ -189,6 +217,38 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             </div>
           )}
 
+          {line.pieces && byPieces && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-sm">
+                <span className="text-[var(--on-surface-variant)]">Piezas</span>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={piecesRaw}
+                  onChange={(e) => setPiecesRaw(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && submit()}
+                  className={fieldClass}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-[var(--on-surface-variant)]">
+                  {line.pieces.unit === 'g' ? 'Gramos' : 'Mililitros'} por pieza
+                </span>
+                <input
+                  inputMode="decimal"
+                  value={weightRaw}
+                  aria-describedby="piece-weight-help"
+                  onChange={(e) => setWeightRaw(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && submit()}
+                  className={fieldClass}
+                />
+              </label>
+              <p id="piece-weight-help" className="col-span-2 text-xs text-[var(--on-surface-variant)]">
+                Peso ya limpio, como va al plato. Se guarda para la próxima vez.
+              </p>
+            </div>
+          )}
+
           <div className={withBoxes ? 'grid grid-cols-2 gap-3' : ''}>
             {withBoxes && (
               <label className="block text-sm">
@@ -196,7 +256,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
                   {boxesLabel(line.purchaseFormat, line.formatSize, unit)}
                 </span>
                 <input
-                  autoFocus
+                  autoFocus={!byPieces}
                   inputMode="decimal"
                   value={boxesRaw}
                   onChange={(e) => setBoxesRaw(e.target.value)}
@@ -206,10 +266,10 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             )}
             <label className="block text-sm">
               <span className="text-[var(--on-surface-variant)]">
-                {looseLabel(unit, withBoxes)}
+                {looseLabel(unit, withBoxes || byPieces)}
               </span>
               <input
-                autoFocus={!withBoxes}
+                autoFocus={!withBoxes && !byPieces}
                 inputMode="decimal"
                 value={looseRaw}
                 onChange={(e) => setLooseRaw(e.target.value)}
@@ -219,11 +279,51 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             </label>
           </div>
 
+          {/* Las piezas ya son limpias: solo se pregunta por los kilos sueltos. */}
+          {canWeighClean && (!byPieces || loose !== null) && (
+            <div>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={byPieces ? 'Cómo has pesado lo suelto' : 'Cómo lo has pesado'}>
+                {[
+                  { clean: false, label: 'Sin limpiar' },
+                  { clean: true, label: 'Peso limpio' },
+                ].map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={looseClean === o.clean}
+                    onClick={() => setWeighedClean(o.clean)}
+                    className={`min-h-[44px] cursor-pointer rounded-lg border text-sm font-semibold ${
+                      looseClean === o.clean
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-[var(--outline-variant)] hover:bg-[var(--surface-container-high)]'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {looseClean && (
+                <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
+                  Se le suma la merma del {formatQuantity(line.wastePercentage)} %, porque el stock va en peso de compra.
+                </p>
+              )}
+            </div>
+          )}
+
+          {line.pieces && !byPieces && (
+            <Button variant="outline" className="min-h-[44px] w-full" onClick={() => setByPieces(true)}>
+              Contar por piezas
+            </Button>
+          )}
+
           <p className="text-sm" aria-live="polite">
             {invalid ? (
               <span className="text-error">Escribe solo números.</span>
             ) : empty ? (
               <span className="text-[var(--on-surface-variant)]">Escribe lo que has contado.</span>
+            ) : missingWeight ? (
+              <span className="text-[var(--on-surface-variant)]">Escribe cuánto pesa cada pieza.</span>
             ) : (
               <>
                 Apuntas <strong className="text-lg tabular-nums">{quantityText(total ?? 0, unit)}</strong>
@@ -280,7 +380,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
           <Button variant="ghost" onClick={onClose} disabled={addEntry.isPending}>
             Cerrar
           </Button>
-          <Button onClick={submit} disabled={invalid || empty || addEntry.isPending}>
+          <Button onClick={submit} disabled={invalid || empty || missingWeight || addEntry.isPending}>
             {addEntry.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apuntar recuento
           </Button>

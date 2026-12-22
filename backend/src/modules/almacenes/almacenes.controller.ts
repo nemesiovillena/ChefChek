@@ -312,6 +312,17 @@ export class AlmacenesController {
     return await this.inventoryService.findOne(req.tenantId, inventoryId);
   }
 
+  @Get("inventarios/piezas/:productId")
+  @ApiOperation({
+    summary: "Peso por pieza de un artículo que se añade a mano al recuento",
+  })
+  async getInventoryPieces(
+    @Req() req: any,
+    @Param("productId") productId: string,
+  ) {
+    return await this.inventoryService.pieceCountingOf(req.tenantId, productId);
+  }
+
   @Post("inventarios/:id/recuentos/:productId")
   @ApiOperation({
     summary:
