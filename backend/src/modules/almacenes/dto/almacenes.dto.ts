@@ -214,6 +214,13 @@ export class SetProductShelfDto {
   shelf: number | null;
 }
 
+// Dónde se guarda una categoría o un artículo; null lo quita
+export class SetStorageWarehouseDto {
+  @IsOptional()
+  @IsString()
+  warehouseId: string | null;
+}
+
 // DTO para consulta de stock
 export class StockQueryDto {
   @IsOptional()

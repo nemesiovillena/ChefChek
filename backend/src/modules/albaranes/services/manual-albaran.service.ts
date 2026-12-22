@@ -9,6 +9,7 @@ import { withSupplierFormat } from "./supplier-stock-format";
 import { ManualAlbaranDto } from "../dto/manual-albaran.dto";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
+import { StorageWarehouseService } from "../../almacenes/storage-warehouse.service";
 import {
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
@@ -42,6 +43,7 @@ export class ManualAlbaranService {
     private readonly productSupplierOffersService: ProductSupplierOffersService,
     private readonly lotService: LotService,
     private readonly costingConfigService: CostingConfigService,
+    private readonly storageWarehouses: StorageWarehouseService,
   ) {}
 
   async process(
@@ -276,8 +278,15 @@ export class ManualAlbaranService {
     // la 3ª pasada, una a una.
     const internalNumber =
       await this.albaranNumberService.generateInternalNumber(tenantId);
-    // La entrada manual va al almacén predeterminado («General»).
-    const warehouseId = await resolveDefaultWarehouseId(this.prisma, tenantId);
+    // Cada artículo va a donde se guarda; el resto, al almacén predeterminado.
+    const defaultWarehouseId = await resolveDefaultWarehouseId(
+      this.prisma,
+      tenantId,
+    );
+    const storage = await this.storageWarehouses.resolveForProducts(
+      tenantId,
+      processedLines.flatMap(({ productId }) => (productId ? [productId] : [])),
+    );
     const baseTotal = processedLines.reduce(
       (sum, { line }) => sum + line.quantity * line.price,
       0,
@@ -295,7 +304,7 @@ export class ManualAlbaranService {
         total: baseTotal,
         status: "REVISADO",
         notes: "Entrada manual de mercancía",
-        warehouseId,
+        warehouseId: defaultWarehouseId,
       },
     });
 
@@ -305,6 +314,9 @@ export class ManualAlbaranService {
     // aplica, movimientos de stock/lote. `reason` incluye el id del
     // albarán: es lo que usa AlbaranStockService como clave de idempotencia.
     for (const { line, productId } of processedLines) {
+      const warehouseId =
+        (productId && storage.get(productId)?.warehouseId) ||
+        defaultWarehouseId;
       const createdLine = await this.prisma.albaranLine.create({
         data: {
           albaranId: albaran.id,
@@ -319,6 +331,7 @@ export class ManualAlbaranService {
           lineStatus: "CONFIRMADO",
           confidence: 1.0,
           lot: line.lot || null,
+          warehouseId: warehouseId === defaultWarehouseId ? null : warehouseId,
         },
       });
 

@@ -486,10 +486,7 @@ export default function AlbaranResumenPage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {nextAction?.nextStatus === 'CONFIRMADO' && confirmSummary && (
-                <AlbaranConfirmSummaryLine
-                  summary={confirmSummary}
-                  warehouseName={albaran.warehouse?.name ?? null}
-                />
+                <AlbaranConfirmSummaryLine summary={confirmSummary} />
               )}
               <div className="flex gap-2">
                 {nextAction && (

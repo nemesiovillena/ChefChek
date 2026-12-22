@@ -1,5 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { AlmacenesController } from "./almacenes.controller";
+import { StorageWarehouseService } from "./storage-warehouse.service";
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
@@ -39,6 +40,7 @@ describe("AlmacenesController", () => {
       controllers: [AlmacenesController],
       providers: [
         { provide: WarehousesService, useValue: mockWarehousesService },
+        { provide: StorageWarehouseService, useValue: {} },
         { provide: InventoryService, useValue: {} },
         { provide: StockUnitReviewService, useValue: {} },
         { provide: InventoryCountEntryService, useValue: {} },

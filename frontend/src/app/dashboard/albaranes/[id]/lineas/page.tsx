@@ -20,6 +20,7 @@ import { buildAlbaranConfirmSummary } from '@/lib/albaran-confirm-summary';
 import { AlbaranConfirmReviewDetails, AlbaranConfirmSummaryLine } from '@/components/albaranes/albaran-confirm-summary-text';
 import { LinePriceChangeBadge } from '@/components/albaranes/line-price-change-badge';
 import { LinePricePreviewNote } from '@/components/albaranes/line-price-preview';
+import { LineDestinationSelect, useAlbaranWarehouseOptions } from '@/components/albaranes/line-destination-select';
 import { LineUnitBasisChoice } from '@/components/albaranes/line-unit-basis-choice';
 import { OcrMethodBadge } from '@/components/albaranes/ocr-method-badge';
 import { ProductPickerDialog } from '@/components/albaranes/product-picker-dialog';
@@ -68,6 +69,7 @@ export default function AlbaranLineasPage() {
   const pendingReturnsCount = (albaranReturns ?? []).filter((r) => r.status === 'PENDIENTE').length;
   const returnRowIds = returnLineIds(albaranReturns);
   const [updating, setUpdating] = useState<string | null>(null);
+  const showDestination = useAlbaranWarehouseOptions().length > 1;
   const addNotification = useNotification();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
@@ -691,6 +693,7 @@ export default function AlbaranLineasPage() {
                       <TableHead>Precio</TableHead>
                       <TableHead>IVA</TableHead>
                       <TableHead>Total</TableHead>
+                      {showDestination && <TableHead>Se guarda en</TableHead>}
                       <TableHead>Variación</TableHead>
                       <TableHead>Coincidencia</TableHead>
                       <TableHead>Estado</TableHead>
@@ -994,6 +997,18 @@ export default function AlbaranLineasPage() {
                             );
                           })()}
                         </TableCell>
+                        {showDestination && (
+                          <TableCell className={`${MOBILE_CELL} max-md:col-span-2`} data-label="Se guarda en">
+                            {line.lineStatus !== 'RECHAZADO' && (
+                              <LineDestinationSelect
+                                albaranId={id}
+                                line={line}
+                                editable={albaran.status === 'PENDIENTE' || albaran.status === 'REVISADO'}
+                                onSaved={refetch}
+                              />
+                            )}
+                          </TableCell>
+                        )}
                         <TableCell className={MOBILE_CELL} data-label="Variación">
                           {(() => {
                             // Precio por formato que quedará en la ficha frente al de
@@ -1032,7 +1047,7 @@ export default function AlbaranLineasPage() {
                         <TableRow className="max-md:block">
                           {/* Fila a ancho completo: el formulario (varios campos por fila)
                               no cabe en la columna "Acciones" sin solaparse. */}
-                          <TableCell colSpan={10} className="bg-surface-sunken p-0 max-md:block max-md:whitespace-normal">
+                          <TableCell colSpan={showDestination ? 11 : 10} className="bg-surface-sunken p-0 max-md:block max-md:whitespace-normal">
                             <CreateProductInline
                               albaranId={id}
                               line={line}
@@ -1097,7 +1112,7 @@ export default function AlbaranLineasPage() {
                   <div className="flex items-center gap-2 flex-1">
                     <CheckCircle className="h-5 w-5 text-success flex-shrink-0" />
                     {albaran.status === 'REVISADO' && pendingReturnsCount === 0 ? (
-                      <AlbaranConfirmSummaryLine summary={confirmSummary} warehouseName={albaran.warehouse?.name ?? null} />
+                      <AlbaranConfirmSummaryLine summary={confirmSummary} />
                     ) : (
                       <p className="text-sm text-success">
                         {albaran.status === 'PENDIENTE'

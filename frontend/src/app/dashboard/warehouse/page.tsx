@@ -34,11 +34,13 @@ import {
   ArrowLeftRight,
   ClipboardList,
   Scale,
+  MapPin,
 } from 'lucide-react';
 import InventoryTab from './components/inventory-tab';
 import StockUnitReviewTab from './components/stock-unit-review-tab';
 import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import EditWarehouseDialog from './components/edit-warehouse-dialog';
+import StoragePlacesTab from './components/storage-places-tab';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
@@ -46,7 +48,7 @@ import { formatQuantity, formatShortDate } from '@/lib/utils';
 
 type MovementType = 'ENTRANCE' | 'EXIT' | 'ADJUSTMENT';
 
-const TAB_IDS = ['almacenes', 'movimientos', 'inventarios', 'revisar'] as const;
+const TAB_IDS = ['almacenes', 'movimientos', 'inventarios', 'revisar', 'sitios'] as const;
 
 export const dynamic = 'force-dynamic';
 export default function WarehousePage() {
@@ -112,6 +114,7 @@ export default function WarehousePage() {
     { title: 'Movimientos', icon: Package },
     { title: 'Inventarios', icon: ClipboardList },
     { title: 'Revisar unidades', icon: Scale },
+    { title: 'Dónde se guarda', icon: MapPin },
   ];
 
   const handleCreateWarehouse = async () => {
@@ -578,6 +581,9 @@ export default function WarehousePage() {
 
       case 3:
         return <StockUnitReviewTab />;
+
+      case 4:
+        return <StoragePlacesTab warehouses={warehouses} />;
 
       default:
         return null;

@@ -189,12 +189,14 @@ model Session {
 
 // Escandallos - Core Fase 1
 model Product {
-  id          String  @id @default(cuid())
-  tenantId    String
-  name        String
-  description String?
-  categoryId  String?
-  supplierId  String?
+  id                 String  @id @default(cuid())
+  tenantId           String
+  name               String
+  description        String?
+  categoryId         String?
+  // Dónde se guarda, si no va donde el resto de su categoría.
+  storageWarehouseId String?
+  supplierId         String?
 
   // Unidad de referencia (simplificado: UC + referencia)
   purchaseFormat    String @default("") // "Garrafa 5L", "Saco 25kg", "Caja 6und"
@@ -262,6 +264,7 @@ model Product {
 
   tenant                   Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   category                 Category?                   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  storageWarehouse         Warehouse?                  @relation(fields: [storageWarehouseId], references: [id], onDelete: SetNull)
   supplier                 Supplier?                   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   recipeIngredients        RecipeIngredient[]
   stockMovements           StockMovement[]
@@ -285,6 +288,7 @@ model Product {
   recipeCaptureIngredients RecipeCaptureIngredient[]
   foodLabelIngredientLots  FoodLabelIngredientLot[]
 
+  @@index([storageWarehouseId])
   @@index([tenantId])
   @@index([name])
   @@index([categoryId])
@@ -1027,14 +1031,17 @@ model Warehouse {
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
 
-  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  locationRef Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  movements   StockMovement[]
-  stocks      Stock[]
-  inventories Inventory[]
-  shelves     ProductShelf[]
-  albaranes   Albaran[]
-  lots        Lot[]
+  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  locationRef      Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  movements        StockMovement[]
+  stocks           Stock[]
+  inventories      Inventory[]
+  shelves          ProductShelf[]
+  albaranes        Albaran[]
+  lots             Lot[]
+  albaranLines     AlbaranLine[]
+  storedCategories Category[]
+  storedProducts   Product[]
 
   @@index([locationId])
   @@map("warehouses")
@@ -2542,31 +2549,35 @@ model Configuration {
 
 // Categorías de Productos
 model Category {
-  id          String          @id @default(cuid())
-  tenantId    String
-  name        String
-  slug        String
-  description String?
-  icon        String?
-  color       String? // Para UI
-  context     CategoryContext @default(articles)
-  sortOrder   Int             @default(0)
-  isActive    Boolean         @default(true)
-  parentId    String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  deletedAt   DateTime?
+  id                 String          @id @default(cuid())
+  tenantId           String
+  name               String
+  slug               String
+  description        String?
+  icon               String?
+  color              String? // Para UI
+  context            CategoryContext @default(articles)
+  sortOrder          Int             @default(0)
+  isActive           Boolean         @default(true)
+  parentId           String?
+  // Dónde se guardan sus artículos; lo proponen los albaranes. Null = hereda de la de arriba.
+  storageWarehouseId String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deletedAt          DateTime?
 
-  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent   Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children Category[]       @relation("CategoryHierarchy")
-  products Product[]
-  recipes  RecipeCategory[]
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent           Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children         Category[]       @relation("CategoryHierarchy")
+  products         Product[]
+  storageWarehouse Warehouse?       @relation(fields: [storageWarehouseId], references: [id], onDelete: SetNull)
+  recipes          RecipeCategory[]
 
   @@unique([tenantId, context, parentId, slug])
   @@index([tenantId])
   @@index([tenantId, context])
   @@index([name])
+  @@index([storageWarehouseId])
   @@map("categories")
 }
 
@@ -3017,12 +3028,16 @@ model AlbaranLine {
   // (caja 3 × 5 L) y el precio no aclara si es la caja o la garrafa: lo elige
   // el usuario al revisar. Null = se deduce del precio.
   unitBasis           LineUnitBasis?
+  // Almacén donde se guarda esta línea. Null = el de su artículo o categoría y,
+  // si no tienen, el de la cabecera. Al confirmar se fija el que se usó.
+  warehouseId         String?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
-  albaran          Albaran  @relation(fields: [albaranId], references: [id], onDelete: Cascade)
-  matchedProduct   Product? @relation("AlbaranLineMatchedProduct", fields: [matchedProductId], references: [id], onDelete: SetNull)
-  suggestedProduct Product? @relation("AlbaranLineSuggestedProduct", fields: [suggestedProductId], references: [id], onDelete: SetNull)
+  albaran          Albaran    @relation(fields: [albaranId], references: [id], onDelete: Cascade)
+  matchedProduct   Product?   @relation("AlbaranLineMatchedProduct", fields: [matchedProductId], references: [id], onDelete: SetNull)
+  suggestedProduct Product?   @relation("AlbaranLineSuggestedProduct", fields: [suggestedProductId], references: [id], onDelete: SetNull)
+  warehouse        Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
   lotRecord        Lot? // Registro de trazabilidad creado a partir de esta línea (campo escalar `lot` de arriba es el nº de lote en crudo)
 
   // Devoluciones al proveedor: línea original devuelta, línea negativa que la
@@ -3033,6 +3048,7 @@ model AlbaranLine {
 
   @@index([albaranId])
   @@index([matchedProductId])
+  @@index([warehouseId])
   @@index([suggestedProductId])
   @@index([matchStatus])
   @@map("albaran_lines")
