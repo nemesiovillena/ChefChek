@@ -76,7 +76,7 @@ function CategoryTreeNodeComponent({
           <span className="text-xs text-text-muted">Inactivo</span>
         )}
 
-        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+        <div className="flex gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition">
           <Button
             variant="ghost"
             size="sm"

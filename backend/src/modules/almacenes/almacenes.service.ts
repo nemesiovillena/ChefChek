@@ -14,6 +14,7 @@ import {
 } from "./dto/almacenes.dto";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 import {
+  ALREADY_IN_STOCK_UNIT,
   STOCK_UNIT_PRODUCT_FIELDS,
   toStockEntry,
 } from "../../common/utils/stock-units.util";
@@ -494,6 +495,8 @@ export class WarehousesService {
           type: "EXIT",
           quantity: dto.quantity,
           unit: dto.unit,
+          originalQuantity: dto.quantity,
+          originalUnit: ALREADY_IN_STOCK_UNIT,
           state,
           reason,
         },
@@ -505,6 +508,8 @@ export class WarehousesService {
           type: "ENTRANCE",
           quantity: dto.quantity,
           unit: dto.unit,
+          originalQuantity: dto.quantity,
+          originalUnit: ALREADY_IN_STOCK_UNIT,
           state,
           reason,
         },

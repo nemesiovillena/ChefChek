@@ -394,6 +394,8 @@ describe("WarehousesService", () => {
           warehouseId: "wh-general",
           type: "EXIT",
           quantity: 4,
+          originalQuantity: 4,
+          originalUnit: "unidad del stock",
         }),
       });
       expect(prismaService.stockMovement.create).toHaveBeenCalledWith({
@@ -401,6 +403,8 @@ describe("WarehousesService", () => {
           warehouseId: "wh-barra",
           type: "ENTRANCE",
           quantity: 4,
+          originalQuantity: 4,
+          originalUnit: "unidad del stock",
         }),
       });
     });
