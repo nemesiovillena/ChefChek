@@ -1076,6 +1076,33 @@ describe("ProductsService", () => {
       );
     });
 
+    it("guardar solo las unidades (sin precio) también las lleva a la oferta preferente", async () => {
+      // Regresión: el mascarpone pasado de caja de 6 a unidad suelta seguía
+      // como caja de 6 en la oferta, y la siguiente compra lo devolvía a 6.
+      const existingProduct = {
+        id: "prod-1",
+        tenantId,
+        purchasePrice: 4.46,
+        wastePercentage: 0,
+        profitMargin: 0,
+        unitsPerFormat: 6,
+        referenceUnitSize: 0.5,
+        unitSize: 3,
+        stocks: [],
+      };
+      prismaService.product.findFirst.mockResolvedValue(existingProduct);
+      prismaService.product.update.mockResolvedValue(existingProduct);
+
+      await service.update("prod-1", { unitsPerFormat: 1 }, tenantId);
+
+      expect(
+        prismaService.productSupplierOffer.updateMany,
+      ).toHaveBeenCalledWith({
+        where: { productId: "prod-1", tenantId, isPreferred: true },
+        data: { unitsPerFormat: 1, referenceUnitSize: 0.5, unitSize: 0.5 },
+      });
+    });
+
     it("no toca las ofertas si el DTO no trae formato", async () => {
       const existingProduct = {
         id: "prod-1",

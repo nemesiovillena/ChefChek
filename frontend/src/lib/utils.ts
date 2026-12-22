@@ -14,6 +14,16 @@ export function formatEuro(value: number, decimals = 2): string {
   return `${n} €`;
 }
 
+// Precio por unidad de referencia (€/kg, €/l, €/ud): 2 decimales, o 3 si los
+// tiene. Un sobre de azúcar a 0,002 € no puede salir como «0,00 €».
+export function formatUnitPrice(value: number): string {
+  const n = (value ?? 0).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 3,
+  });
+  return `${n} €`;
+}
+
 // Porcentaje en formato español ("8,1 %", "+8,1 %" con signed).
 export function formatPercent(value: number, decimals = 1, signed = false): string {
   const n = (value ?? 0).toLocaleString('es-ES', {

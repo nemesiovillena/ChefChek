@@ -975,10 +975,25 @@ export class ProductsService {
     // larga: hay que mantenerlas alineadas aquí o el valor recién guardado se
     // perdía en el siguiente albarán. Si el bloque de precio de arriba ya lo
     // enrutó, `data.purchaseFormat` fue borrado y esto no se ejecuta.
-    if (typeof data.purchaseFormat === "string") {
+    // Las unidades y el tamaño igual: si no, un artículo pasado de caja de 6 a
+    // unidad suelta volvía a caja de 6 (y a la sexta parte del precio por kilo)
+    // al confirmar la siguiente compra.
+    const offerFormat = {
+      ...(typeof data.purchaseFormat === "string"
+        ? { purchaseFormat: data.purchaseFormat }
+        : {}),
+      ...(data.unitSize !== undefined
+        ? {
+            unitsPerFormat: data.unitsPerFormat,
+            referenceUnitSize: data.referenceUnitSize,
+            unitSize: data.unitSize,
+          }
+        : {}),
+    };
+    if (Object.keys(offerFormat).length > 0) {
       await this.prisma.productSupplierOffer.updateMany({
         where: { productId: id, tenantId: requestTenantId, isPreferred: true },
-        data: { purchaseFormat: data.purchaseFormat },
+        data: offerFormat,
       });
     }
 

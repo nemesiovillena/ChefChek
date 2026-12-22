@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, X, Loader2, CircleAlert, CircleCheck, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
-import { formatEuro, formatPercent } from '@/lib/utils';
+import { formatEuro, formatUnitPrice, formatPercent } from '@/lib/utils';
 import {
   useCatalogImport,
   useUpdateCatalogImportLine,
@@ -51,7 +51,7 @@ function PriceComparison({ line }: { line: CatalogImportLine }) {
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--on-surface-variant)]">
       <span>
-        Tu precio actual: <span className="font-medium text-[var(--on-surface)]">{formatEuro(productRefPrice)}/{product.referenceUnit}</span>
+        Tu precio actual: <span className="font-medium text-[var(--on-surface)]">{formatUnitPrice(productRefPrice)}/{product.referenceUnit}</span>
         {product.purchaseFormat && ` (${product.purchaseFormat})`}
       </span>
       {deltaPct !== null && Math.abs(deltaPct) >= 0.5 && (

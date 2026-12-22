@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useProductNameCheck } from '@/hooks/use-product-name-check';
+import { toFormatPrice as priceToFormat, type PriceBasis } from '@/lib/price-basis';
 import { useCategoryTree } from '@/hooks/use-categories';
 import { useCreateSupplierOffer } from '@/hooks/use-products';
 // Reutiliza el mismo componente de "campos core" que usa el modal de Artículos
@@ -60,7 +61,7 @@ export function CreateProductInline({
   // total del papel) y además coincide con la creación automática al
   // confirmar (unitSize=1 → ref = precio de línea). El proveedor que factura
   // por caja ("3 cajas × 31,73 €") se cubre cambiando a "por formato".
-  const [priceBasis, setPriceBasis] = useState<'unit' | 'format'>('unit');
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>('unit');
 
   // Aviso advisory de duplicados por nombre (mismo criterio que Artículos).
   // No bloquea: solo informa para evitar crear un artículo paralelo.
@@ -75,7 +76,7 @@ export function CreateProductInline({
   // cual. Sin esta conversión el artículo nacía con el €/ud dividido entre
   // las unidades del formato (1,3221/24 = 0,06 €/ud).
   const toFormatPrice = (enteredPrice: number, unitsPerFormat: number, referenceUnitSize: number) =>
-    priceBasis === 'unit' ? enteredPrice * unitsPerFormat * referenceUnitSize : enteredPrice;
+    priceToFormat(enteredPrice, priceBasis, unitsPerFormat, referenceUnitSize);
 
   // Vincular directamente a un duplicado detectado, sin salir a "Elegir".
   const handleLinkExisting = async (productId: string) => {
@@ -146,7 +147,7 @@ export function CreateProductInline({
   const formatSubtotal = lineQuantity * formatPrice;
   const quantityInFormats =
     hasPrice &&
-    priceBasis === 'unit' &&
+    priceBasis !== 'format' &&
     formatPrice !== parsedPrice &&
     !matchesTotal(sameUnitSubtotal);
   const lineSubtotal = !hasPrice ? null : quantityInFormats ? formatSubtotal : sameUnitSubtotal;
@@ -154,7 +155,9 @@ export function CreateProductInline({
   const subtotalUnitLabel =
     quantityInFormats || priceBasis === 'format'
       ? formData.purchaseFormat || 'formato'
-      : formData.referenceUnit;
+      : priceBasis === 'piece'
+        ? 'pieza'
+        : formData.referenceUnit;
   const subtotalMatches =
     lineSubtotal !== null && originalTotal > 0 ? matchesTotal(lineSubtotal) : null;
   const fmtEuro = (v: number) =>

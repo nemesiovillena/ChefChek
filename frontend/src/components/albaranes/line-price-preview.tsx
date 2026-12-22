@@ -1,6 +1,6 @@
 'use client';
 
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { referenceUnitLabel } from '@/lib/unit-symbols';
 import type { LinePricePreview } from '@/lib/api-albaran';
 
@@ -26,7 +26,7 @@ export function LinePricePreviewNote({ preview, lineUnitCost }: LinePricePreview
   return (
     <span className="block text-[11px] leading-tight text-text-soft">
       = {formatEuro(formatPrice)} {formatLabel}
-      {perReference !== null && unit ? ` · ${formatEuro(perReference)}/${unit}` : ''}
+      {perReference !== null && unit ? ` · ${formatUnitPrice(perReference)}/${unit}` : ''}
     </span>
   );
 }

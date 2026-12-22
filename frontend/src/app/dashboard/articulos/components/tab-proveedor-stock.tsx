@@ -12,7 +12,7 @@ import {
 } from '@/hooks/use-products';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { UnitSelector } from '@/components/shared/unit-selector';
 import SupplierCombobox from './supplier-combobox';
 import StockByWarehouseTable from './stock-by-warehouse-table';
@@ -22,15 +22,18 @@ import SupplierQuickCreateDialog from '@/components/shared/supplier-quick-create
 import { AgreedPriceCell } from './agreed-price-cell';
 import {
   offerEditPayload,
+  offerFormatPrice,
   startOfferEdit,
   type OfferFormatState,
   type SupplierOfferEdit,
 } from './supplier-offer-edit';
-import { referenceUnitLabel } from '@/lib/unit-symbols';
+import { normalizeUnitSymbol, referenceUnitLabel } from '@/lib/unit-symbols';
+import { PriceBasisSelector } from './price-basis-selector';
 import { SupplierOffersFichaDialog } from '@/app/dashboard/proveedores/components/supplier-offers-ficha-dialog';
 
 const emptyOfferFormat = (referenceUnit = ''): OfferFormatState => ({
   purchasePrice: '',
+  priceBasis: 'format',
   purchaseFormat: '',
   referenceUnit,
   unitsPerFormat: '1',
@@ -48,8 +51,10 @@ function OfferFormatFields({
   const update = (field: keyof OfferFormatState, v: string) => onChange({ ...value, [field]: v });
   const unitsPerFormat = parseInt(value.unitsPerFormat) || 1;
   const referenceUnitSize = parseFloat(value.referenceUnitSize) || 1;
-  const price = parseFloat(value.purchasePrice) || 0;
+  const price = offerFormatPrice(value) || 0;
   const totalUnitSize = unitsPerFormat * referenceUnitSize;
+  const symbol = normalizeUnitSymbol(value.referenceUnit);
+  const unitNoun = symbol === 'kg' ? 'kilo' : symbol === 'L' ? 'litro' : 'unidad';
   const refPrice = totalUnitSize > 0 ? price / totalUnitSize : 0;
 
   return (
@@ -68,9 +73,9 @@ function OfferFormatFields({
           placeholder="Unidad ref."
         />
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 items-end gap-2">
         <div>
-          <label className="block text-xs font-medium text-text-muted mb-0.5">Uds/formato</label>
+          <label className="block text-xs font-medium text-text-muted mb-0.5">Unidades por formato</label>
           <input
             type="number"
             step="1"
@@ -83,7 +88,7 @@ function OfferFormatFields({
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-text-muted mb-0.5">Cantidad/ud</label>
+          <label className="block text-xs font-medium text-text-muted mb-0.5">{symbol === 'kg' ? 'Kilos por unidad' : symbol === 'L' ? 'Litros por unidad' : 'Cantidad por unidad'}</label>
           <input
             type="number"
             step="any"
@@ -108,10 +113,19 @@ function OfferFormatFields({
           />
         </div>
       </div>
+      <PriceBasisSelector
+        basis={value.priceBasis}
+        onChange={(basis) => update('priceBasis', basis)}
+        unitsPerFormat={unitsPerFormat}
+        referenceUnitSize={referenceUnitSize}
+        unitNoun={unitNoun}
+        unitSymbol={symbol || 'und'}
+        formatNoun={value.purchaseFormat.trim() || 'Formato entero'}
+      />
       {price > 0 && totalUnitSize > 0 && (
         <p className="text-xs text-primary">
-          ≈ {formatEuro(refPrice)}/{value.referenceUnit || 'ud'}
-          {totalUnitSize !== 1 ? ` (total ${totalUnitSize} ${value.referenceUnit || 'ud'} por formato)` : ''}
+          ≈ {formatUnitPrice(refPrice)}/{value.referenceUnit || 'ud'}
+          {totalUnitSize !== 1 ? ` (total ${totalUnitSize.toLocaleString('es-ES', { maximumFractionDigits: 3 })} ${value.referenceUnit || 'ud'} por formato)` : ''}
         </p>
       )}
     </div>
@@ -153,6 +167,8 @@ interface TabProveedorStockProps {
   /** Oferta abierta con el lápiz. Vive en el modal: no se pierde al cambiar de pestaña y el Guardar general la incluye. */
   offerEdit: SupplierOfferEdit | null;
   onOfferEditChange: (edit: SupplierOfferEdit | null) => void;
+  /** El proveedor preferente ha cambiado de precio o formato: la ficha pasa a tener los suyos. */
+  onPreferredSaved: (offer: ProductSupplierOffer) => void;
 }
 
 export default function TabProveedorStock({
@@ -167,6 +183,7 @@ export default function TabProveedorStock({
   baseReferenceUnit,
   offerEdit,
   onOfferEditChange,
+  onPreferredSaved,
 }: TabProveedorStockProps) {
   const update = (field: string, value: string) => setFormData({ ...formData, [field]: value });
   const [showCreateSupplier, setShowCreateSupplier] = useState(false);
@@ -191,6 +208,7 @@ export default function TabProveedorStock({
           baseReferenceUnit={baseReferenceUnit}
           offerEdit={offerEdit}
           onOfferEditChange={onOfferEditChange}
+          onPreferredSaved={onPreferredSaved}
         />
       ) : (
         // Alta de artículo: todavía no existe un producto al que asociar
@@ -302,10 +320,12 @@ interface SupplierOffersSectionProps {
   baseReferenceUnit?: string;
   offerEdit: SupplierOfferEdit | null;
   onOfferEditChange: (edit: SupplierOfferEdit | null) => void;
+  /** El proveedor preferente ha cambiado de precio o formato: la ficha pasa a tener los suyos. */
+  onPreferredSaved: (offer: ProductSupplierOffer) => void;
 }
 
 /** Lista de ofertas de proveedor de un artículo existente: precio por proveedor + preferente. */
-function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePurchasePrice, baseReferenceUnit, offerEdit, onOfferEditChange }: SupplierOffersSectionProps) {
+function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePurchasePrice, baseReferenceUnit, offerEdit, onOfferEditChange, onPreferredSaved }: SupplierOffersSectionProps) {
   const { data: offers, isLoading } = useProductSupplierOffers(productId);
   const createOffer = useCreateSupplierOffer();
   const deleteOffer = useDeleteSupplierOffer();
@@ -337,7 +357,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
   // Devuelve false (sin lanzar) si falta proveedor o precio válido, para que
   // el llamador decida si notifica error o queda a la espera de "Añadir".
   const commitOffer = async (supplierId: string): Promise<boolean> => {
-    const price = parseFloat(effectivePrice);
+    const price = offerFormatPrice({ ...newOffer, purchasePrice: effectivePrice });
     if (!supplierId || isNaN(price) || price < 0) return false;
     try {
       await createOffer.mutateAsync({
@@ -375,7 +395,8 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
       return;
     }
     try {
-      await updateOffer.mutateAsync({ productId, ...payload });
+      const saved = await updateOffer.mutateAsync({ productId, ...payload });
+      if (saved.isPreferred) onPreferredSaved(saved);
       onOfferEditChange(null);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al actualizar la oferta';
@@ -401,7 +422,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
 
   const handleSetPreferred = async (offerId: string) => {
     try {
-      await setPreferred.mutateAsync({ productId, offerId });
+      onPreferredSaved(await setPreferred.mutateAsync({ productId, offerId }));
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al marcar como preferente';
       addNotification({ type: 'error', title: 'Error', message });
@@ -504,7 +525,7 @@ function SupplierOffersSection({ productId, suppliers, onSupplierCreated, basePu
             ) : offer.unitsPerFormat * offer.referenceUnitSize !== 1 ? (
               <p className="mt-1 pl-6 text-xs text-text-muted">
                 {offer.purchaseFormat || `${offer.unitsPerFormat}×${offer.referenceUnitSize}${offer.referenceUnit}`}
-                {' · '}≈ {formatEuro(offer.purchasePrice / (offer.unitsPerFormat * offer.referenceUnitSize))}/{offer.referenceUnit}
+                {' · '}≈ {formatUnitPrice(offer.purchasePrice / (offer.unitsPerFormat * offer.referenceUnitSize))}/{offer.referenceUnit}
               </p>
             ) : null}
 

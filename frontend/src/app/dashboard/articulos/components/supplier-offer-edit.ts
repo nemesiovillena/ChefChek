@@ -1,8 +1,11 @@
 import type { ProductSupplierOffer } from '@/hooks/use-products';
+import { toFormatPrice, type PriceBasis } from '@/lib/price-basis';
 
 /** Formato/cantidad por unidad + precio: mismo shape para alta y edición de oferta. */
 export interface OfferFormatState {
   purchasePrice: string;
+  /** A qué corresponde el precio escrito; al servidor va siempre el del formato. */
+  priceBasis: PriceBasis;
   purchaseFormat: string;
   referenceUnit: string;
   unitsPerFormat: string;
@@ -22,6 +25,7 @@ export function startOfferEdit(
 ): SupplierOfferEdit {
   const initial: OfferFormatState = {
     purchasePrice: String(offer.purchasePrice),
+    priceBasis: 'format',
     purchaseFormat: offer.purchaseFormat || '',
     referenceUnit: offer.referenceUnit || baseReferenceUnit || '',
     unitsPerFormat: String(offer.unitsPerFormat || 1),
@@ -36,9 +40,19 @@ export function hasOfferEditChanges({ initial, values }: SupplierOfferEdit): boo
   );
 }
 
+/** Precio del formato entero a partir de lo escrito; NaN si no es un número. */
+export function offerFormatPrice(values: OfferFormatState): number {
+  return toFormatPrice(
+    parseFloat(values.purchasePrice),
+    values.priceBasis,
+    parseInt(values.unitsPerFormat) || 1,
+    parseFloat(values.referenceUnitSize) || 1,
+  );
+}
+
 /** Datos para guardar la oferta, o null si el precio no es válido. */
 export function offerEditPayload({ offerId, values }: SupplierOfferEdit) {
-  const purchasePrice = parseFloat(values.purchasePrice);
+  const purchasePrice = offerFormatPrice(values);
   if (isNaN(purchasePrice) || purchasePrice < 0) return null;
   return {
     offerId,
