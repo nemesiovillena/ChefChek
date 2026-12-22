@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, FileText, Layers } from 'lucide-react';
 import { useAlbaranDetail } from '@/hooks/use-albaran-detail';
+import { ALBARANES_LIST_PATH, safeReturnTo } from '@/lib/albaran-list-url';
 import { AlbaranStatusBadge } from '@/components/albaranes/albaran-status-badge';
 import { albaranLabel } from '@/lib/albaran-display-number';
 import { formatAlbaranDate } from '@/lib/albaran-list-format';
@@ -24,8 +25,9 @@ export default function AlbaranDetailLayout({ children, params }: LayoutProps) {
   // volvía siempre a Albaranes en vez de al Pedido.
   const returnTo = searchParams.get('returnTo');
   const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
-  // Solo rutas internas: ?returnTo= viene en la URL y no debe sacar de la app
-  const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+  const safeReturn = safeReturnTo(returnTo);
+  // Se vuelve al listado (a la página de la que se vino) o a un Pedido
+  const backToList = !safeReturn || safeReturn.startsWith(`${ALBARANES_LIST_PATH}?`);
   // Misma clave de caché que las pestañas: no hace una petición más
   const { albaran } = useAlbaranDetail(id);
 
@@ -39,11 +41,11 @@ export default function AlbaranDetailLayout({ children, params }: LayoutProps) {
       {/* Cabecera común a Resumen y Líneas: de dónde vienes y qué albarán es */}
       <header className="mb-4 flex flex-col gap-1">
         <Link
-          href={safeReturn ?? '/dashboard/albaranes'}
+          href={safeReturn ?? ALBARANES_LIST_PATH}
           className="-ml-2 inline-flex min-h-11 w-fit items-center gap-2 rounded-md px-2 text-sm text-text-soft transition-colors hover:text-text-strong"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          {safeReturn ? 'Pedido' : 'Albaranes'}
+          {backToList ? 'Albaranes' : 'Pedido'}
         </Link>
         {albaran && (
           <>
