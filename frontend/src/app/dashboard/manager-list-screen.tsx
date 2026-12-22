@@ -111,7 +111,7 @@ export function ManagerListScreen(props: ManagerListScreenProps) {
           <ManagerSalaWeek {...props.sala} className={`${COLUMN} xl:border-l xl:border-border xl:px-stack-lg`} />
         )}
         {side.length > 0 && (
-          <aside className={`${COLUMN} xl:border-l xl:border-border xl:pl-stack-lg`}>{side}</aside>
+          <aside className={`${COLUMN} xl:border-l xl:border-border xl:px-stack-md`}>{side}</aside>
         )}
       </div>
     </div>
