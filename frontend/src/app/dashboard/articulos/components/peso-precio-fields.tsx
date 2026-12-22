@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { UnitSelector } from '@/components/shared/unit-selector';
 import { formatEuro, formatUnitPrice } from '@/lib/utils';
+import { toFormatPrice, type PriceBasis } from '@/lib/price-basis';
+import { PriceBasisSelector } from './price-basis-selector';
 import { normalizeUnitSymbol } from '@/lib/unit-symbols';
 import { Category, CategoryTreeNode, mergeAddedCategories } from '@/hooks/use-categories';
 import CategoryCombobox from '@/components/shared/category-combobox';
@@ -27,13 +29,11 @@ interface PesoPrecioFieldsProps {
   setFormData: (data: PesoPrecioFormData) => void;
   tree: CategoryTreeNode[];
   /**
-   * Base del precio introducido: 'unit' = € por unidad de referencia (típico
-   * en líneas de albarán: "72 ud × 1,3221 €"), 'format' = € por formato de
-   * compra (típico del alta manual: "la caja me cuesta X"). Sin indicar se
-   * asume 'format' (comportamiento histórico del modal de Artículos).
+   * A qué corresponde el precio escrito (ver PriceBasis). Sin indicar, al
+   * formato entero.
    */
-  priceBasis?: 'unit' | 'format';
-  onPriceBasisChange?: (basis: 'unit' | 'format') => void;
+  priceBasis?: PriceBasis;
+  onPriceBasisChange?: (basis: PriceBasis) => void;
 }
 
 // Dynamic labels based on reference unit
@@ -72,11 +72,8 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
   const referenceUnitSize = parseFloat(formData.referenceUnitSize) || 1;
   const calculatedUnitSize = unitsPerFormat * referenceUnitSize;
   const basis = priceBasis ?? 'format';
-  const refPrice = calculatedUnitSize > 0
-    ? basis === 'unit'
-      ? price
-      : price / calculatedUnitSize
-    : 0;
+  const formatPrice = toFormatPrice(price, basis, unitsPerFormat, referenceUnitSize);
+  const refPrice = basis === 'unit' ? price : formatPrice / calculatedUnitSize;
 
   const unitLabelKey = normalizeUnitSymbol(formData.referenceUnit);
   const unitLabels = (unitLabelKey && UNIT_LABELS[unitLabelKey]) || {
@@ -97,12 +94,6 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
     formData.referenceUnit ||
     'unidad';
   const formatNoun = formData.purchaseFormat.trim() || 'formato';
-  // Contenido del formato a la vista («Bandeja (0,3 kg)»): sin él, «1 Unidades»
-  // no dice cuánto pesa lo que cuesta ese precio.
-  const formatContent = `${calculatedUnitSize.toLocaleString('es-ES', { maximumFractionDigits: 3 })} ${unitLabels.total}`;
-  // Con formato de 1 kilo/litro/unidad las dos bases dan la misma cifra: el
-  // selector solo confundiría.
-  const showBasisSelector = !!onPriceBasisChange && Math.abs(calculatedUnitSize - 1) > 0.0005;
 
   return (
     <div className="space-y-4">
@@ -178,41 +169,17 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           {/* Bloque (flex, no inline-flex): dentro de la tabla de líneas del
               albarán la celda lleva whitespace-nowrap y un selector en línea se
               quedaba a la derecha del input, tapado por el campo siguiente. */}
-          {/* El selector dice A QUÉ corresponde el precio escrito, no en qué
-              unidad se muestra el de referencia (ese siempre va por unidad de
-              referencia). Por eso se pregunta en forma de frase y se enseña
-              debajo la equivalencia de las dos cifras. */}
-          {showBasisSelector && onPriceBasisChange && (
+          {onPriceBasisChange && (
             <div className="mt-1.5">
-              <span className="block text-xs text-text-muted mb-1">Este precio es lo que cuesta:</span>
-              <div
-                role="group"
-                aria-label="A qué corresponde el precio de compra"
-                className="flex w-fit overflow-hidden rounded-md border border-line text-xs"
-              >
-                {(['unit', 'format'] as const).map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => onPriceBasisChange(b)}
-                    aria-pressed={basis === b}
-                    className={`px-2.5 py-1 transition-colors ${
-                      basis === b
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-surface-raised text-text-soft hover:bg-secondary-container/60 hover:text-primary'
-                    }`}
-                  >
-                    {b === 'unit' ? `1 ${unitNoun}` : `${formatNoun} (${formatContent})`}
-                  </button>
-                ))}
-              </div>
-              {price > 0 && (
-                <span className="block text-xs text-text-muted mt-1">
-                  {basis === 'unit'
-                    ? `= ${formatEuro(price * calculatedUnitSize)} por ${formatNoun}`
-                    : `= ${formatEuro(refPrice)} por ${unitNoun}`}
-                </span>
-              )}
+              <PriceBasisSelector
+                basis={basis}
+                onChange={onPriceBasisChange}
+                unitsPerFormat={unitsPerFormat}
+                referenceUnitSize={referenceUnitSize}
+                unitNoun={unitNoun}
+                unitSymbol={unitLabels.total}
+                formatNoun={formatNoun}
+              />
             </div>
           )}
         </div>
@@ -252,9 +219,9 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
           </span>
           {calculatedUnitSize !== 1 && (
             <span className="text-xs text-primary">
-              Total: {calculatedUnitSize} {unitLabels.total} por formato
-              {basis === 'unit' && onPriceBasisChange
-                ? ` (= ${formatEuro(price * calculatedUnitSize)}/${formatNoun})`
+              Total: {calculatedUnitSize.toLocaleString('es-ES', { maximumFractionDigits: 3 })} {unitLabels.total} por formato
+              {basis !== 'format' && onPriceBasisChange
+                ? ` (= ${formatEuro(formatPrice)}/${formatNoun})`
                 : ''}
             </span>
           )}
