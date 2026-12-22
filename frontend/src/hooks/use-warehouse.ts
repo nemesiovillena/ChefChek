@@ -10,6 +10,8 @@ export interface WarehouseResponse {
   isActive: boolean;
   /** Almacén predeterminado: recibe el stock que no indica almacén. */
   isDefault: boolean;
+  /** Las ventas descuentan primero de aquí mientras haya stock (cavas). */
+  sellFirst: boolean;
   /** Artículos con cantidad distinta de 0 (sumar cantidades mezclaría kg, ud y cajas). */
   productsWithStock: number;
   createdAt: string;
@@ -50,6 +52,7 @@ export interface UpdateWarehouseData {
   id: string;
   name: string;
   location: string;
+  sellFirst?: boolean;
 }
 
 interface RawWarehouse {
@@ -59,6 +62,7 @@ interface RawWarehouse {
   capacity?: number;
   isActive: boolean;
   isDefault?: boolean;
+  sellFirst?: boolean;
   createdAt: string;
   stocks?: { productId: string; quantity: number }[];
 }
@@ -157,6 +161,7 @@ export function useWarehouse() {
     capacity: w.capacity,
     isActive: w.isActive,
     isDefault: w.isDefault ?? false,
+    sellFirst: w.sellFirst ?? false,
     createdAt: w.createdAt,
     // Un artículo sucio y limpio en el mismo almacén cuenta una vez.
     productsWithStock: new Set((w.stocks || []).filter((s) => s.quantity !== 0).map((s) => s.productId)).size,

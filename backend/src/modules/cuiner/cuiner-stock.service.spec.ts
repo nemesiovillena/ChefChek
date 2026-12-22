@@ -23,6 +23,10 @@ function makePrisma(opts: {
   claimedCount?: number;
   existingStock?: boolean;
   extraMaps?: Record<string, unknown>[];
+  /** Almacenes marcados para vender primero, en su orden. */
+  sellFirst?: string[];
+  /** Stock positivo del agua en esos almacenes. */
+  waterStocks?: { warehouseId: string; quantity: number }[];
 }) {
   const lines = opts.lines ?? [
     line("l1"), // hamburguesa ×2 → receta
@@ -33,6 +37,9 @@ function makePrisma(opts: {
   const prisma = {
     warehouse: {
       findFirst: jest.fn(async () => ({ id: "w-general" })),
+      findMany: jest.fn(async () =>
+        (opts.sellFirst ?? []).map((id) => ({ id })),
+      ),
       create: jest.fn(),
     },
     cuinerConfig: {
@@ -109,6 +116,9 @@ function makePrisma(opts: {
       })),
     },
     stock: {
+      findMany: jest.fn(async (args: { where: { productId: string } }) =>
+        args.where.productId === "agua" ? [...(opts.waterStocks ?? [])] : [],
+      ),
       findFirst: jest.fn(async () =>
         opts.existingStock === false ? null : { id: "s1" },
       ),
@@ -323,6 +333,64 @@ describe("CuinerStockService.apply", () => {
       movements: 0,
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("CuinerStockService.apply (almacenes que venden primero)", () => {
+  const waterMovements = (prisma: ReturnType<typeof makePrisma>) =>
+    prisma.stockMovement.create.mock.calls
+      .map(([args]) => args.data as Record<string, unknown>)
+      .filter((d) => d.productId === "agua")
+      .map((d) => [d.type, d.warehouseId, d.quantity]);
+
+  it("mientras las cavas estén vacías descuenta del almacén habitual", async () => {
+    const prisma = makePrisma({ sellFirst: ["cava1", "cava2"] });
+    await serviceWith(prisma).apply("t1");
+    expect(waterMovements(prisma)).toEqual([["EXIT", "w1", 3]]);
+  });
+
+  it("gasta las cavas en orden y saca el resto del almacén habitual", async () => {
+    const prisma = makePrisma({
+      sellFirst: ["cava1", "cava2"],
+      waterStocks: [
+        { warehouseId: "cava2", quantity: 1 },
+        { warehouseId: "cava1", quantity: 1 },
+      ],
+    });
+    await serviceWith(prisma).apply("t1");
+    expect(waterMovements(prisma)).toEqual([
+      ["EXIT", "cava1", 1],
+      ["EXIT", "cava2", 1],
+      ["EXIT", "w1", 1],
+    ]);
+  });
+
+  it("si la cava tiene bastante, no toca el almacén habitual", async () => {
+    const prisma = makePrisma({
+      sellFirst: ["cava1"],
+      waterStocks: [{ warehouseId: "cava1", quantity: 10 }],
+    });
+    await serviceWith(prisma).apply("t1");
+    expect(waterMovements(prisma)).toEqual([["EXIT", "cava1", 3]]);
+  });
+
+  it("si el sitio del artículo es una cava vacía, sale del general y no la deja en negativo", async () => {
+    resolveForProducts.mockResolvedValueOnce(
+      new Map([["agua", { warehouseId: "cava1" }]]),
+    );
+    const prisma = makePrisma({ sellFirst: ["cava1"] });
+    await serviceWith(prisma).apply("t1");
+    expect(waterMovements(prisma)).toEqual([["EXIT", "w1", 3]]);
+  });
+
+  it("una devolución vuelve al sitio del artículo", async () => {
+    const prisma = makePrisma({
+      lines: [line("l1", { producto: "00099", unidades: -2 })],
+      sellFirst: ["cava1"],
+      waterStocks: [{ warehouseId: "cava1", quantity: 5 }],
+    });
+    await serviceWith(prisma).apply("t1");
+    expect(waterMovements(prisma)).toEqual([["ENTRANCE", "w1", 2]]);
   });
 });
 

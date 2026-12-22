@@ -74,6 +74,11 @@ export class UpdateWarehouseDto {
   @IsString()
   @MaxLength(50)
   conservationZone?: string;
+
+  /** Las ventas descuentan primero de este almacén mientras tenga stock. */
+  @IsOptional()
+  @IsBoolean()
+  sellFirst?: boolean;
 }
 
 // DTO para movimiento de stock
