@@ -31,6 +31,11 @@ export interface InventoryCountEntry {
   boxes: number | null;
   /** Sueltas escritas, en unidad de referencia. */
   loose: number | null;
+  /** Lo suelto se pesó limpio; en `quantity` va con la merma sumada. */
+  looseClean: boolean;
+  /** Piezas ya porcionadas y peso limpio de cada una (g o ml). */
+  pieces: number | null;
+  pieceWeight: number | null;
   /** Total en unidad de referencia. */
   quantity: number;
   createdAt: string;
@@ -52,6 +57,25 @@ export interface InventoryCount {
   entries: InventoryCountEntry[];
 }
 
+/** Contar por piezas o con el peso limpio un artículo que va por peso o volumen. */
+export interface PieceCounting {
+  unit: 'g' | 'ml';
+  /** Peso limpio de cada pieza guardado en el artículo. */
+  weight: number | null;
+  /** Peso propuesto (receta o ficha) cuando aún no hay ninguno guardado. */
+  suggested: number | null;
+  /** La última vez lo suelto se pesó ya limpio. */
+  looseClean: boolean;
+}
+
+/** Para los artículos que se añaden a mano al recuento; los demás ya lo traen. */
+export async function fetchPieceCounting(productId: string) {
+  const { data } = await apiClient.get<{ pieces: PieceCounting | null }>(
+    `/v1/almacenes/inventarios/piezas/${productId}`,
+  );
+  return data.pieces;
+}
+
 export interface InventoryLine {
   productId: string;
   productName: string;
@@ -61,6 +85,8 @@ export interface InventoryLine {
   /** Unidades de referencia que trae el formato de compra (24 en una caja de 24 latas). */
   formatSize: number;
   wastePercentage: number;
+  /** null si el artículo va por unidades. */
+  pieces: PieceCounting | null;
   /** Balda del artículo en el almacén que se cuenta; null si no tiene. */
   shelf: number | null;
   /** Sucio siempre; limpio también en artículos que pueden guardarse limpios. */
@@ -123,11 +149,22 @@ export function useInventory(id: string | null) {
     queryClient.invalidateQueries({ queryKey: LIST_KEY });
   };
   const addEntry = useMutation({
-    mutationFn: async (data: { productId: string; state: StockState; boxes?: number; loose?: number }) =>
+    mutationFn: async (data: {
+      productId: string;
+      state: StockState;
+      boxes?: number;
+      loose?: number;
+      looseClean?: boolean;
+      pieces?: number;
+      pieceWeight?: number;
+    }) =>
       (
         await apiClient.post(`/v1/almacenes/inventarios/${id}/recuentos/${data.productId}`, {
           boxes: data.boxes,
           loose: data.loose,
+          looseClean: data.looseClean,
+          pieces: data.pieces,
+          pieceWeight: data.pieceWeight,
           state: data.state,
         })
       ).data,

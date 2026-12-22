@@ -7,7 +7,13 @@ import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
-import { MODE_LABEL, useInventory, type InventoryLine } from '@/hooks/use-inventory';
+import {
+  MODE_LABEL,
+  fetchPieceCounting,
+  useInventory,
+  type InventoryLine,
+  type PieceCounting,
+} from '@/hooks/use-inventory';
 import { formatEuro } from '@/lib/utils';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
 import { InventoryCountCard } from './inventory-count-card';
@@ -17,13 +23,14 @@ import { InventoryScanFlow } from './inventory-scan-flow';
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
 
 /** Línea vacía para un artículo que no salía en la lista (a 0 en el sistema). */
-const extraLine = (p: ComboboxProduct): InventoryLine => ({
+const extraLine = (p: ComboboxProduct, pieces: PieceCounting | null): InventoryLine => ({
   productId: p.id,
   productName: p.name,
   unit: p.referenceUnit ?? '',
   purchaseFormat: p.purchaseFormat ?? '',
   formatSize: p.unitSize && p.unitSize > 0 ? p.unitSize : 1,
   wastePercentage: p.wastePercentage ?? 0,
+  pieces,
   shelf: null,
   // El precio llega del servidor al apuntar el primer recuento.
   counts: (p.storedClean ? (['RAW', 'CLEAN'] as const) : (['RAW'] as const)).map((state) => ({
@@ -99,8 +106,20 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
 
   /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
-  const countProduct = (p: ComboboxProduct) => {
-    if (!allLines.some((l) => l.productId === p.id)) setExtra((prev) => [extraLine(p), ...prev]);
+  const countProduct = async (p: ComboboxProduct) => {
+    if (!allLines.some((l) => l.productId === p.id)) {
+      let pieces: PieceCounting | null = null;
+      try {
+        pieces = await fetchPieceCounting(p.id);
+      } catch (err) {
+        addNotification({
+          type: 'warning',
+          title: 'Este artículo no se puede contar por piezas ahora',
+          message: resolveErrorMessage(err, 'Puedes apuntarlo en su unidad.'),
+        });
+      }
+      setExtra((prev) => [extraLine(p, pieces), ...prev.filter((l) => l.productId !== p.id)]);
+    }
     setCountingId(p.id);
   };
 

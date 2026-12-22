@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
 import {
+  STOCK_RAW,
   stockStateFor,
   type StockState,
 } from "../../common/utils/stock-state.util";
@@ -12,6 +13,10 @@ import {
   AddInventoryCountEntryDto,
   SetProductShelfDto,
 } from "./dto/almacenes.dto";
+import { wasteYieldFactor } from "../../common/utils/product-costing.util";
+import { pieceUnitOf, piecesToReference } from "./inventory-piece-weight";
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** Unidades de referencia que trae el formato de compra (1 si se compra suelto). */
 export const formatSizeOf = (product: { unitSize: number }) =>
@@ -36,8 +41,13 @@ export class InventoryCountEntryService {
   ) {
     const boxes = dto.boxes ?? null;
     const loose = dto.loose ?? null;
-    if (boxes === null && loose === null) {
-      throw new BadRequestException("Escribe cuántas cajas o cuántas sueltas");
+    const pieces = dto.pieces ?? null;
+    const pieceWeight = pieces === null ? null : (dto.pieceWeight ?? null);
+    if (boxes === null && loose === null && pieces === null) {
+      throw new BadRequestException("Escribe cuánto has contado");
+    }
+    if (pieces !== null && pieceWeight === null) {
+      throw new BadRequestException("Escribe cuánto pesa cada pieza");
     }
 
     const product = await this.prisma.product.findFirst({
@@ -49,6 +59,9 @@ export class InventoryCountEntryService {
         referenceUnit: true,
         purchaseFormat: true,
         unitSize: true,
+        wastePercentage: true,
+        portionWeight: true,
+        countedClean: true,
       },
     });
     if (!product) {
@@ -57,7 +70,28 @@ export class InventoryCountEntryService {
     const state = stockStateFor(product, dto.state);
     // El total se calcula aquí con el formato actual del artículo: el cliente
     // solo manda lo que se escribió.
-    const quantity = (boxes ?? 0) * formatSizeOf(product) + (loose ?? 0);
+    const fromPieces =
+      pieces === null || pieceWeight === null
+        ? 0
+        : piecesToReference(pieces, pieceWeight, product, state);
+    if (fromPieces === null) {
+      throw new BadRequestException(
+        "Este artículo ya va por unidades: apúntalas en su campo",
+      );
+    }
+    if (dto.looseClean && !pieceUnitOf(product.referenceUnit)) {
+      throw new BadRequestException(
+        "El peso limpio solo vale para artículos que van por peso o volumen",
+      );
+    }
+    // En el stock limpio lo suelto ya va sin merma: no hay nada que sumarle.
+    const looseClean =
+      dto.looseClean === true && loose !== null && state === STOCK_RAW;
+    const looseQuantity = looseClean
+      ? round4((loose ?? 0) / wasteYieldFactor(product.wastePercentage))
+      : (loose ?? 0);
+    const quantity =
+      (boxes ?? 0) * formatSizeOf(product) + looseQuantity + fromPieces;
     const unit = product.referenceUnit || product.purchaseFormat || "ud";
 
     return this.prisma.$transaction(async (tx) => {
@@ -70,10 +104,32 @@ export class InventoryCountEntryService {
           state,
           boxes,
           loose,
+          looseClean,
+          pieces,
+          pieceWeight,
           quantity,
           userId,
         },
       });
+      // El peso de la pieza y si se pesa limpio se recuerdan para el próximo
+      // recuento.
+      const remember = {
+        ...(pieceWeight !== null && pieceWeight !== product.portionWeight
+          ? { portionWeight: pieceWeight }
+          : {}),
+        ...(dto.looseClean !== undefined &&
+        loose !== null &&
+        state === STOCK_RAW &&
+        looseClean !== product.countedClean
+          ? { countedClean: looseClean }
+          : {}),
+      };
+      if (Object.keys(remember).length > 0) {
+        await tx.product.updateMany({
+          where: { id: productId, tenantId },
+          data: remember,
+        });
+      }
       const counted = await this.syncItem(
         tx,
         inventoryId,

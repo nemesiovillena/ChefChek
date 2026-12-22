@@ -193,6 +193,25 @@ export class AddInventoryCountEntryDto {
   @Max(1_000_000)
   loose?: number;
 
+  /** Lo suelto se ha pesado ya limpio: se le suma la merma. */
+  @IsOptional()
+  @IsBoolean()
+  looseClean?: boolean;
+
+  /** Piezas ya porcionadas; necesitan `pieceWeight`. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  pieces?: number;
+
+  /** Peso limpio de cada pieza, en g (o ml). Queda guardado en el artículo. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.1)
+  @Max(1_000_000)
+  pieceWeight?: number;
+
   /** Sucio (por defecto) o limpio. */
   @IsOptional()
   @IsIn(STOCK_STATES)

@@ -22,6 +22,7 @@ function makePrisma(opts: { status?: string | null; product?: any } = {}) {
   let seq = 0;
   const prisma: any = {
     product: {
+      updateMany: jest.fn(),
       findFirst: jest.fn(async () =>
         opts.product === undefined ? cola : opts.product,
       ),
@@ -121,6 +122,129 @@ describe("InventoryCountEntryService.addEntry", () => {
         {},
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  describe("con el peso limpio", () => {
+    const chipirones = {
+      ...cola,
+      id: "chipirones",
+      name: "Chipirones",
+      referenceUnit: "kilo",
+      unitSize: 1,
+      wastePercentage: 5,
+      countedClean: false,
+    };
+    const add = (prisma: any, dto: any) =>
+      new InventoryCountEntryService(prisma).addEntry(
+        "t1",
+        "ana",
+        "inv",
+        "chipirones",
+        dto,
+      );
+
+    it("suma la merma y lo recuerda en el artículo", async () => {
+      const { prisma, entries } = makePrisma({ product: chipirones });
+      const result = await add(prisma, { loose: 6, looseClean: true });
+      expect(result.counted).toBe(6.3158);
+      expect(entries[0]).toMatchObject({ loose: 6, looseClean: true });
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { id: "chipirones", tenantId: "t1" },
+        data: { countedClean: true },
+      });
+    });
+
+    it("sin limpiar se apunta tal cual y olvida la elección anterior", async () => {
+      const { prisma } = makePrisma({
+        product: { ...chipirones, countedClean: true },
+      });
+      const result = await add(prisma, { loose: 6, looseClean: false });
+      expect(result.counted).toBe(6);
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { id: "chipirones", tenantId: "t1" },
+        data: { countedClean: false },
+      });
+    });
+
+    it("en el stock limpio no suma la merma ni cambia lo recordado", async () => {
+      const { prisma } = makePrisma({
+        product: { ...chipirones, storedClean: true },
+      });
+      const result = await add(prisma, {
+        loose: 6,
+        looseClean: true,
+        state: "CLEAN",
+      });
+      expect(result.counted).toBe(6);
+      expect(prisma.product.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("no vale para artículos por unidades", async () => {
+      await expect(
+        add(makePrisma().prisma, { loose: 6, looseClean: true }),
+      ).rejects.toThrow("por peso o volumen");
+    });
+  });
+
+  describe("por piezas", () => {
+    const lomo = {
+      id: "lomo",
+      name: "Lomo alto",
+      storedClean: false,
+      referenceUnit: "kilo",
+      purchaseFormat: "Pieza",
+      unitSize: 1,
+      wastePercentage: 15,
+      portionWeight: null,
+    };
+    const add = (prisma: any, dto: any, productId = "lomo") =>
+      new InventoryCountEntryService(prisma).addEntry(
+        "t1",
+        "ana",
+        "inv",
+        productId,
+        dto,
+      );
+
+    it("pasa las piezas a kilos de compra, las suma a los kilos y recuerda el peso", async () => {
+      const { prisma, entries } = makePrisma({ product: lomo });
+      const result = await add(prisma, {
+        pieces: 36,
+        pieceWeight: 370,
+        loose: 6,
+      });
+      expect(result.counted).toBeCloseTo(21.6706);
+      expect(entries[0]).toMatchObject({
+        pieces: 36,
+        pieceWeight: 370,
+        loose: 6,
+      });
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { id: "lomo", tenantId: "t1" },
+        data: { portionWeight: 370 },
+      });
+    });
+
+    it("no toca la ficha si el peso no cambia o no se cuentan piezas", async () => {
+      const { prisma, entries } = makePrisma({
+        product: { ...lomo, portionWeight: 370 },
+      });
+      await add(prisma, { pieces: 2, pieceWeight: 370 });
+      await add(prisma, { loose: 3, pieceWeight: 200 });
+      expect(prisma.product.updateMany).not.toHaveBeenCalled();
+      expect(entries[1]).toMatchObject({ pieceWeight: null, quantity: 3 });
+    });
+
+    it("pide el peso y rechaza artículos por unidades", async () => {
+      const { prisma, entries } = makePrisma({ product: lomo });
+      await expect(add(prisma, { pieces: 3 })).rejects.toThrow(
+        "cuánto pesa cada pieza",
+      );
+      await expect(
+        add(makePrisma().prisma, { pieces: 3, pieceWeight: 100 }, "cola"),
+      ).rejects.toThrow("ya va por unidades");
+      expect(entries).toHaveLength(0);
+    });
   });
 
   it("no apunta en un inventario cerrado", async () => {
