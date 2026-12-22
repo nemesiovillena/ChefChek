@@ -14,6 +14,7 @@ import { PriceHistoryPanel } from '@/app/dashboard/historico-precios/components/
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCategoryTree, useCategories, CategoryTreeNode, Category } from '@/hooks/use-categories';
+import { CategoriesManagementModal } from '@/components/shared/categories-management-modal';
 import { useApiQuery } from '@/hooks/use-api';
 import apiClient from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api.types';
@@ -73,6 +74,7 @@ export default function ArticulosPage() {
   const [showModal, setShowModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showCategoriesModal, setShowCategoriesModal] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [scanningBarcode, setScanningBarcode] = useState(false);
@@ -641,6 +643,11 @@ export default function ArticulosPage() {
 
   const headerActions = (
     <>
+      {canManageArticles && (
+        <Button variant="outline" onClick={() => setShowCategoriesModal(true)}>
+          Gestionar categorías
+        </Button>
+      )}
       <Button variant="outline" onClick={() => setShowImportModal(true)}>
         Importar
       </Button>
@@ -1102,6 +1109,12 @@ export default function ArticulosPage() {
         tree={tree}
         suppliers={suppliers}
         initialTab={!selectedProduct && deepLinkProduct ? (deepLinkTab ?? undefined) : undefined}
+      />
+
+      <CategoriesManagementModal
+        isOpen={showCategoriesModal}
+        onClose={() => setShowCategoriesModal(false)}
+        context="articles"
       />
 
       <ImportModal
