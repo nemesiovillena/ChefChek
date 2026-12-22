@@ -3,7 +3,7 @@ import {
   ConflictException,
   Injectable,
 } from "@nestjs/common";
-import { CuinerSaleLine, CuinerSaleStatus } from "@prisma/client";
+import { CuinerSaleLine, CuinerSaleStatus, Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import {
   ConsumptionProduct,
@@ -14,6 +14,7 @@ import {
 } from "./cuiner-recipe-consumption";
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
+import { splitSaleByWarehouse } from "./sales-warehouse-split";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /** Líneas pendientes procesadas por cada pulsación de «Aplicar ventas». */
@@ -55,8 +56,8 @@ export interface SalesConsumptionPlan {
  * Aplica al stock de ChefChek las ventas del TPV de Cuiner: cada línea
  * enlazada a una receta (o artículo de venta directa) descuenta sus artículos
  * en la unidad de referencia (kg, L, ud), la misma en que suma el albarán. Se hace a
- * mano con «Aplicar ventas» tras revisar la previsualización: un único
- * movimiento por artículo y tanda, y cada línea solo se aplica una vez.
+ * mano con «Aplicar ventas» tras revisar la previsualización: un
+ * movimiento por artículo, almacén y tanda, y cada línea solo se aplica una vez.
  */
 @Injectable()
 export class CuinerStockService {
@@ -103,6 +104,13 @@ export class CuinerStockService {
       tenantId,
       plan.consumption.map((c) => c.productId),
     );
+    const sellFirstIds = (
+      await this.prisma.warehouse.findMany({
+        where: { tenantId, sellFirst: true, isActive: true, deletedAt: null },
+        select: { id: true },
+        orderBy: { name: "asc" },
+      })
+    ).map((w) => w.id);
     const products = await this.prisma.product.findMany({
       where: { tenantId, id: { in: plan.consumption.map((c) => c.productId) } },
       select: {
@@ -154,54 +162,83 @@ export class CuinerStockService {
           // El plan va en formatos de compra; el stock, en la unidad de
           // referencia del artículo (formatos × tamaño del formato).
           const product = productOf.get(item.productId);
-          const warehouseId =
-            storage.get(item.productId)?.warehouseId ?? fallbackWarehouseId;
+          const storedIn = storage.get(item.productId)?.warehouseId;
+          // Si su sitio es una cava ya vacía, lo que falte sale del general.
+          const usualWarehouseId =
+            storedIn && !(item.formats > 0 && sellFirstIds.includes(storedIn))
+              ? storedIn
+              : fallbackWarehouseId;
           const formats = Math.round(Math.abs(item.formats) * 10000) / 10000;
           const unitSize =
             product && product.unitSize > 0 ? product.unitSize : 1;
-          const quantity = Math.round(formats * unitSize * 10000) / 10000;
+          // Sin pasar por los formatos ya redondeados: una botella de una caja
+          // de 6 saldría como 1,0002.
+          const quantity =
+            Math.round(Math.abs(item.formats) * unitSize * 10000) / 10000;
           if (quantity === 0) {
             continue;
           }
-          const movement = await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              warehouseId,
-              type: item.formats > 0 ? "EXIT" : "ENTRANCE",
-              quantity,
-              unit: product?.referenceUnit ?? item.unit,
-              originalQuantity: formats,
-              originalUnit: product?.purchaseFormat || null,
-              reason: `Ventas Cuiner ${period}`,
-            },
-          });
-          movementIds.push(movement.id);
+          const parts =
+            item.formats > 0
+              ? splitSaleByWarehouse(
+                  quantity,
+                  await this.sellFirstStocks(
+                    tx,
+                    tenantId,
+                    item.productId,
+                    sellFirstIds,
+                  ),
+                  usualWarehouseId,
+                )
+              : [{ warehouseId: usualWarehouseId, quantity }];
 
-          // El stock puede quedar negativo: refleja lo vendido aunque la
-          // entrada de mercancía no se haya registrado aún.
-          const delta = item.formats > 0 ? -quantity : quantity;
-          const stock = await tx.stock.findFirst({
-            where: {
-              tenantId,
-              productId: item.productId,
-              warehouseId,
-              state: STOCK_RAW,
-            },
-          });
-          if (stock) {
-            await tx.stock.update({
-              where: { id: stock.id },
-              data: { quantity: { increment: delta }, lastUpdated: new Date() },
-            });
-          } else {
-            await tx.stock.create({
+          for (const part of parts) {
+            const movement = await tx.stockMovement.create({
               data: {
-                tenantId,
                 productId: item.productId,
-                warehouseId,
-                quantity: delta,
+                warehouseId: part.warehouseId,
+                type: item.formats > 0 ? "EXIT" : "ENTRANCE",
+                quantity: part.quantity,
+                unit: product?.referenceUnit ?? item.unit,
+                originalQuantity:
+                  parts.length === 1
+                    ? formats
+                    : Math.round((part.quantity / unitSize) * 10000) / 10000,
+                originalUnit: product?.purchaseFormat || null,
+                reason: `Ventas Cuiner ${period}`,
               },
             });
+            movementIds.push(movement.id);
+
+            // El stock puede quedar negativo: refleja lo vendido aunque la
+            // entrada de mercancía no se haya registrado aún.
+            const delta = item.formats > 0 ? -part.quantity : part.quantity;
+            const stock = await tx.stock.findFirst({
+              where: {
+                tenantId,
+                productId: item.productId,
+                warehouseId: part.warehouseId,
+                state: STOCK_RAW,
+              },
+            });
+            if (stock) {
+              await tx.stock.update({
+                where: { id: stock.id },
+                data: {
+                  quantity: { increment: delta },
+                  lastUpdated: new Date(),
+                },
+              });
+            } else {
+              await tx.stock.create({
+                data: {
+                  tenantId,
+                  productId: item.productId,
+                  warehouseId: part.warehouseId,
+                  quantity: delta,
+                },
+              });
+            }
           }
         }
 
@@ -222,6 +259,33 @@ export class CuinerStockService {
       ignored: plan.ignoredLineIds.length,
       movements,
     };
+  }
+
+  /** Stock positivo del artículo en los almacenes que venden primero, en su orden. */
+  private async sellFirstStocks(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    productId: string,
+    sellFirstIds: string[],
+  ) {
+    if (sellFirstIds.length === 0) {
+      return [];
+    }
+    const rows = await tx.stock.findMany({
+      where: {
+        tenantId,
+        productId,
+        warehouseId: { in: sellFirstIds },
+        state: STOCK_RAW,
+        quantity: { gt: 0 },
+      },
+      select: { warehouseId: true, quantity: true },
+    });
+    return rows.sort(
+      (a, b) =>
+        sellFirstIds.indexOf(a.warehouseId) -
+        sellFirstIds.indexOf(b.warehouseId),
+    );
   }
 
   /** Tras enlazar platos, devuelve a pendiente las líneas que ya tienen enlace. */

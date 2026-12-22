@@ -1027,6 +1027,8 @@ model Warehouse {
   // Almacén predeterminado («General»): recibe el stock que no indica almacén.
   // Uno como mucho por tenant (índice único parcial creado en SQL en la migración).
   isDefault  Boolean   @default(false)
+  // Las ventas gastan primero lo que haya aquí (cavas) y el resto, del almacén habitual.
+  sellFirst  Boolean   @default(false)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?

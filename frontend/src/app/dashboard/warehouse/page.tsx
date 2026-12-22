@@ -265,6 +265,7 @@ export default function WarehousePage() {
                                     Predeterminado
                                   </Badge>
                                 )}
+                                {warehouse.sellFirst && <Badge variant="outline">Se vende primero de aquí</Badge>}
                                 <Badge variant={warehouse.isActive ? 'default' : 'secondary'}>
                                   {warehouse.isActive ? 'Activo' : 'Inactivo'}
                                 </Badge>
