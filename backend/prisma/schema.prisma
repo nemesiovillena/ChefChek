@@ -227,7 +227,7 @@ model Product {
   // Prueba de rendimiento (Peso Bruto/Neto → deriva yieldFactor/wastePercentage) + ración
   grossWeight   Float? // Peso Bruto (kg) de la prueba de rendimiento
   netWeight     Float? // Peso Neto (kg) tras mermar
-  portionWeight Float? // Peso de una ración (g), para el coste de ración
+  portionWeight Float? // Peso limpio de una ración o pieza porcionada (g o ml); lo usa el recuento por piezas
 
   // Alérgenos (array de IDs)
   allergens Int[]
@@ -2503,7 +2503,10 @@ model InventoryCountEntry {
   // referencia. null en las entradas creadas a partir de recuentos antiguos.
   boxes       Float?
   loose       Float?
-  // Total en unidad de referencia (boxes × tamaño del formato + loose)
+  // Piezas ya porcionadas y peso limpio de cada una (g o ml) al contarlas.
+  pieces      Float?
+  pieceWeight Float?
+  // Total en unidad de referencia (boxes × tamaño del formato + loose + piezas)
   quantity    Float
   userId      String
   createdAt   DateTime @default(now())

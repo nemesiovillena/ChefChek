@@ -7,6 +7,7 @@ import { PrismaService } from "../../common/services/prisma.service";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 import { CreateInventoryDto, InventoryMode } from "./dto/almacenes.dto";
 import { formatSizeOf } from "./inventory-count-entry.service";
+import { pieceUnitOf, suggestPieceWeight } from "./inventory-piece-weight";
 import {
   STOCK_CLEAN,
   STOCK_RAW,
@@ -19,6 +20,21 @@ import {
   stockUnitCost,
 } from "../../common/utils/stock-valuation.util";
 import { wasteYieldFactor } from "../../common/utils/product-costing.util";
+
+interface PieceProduct {
+  id: string;
+  referenceUnit: string;
+  wastePercentage: number;
+  portionWeight: number | null;
+  avgUnitWeight: number | null;
+}
+
+/** Peso limpio de cada pieza (g o ml): el guardado o el propuesto. */
+export interface PieceCounting {
+  unit: "g" | "ml";
+  weight: number | null;
+  suggested: number | null;
+}
 
 /**
  * Inventario físico de un almacén. Se cuenta artículo a artículo (borrador
@@ -95,6 +111,73 @@ export class InventoryService {
     }));
   }
 
+  /** Cómo contar por piezas un artículo que se añade a mano al recuento. */
+  async pieceCountingOf(tenantId: string, productId: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { id: productId, tenantId, deletedAt: null },
+      select: {
+        id: true,
+        referenceUnit: true,
+        wastePercentage: true,
+        portionWeight: true,
+        avgUnitWeight: true,
+      },
+    });
+    if (!product) {
+      throw new NotFoundException("Artículo no encontrado");
+    }
+    const counting = await this.pieceCounting(tenantId, [product]);
+    return { pieces: counting.get(product.id) ?? null };
+  }
+
+  /**
+   * Artículos que pueden contarse por piezas ya porcionadas (los que van por
+   * peso o volumen), con el peso guardado o, si no hay, el que se propone.
+   */
+  private async pieceCounting(
+    tenantId: string,
+    products: PieceProduct[],
+  ): Promise<Map<string, PieceCounting>> {
+    const missing = products
+      .filter((p) => !p.portionWeight && pieceUnitOf(p.referenceUnit))
+      .map((p) => p.id);
+    const uses =
+      missing.length > 0
+        ? await this.prisma.recipeIngredient.findMany({
+            where: {
+              productId: { in: missing },
+              recipe: { tenantId, deletedAt: null },
+            },
+            select: {
+              productId: true,
+              quantity: true,
+              unit: true,
+              recipe: { select: { portions: true } },
+            },
+          })
+        : [];
+    const result = new Map<string, PieceCounting>();
+    for (const p of products) {
+      const unit = pieceUnitOf(p.referenceUnit);
+      if (!unit) {
+        continue;
+      }
+      result.set(p.id, {
+        unit,
+        weight: p.portionWeight,
+        suggested: p.portionWeight
+          ? null
+          : suggestPieceWeight(
+              p,
+              uses
+                .filter((u) => u.productId === p.id)
+                .map((u) => ({ ...u, portions: u.recipe.portions })),
+            ),
+      });
+    }
+    return result;
+  }
+
   /**
    * Detalle para la pantalla de recuento: una línea por artículo con stock en
    * el almacén (o en General, si es un reparto) más los ya contados.
@@ -155,6 +238,8 @@ export class InventoryService {
         referenceUnit: true,
         purchaseFormat: true,
         storedClean: true,
+        portionWeight: true,
+        avgUnitWeight: true,
         ...STOCK_VALUATION_PRODUCT_FIELDS,
       },
       orderBy: { name: "asc" },
@@ -163,6 +248,11 @@ export class InventoryService {
       inventory.items.map((i) => [`${i.productId}:${i.state}`, i]),
     );
     const open = inventory.status === "PENDING";
+
+    // Cerrado ya no se cuenta: sobra buscar de dónde proponer el peso.
+    const pieces = open
+      ? await this.pieceCounting(tenantId, products)
+      : new Map<string, PieceCounting>();
 
     // Balda de cada artículo en el almacén que se cuenta.
     const shelves = await this.prisma.productShelf.findMany({
@@ -187,6 +277,8 @@ export class InventoryService {
           userName: nameOf.get(e.userId) ?? "Usuario borrado",
           boxes: e.boxes,
           loose: e.loose,
+          pieces: e.pieces,
+          pieceWeight: e.pieceWeight,
           quantity: e.quantity,
           createdAt: e.createdAt,
         }));
@@ -241,6 +333,8 @@ export class InventoryService {
         purchaseFormat: p.purchaseFormat,
         formatSize: formatSizeOf(p),
         wastePercentage: p.wastePercentage,
+        // Contar por piezas ya porcionadas; null si el artículo va por unidades.
+        pieces: pieces.get(p.id) ?? null,
         shelf: shelfOf.get(p.id) ?? null,
         counts,
       };
