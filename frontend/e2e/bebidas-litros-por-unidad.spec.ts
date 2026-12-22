@@ -180,3 +180,31 @@ test("sin los litros, avisa de que la copa descontaría una botella entera", asy
   await pickWineForDish(page);
   await expect(page.getByText(/indica los «Litros por unidad»/)).toBeVisible();
 });
+
+test("en el móvil se puede pulsar Guardar: la barra inferior no lo tapa", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sent = await mockBackend(page, 0.75);
+  await page.goto("/dashboard/articulos?productId=p1");
+  const save = page
+    .getByRole("button", { name: "Guardar", exact: true })
+    .last();
+  await save.click({ timeout: 5000 });
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("en el móvil la barra inferior sigue abriendo y cerrando el menú", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBackend(page, 0.75);
+  await page.goto("/dashboard/articulos");
+  const more = page
+    .getByRole("navigation", { name: "Accesos rápidos" })
+    .getByRole("button", { name: /Más/ });
+  await more.click();
+  await expect(page.getByRole("dialog", { name: "Menú" })).toBeVisible();
+  await more.click();
+  await expect(page.getByRole("dialog", { name: "Menú" })).toBeHidden();
+});

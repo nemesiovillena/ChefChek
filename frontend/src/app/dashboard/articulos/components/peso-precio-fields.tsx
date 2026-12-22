@@ -97,7 +97,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-sm font-medium text-text-default mb-1">Formato de compra</label>
           <input
@@ -228,7 +228,7 @@ export default function PesoPrecioFields({ formData, setFormData, tree, priceBas
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-sm font-medium text-text-default mb-1">Categoría</label>
           <div className="flex gap-2">
