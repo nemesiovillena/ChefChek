@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Award, Loader2, MapPin, Search } from 'lucide-react';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, formatUnitPrice } from '@/lib/utils';
 import { useLocations } from '@/hooks/use-locations';
 import { useNotification } from '@/components/notification-system';
 import {
@@ -116,9 +116,9 @@ export function SupplierComparisonTable() {
                 <p className="text-xs text-[var(--on-surface-variant)]">
                   {formatEuro(row.purchasePrice)}
                   {row.purchaseFormat ? ` · ${row.purchaseFormat}` : ''}
-                  {row.referenceUnit ? ` · ${formatEuro(row.referencePrice)}/${row.referenceUnit}` : ''}
+                  {row.referenceUnit ? ` · ${formatUnitPrice(row.referencePrice)}/${row.referenceUnit}` : ''}
                   {row.agreedPrice != null
-                    ? ` · pactado ${formatEuro(row.agreedPrice)}/${referenceUnitLabel(row.referenceUnit)}`
+                    ? ` · pactado ${formatUnitPrice(row.agreedPrice)}/${referenceUnitLabel(row.referenceUnit)}`
                     : ''}
                 </p>
               </div>

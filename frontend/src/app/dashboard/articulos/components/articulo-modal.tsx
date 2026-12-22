@@ -21,6 +21,7 @@ import {
   type StockLevelDraft,
 } from '@/lib/product-stock';
 import TabProveedorStock from './tab-proveedor-stock';
+import { toFormatPrice, type PriceBasis } from '@/lib/price-basis';
 import { hasOfferEditChanges, offerEditPayload, type SupplierOfferEdit } from './supplier-offer-edit';
 import TabNutricion from './tab-nutricion';
 import TabMermas from './tab-mermas';
@@ -202,16 +203,19 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
   const [offerEdit, setOfferEdit] = useState<SupplierOfferEdit | null>(null);
   // Base del precio tecleado. Al crear se suele saber el €/kilo («el kilo a
   // 5,57»); al editar, el campo trae el precio guardado, que es por formato.
-  const [priceBasis, setPriceBasis] = useState<'unit' | 'format'>(() => (article ? 'format' : 'unit'));
-  // El modelo guarda purchasePrice POR FORMATO (referencePrice = purchasePrice
-  // / unitSize). Con base «por unidad» se escala por el contenido del formato
-  // (5,57 €/kg × caja de 4 kg = 22,28 €/caja). Redondeo para quitar ruido de
-  // coma flotante (5,57 × 4 = 22,280000000000001).
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>(() => (article ? 'format' : 'unit'));
+  // Se guarda siempre el precio del formato entero.
   const formatPurchasePrice = (() => {
     const entered = parseFloat(formData.purchasePrice);
     if (priceBasis === 'format' || isNaN(entered)) return formData.purchasePrice;
-    const content = (parseInt(formData.unitsPerFormat) || 1) * (parseFloat(formData.referenceUnitSize) || 1);
-    return String(Math.round(entered * content * 10000) / 10000);
+    return String(
+      toFormatPrice(
+        entered,
+        priceBasis,
+        parseInt(formData.unitsPerFormat) || 1,
+        parseFloat(formData.referenceUnitSize) || 1,
+      ),
+    );
   })();
   // Aviso advisory de duplicados por nombre (no bloquea). Al editar excluye el propio id.
   const { matches: rawDuplicateMatches } = useProductNameCheck(formData.name, article?.id);
@@ -285,14 +289,26 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
     // precio real de la nueva oferta preferente. Solo se envía si el usuario
     // lo tocó de verdad (difiere del valor con el que se precargó el campo).
     const priceEditedByUser = !article || (!isNaN(parsedPrice) && parsedPrice !== article.purchasePrice);
+    // Igual con el formato: lo que no se ha tocado no se envía, o el valor con el
+    // que se abrió la ventana pisaría el que tiene ahora el proveedor preferente.
+    const opened = article ? deriveFormData(article) : null;
+    const formatEdited =
+      !opened ||
+      opened.purchaseFormat !== formData.purchaseFormat ||
+      opened.unitsPerFormat !== formData.unitsPerFormat ||
+      opened.referenceUnitSize !== formData.referenceUnitSize;
     const productData: CreateProductData = {
       name: formData.name,
       category: formData.categoryId || undefined,
       supplier: formData.supplierId || undefined,
-      purchaseFormat: formData.purchaseFormat || undefined,
+      ...(formatEdited
+        ? {
+            purchaseFormat: formData.purchaseFormat || undefined,
+            unitsPerFormat: parseInt(formData.unitsPerFormat) || undefined,
+            referenceUnitSize: parseFloat(formData.referenceUnitSize) || undefined,
+          }
+        : {}),
       referenceUnit: formData.referenceUnit || undefined,
-      unitsPerFormat: parseInt(formData.unitsPerFormat) || undefined,
-      referenceUnitSize: parseFloat(formData.referenceUnitSize) || undefined,
       purchasePrice: priceEditedByUser && !isNaN(parsedPrice) ? parsedPrice : undefined,
       discountPercentage: parseFloat(formData.discountPercentage) || 0,
       grossWeight: parseFloat(formData.grossWeight) || 0,
@@ -578,6 +594,16 @@ function ArticuloModalForm({ article, tree, suppliers, onClose, initialTab }: Ar
               baseReferenceUnit={formData.referenceUnit}
               offerEdit={offerEdit}
               onOfferEditChange={setOfferEdit}
+              onPreferredSaved={(offer) => {
+                setPriceBasis('format');
+                setFormData((prev) => ({
+                  ...prev,
+                  purchasePrice: String(offer.purchasePrice),
+                  purchaseFormat: offer.purchaseFormat || prev.purchaseFormat,
+                  unitsPerFormat: String(offer.unitsPerFormat || 1),
+                  referenceUnitSize: String(offer.referenceUnitSize || 1),
+                }));
+              }}
               onSupplierCreated={(supplier) => {
                 setAddedSuppliers((prev) => [...prev, supplier]);
               }}

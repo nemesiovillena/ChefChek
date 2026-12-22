@@ -74,7 +74,14 @@ async function openSuppliersTab(page: Page): Promise<Patch[]> {
         path: path.replace(/^.*\/v1/, ""),
         body: request.postDataJSON(),
       });
-      return ok(PRODUCT);
+      return ok(
+        path.endsWith("/supplier-offers/o1")
+          ? {
+              ...offer("o1", "s1", "Proveedor habitual", 6.95),
+              ...request.postDataJSON(),
+            }
+          : PRODUCT,
+      );
     }
     if (path.endsWith("/products/p1/supplier-offers")) {
       return ok([
@@ -143,4 +150,46 @@ test("un precio de proveedor vacío avisa y no guarda nada", async ({ page }) =>
     page.getByText("El precio del proveedor no es válido").first(),
   ).toBeVisible();
   expect(patches).toEqual([]);
+});
+
+test("caja de 6 botes con el precio de un bote: guarda el de la caja y la ficha no lo pisa", async ({
+  page,
+}) => {
+  const patches = await openSuppliersTab(page);
+  await page.getByTitle("Editar formato/precio").first().click();
+  await page.getByPlaceholder("Formato (ej: Caja 6x2L)").fill("Caja");
+  await page.getByTitle(/^Unidades por formato/).fill("6");
+  await page.getByTitle(/^Cantidad por unidad/).fill("1.6");
+  await page.getByPlaceholder("Ej: 12.50").fill("2.5");
+  await page.getByRole("button", { name: "1 pieza (1,6 kg)" }).click();
+  await expect(page.getByText(/1,56/).first()).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Guardar", exact: true })
+    .first()
+    .click();
+  await expect.poll(() => patches.length).toBe(1);
+  expect(patches[0].path).toBe("/products/p1/supplier-offers/o1");
+  expect(patches[0].body).toMatchObject({
+    purchasePrice: 15,
+    unitsPerFormat: 6,
+    referenceUnitSize: 1.6,
+  });
+  expect(patches[0].body).not.toHaveProperty("priceBasis");
+
+  await generalSave(page).click();
+  await expect.poll(() => patches.length).toBe(2);
+  expect(patches[1].path).toBe("/products/p1");
+  expect(patches[1].body).toMatchObject({
+    unitsPerFormat: 6,
+    referenceUnitSize: 1.6,
+  });
+});
+
+test("guardar otra cosa de la ficha no reenvía el formato", async ({ page }) => {
+  const patches = await openSuppliersTab(page);
+  await generalSave(page).click();
+  await expect.poll(() => patches.length).toBe(1);
+  expect(patches[0].body).not.toHaveProperty("unitsPerFormat");
+  expect(patches[0].body).not.toHaveProperty("purchaseFormat");
 });
