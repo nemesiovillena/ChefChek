@@ -88,7 +88,7 @@ export function CategoryForm({ category, tree, onSubmit, onCancel, isSubmitting 
           className="w-full px-3 py-2 border rounded-md text-sm"
         >
           <option value="">Sin categoría padre</option>
-          {tree.map(node => (
+          {tree.filter(node => node.id !== category?.id).map(node => (
             <option key={node.id} value={node.id}>
               {node.name}
             </option>
