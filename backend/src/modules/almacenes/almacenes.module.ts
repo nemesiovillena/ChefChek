@@ -5,6 +5,7 @@ import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { ProductBarcodeService } from "./product-barcode.service";
+import { StorageWarehouseService } from "./storage-warehouse.service";
 import { PrismaService } from "../../common/services/prisma.service";
 import { AuthModule } from "../auth/auth.module";
 
@@ -17,6 +18,7 @@ import { AuthModule } from "../auth/auth.module";
     StockUnitReviewService,
     InventoryCountEntryService,
     ProductBarcodeService,
+    StorageWarehouseService,
     PrismaService,
   ],
   exports: [WarehousesService],

@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { AlbaranesService } from "./albaranes.service";
 import { PrismaService } from "../../common/services/prisma.service";
 import { AlbaranStatusService } from "./services/albaran-status.service";
+import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import { AlbaranStockService } from "./services/albaran-stock.service";
 import { AlbaranNumberService } from "./services/albaran-number.service";
 import { SupplierMatchingService } from "./services/supplier-matching.service";
@@ -102,6 +103,10 @@ describe("AlbaranesService", () => {
         { provide: PrismaService, useValue: prisma },
         { provide: AlbaranStatusService, useValue: statusService },
         { provide: AlbaranStockService, useValue: stockService },
+        {
+          provide: StorageWarehouseService,
+          useValue: { resolveForLines: jest.fn(async () => new Map()) },
+        },
         { provide: AlbaranNumberService, useValue: numberService },
         { provide: SupplierMatchingService, useValue: supplierMatching },
         { provide: LineMatchingService, useValue: lineMatching },
@@ -1519,6 +1524,7 @@ describe("AlbaranesService", () => {
           confidence: 1.0,
           // Cambia de artículo: lo que era 1 ud se vuelve a deducir.
           unitBasis: null,
+          warehouseId: null,
         },
       });
       expect(lineMatching.rememberAlias).not.toHaveBeenCalled();
@@ -1608,6 +1614,7 @@ describe("AlbaranesService", () => {
           matchStatus: "NUEVO",
           confidence: 0,
           unitBasis: null,
+          warehouseId: null,
           suggestedProductId: null,
           suggestionDismissed: true,
         },

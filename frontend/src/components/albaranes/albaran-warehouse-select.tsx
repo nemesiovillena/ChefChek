@@ -13,8 +13,8 @@ interface AlbaranWarehouseSelectProps {
 }
 
 /**
- * Almacén al que entra la mercancía del albarán. Se elige antes de confirmar;
- * después queda fijo (correcciones y devoluciones usan ese almacén). Con un
+ * Almacén de las líneas que no tienen sitio propio (ver LineDestinationSelect).
+ * Se elige antes de confirmar; después queda fijo. Con un
  * solo almacén no se muestra: todo va al predeterminado.
  */
 export function AlbaranWarehouseSelect({ albaran, onChanged }: AlbaranWarehouseSelectProps) {
@@ -40,7 +40,7 @@ export function AlbaranWarehouseSelect({ albaran, onChanged }: AlbaranWarehouseS
       <div className="flex items-center gap-2 text-sm text-text-muted">
         <Warehouse className="h-4 w-4" />
         <span>
-          Almacén: <span className="font-medium text-foreground">{nameOf(albaran.warehouseId)}</span>
+          Lo que no tenía sitio propio entró en <span className="font-medium text-foreground">{nameOf(albaran.warehouseId)}</span>
         </span>
       </div>
     );
@@ -71,7 +71,7 @@ export function AlbaranWarehouseSelect({ albaran, onChanged }: AlbaranWarehouseS
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="flex items-center gap-2 text-text-muted">
         <Warehouse className="h-4 w-4" />
-        Entra en
+        Lo que no tiene sitio propio entra en
       </span>
       <Select value={albaran.warehouseId ?? ''} onValueChange={handleChange} disabled={saving}>
         <SelectTrigger className="min-w-44 text-base sm:text-sm" aria-label="Almacén del albarán">

@@ -15,16 +15,14 @@ function PriceChangeItem({ change }: { change: PriceChange }) {
 /** Resumen corto, siempre visible encima del botón de confirmar. */
 export function AlbaranConfirmSummaryLine({
   summary,
-  warehouseName,
 }: {
   summary: AlbaranConfirmSummary;
-  warehouseName: string | null;
 }) {
   // Sin líneas confirmadas, confirmar no mete nada en el almacén ni toca precios.
   if (summary.stockLines === 0) {
     return (
       <p className="text-sm text-warning">
-        Ninguna línea está confirmada: al confirmar no entrará nada en {warehouseName ?? 'el almacén'} ni cambiará ningún
+        Ninguna línea está confirmada: al confirmar no entrará nada en el almacén ni cambiará ningún
         precio. Revisa las líneas antes.
       </p>
     );
@@ -33,7 +31,6 @@ export function AlbaranConfirmSummaryLine({
     summary.priceChanges.length === 0
       ? 'ningún precio cambia'
       : `${summary.priceChanges.length} ${summary.priceChanges.length === 1 ? 'precio cambia' : 'precios cambian'}`,
-    `${summary.stockLines} ${summary.stockLines === 1 ? 'línea entra' : 'líneas entran'} en ${warehouseName ?? 'el almacén'}`,
   ];
   if (summary.newProducts.length > 0) {
     parts.push(
@@ -45,6 +42,15 @@ export function AlbaranConfirmSummaryLine({
       <p>
         <span className="font-medium text-text-strong">Al confirmar:</span> {parts.join(' · ')}. No se puede deshacer.
       </p>
+      {summary.destinations.length > 0 && (
+        <p className="mt-1">
+          <span className="font-medium text-text-strong">Entrará:</span>{' '}
+          {summary.destinations
+            .map((d) => `${d.lines} ${d.lines === 1 ? 'línea' : 'líneas'} en ${d.name}`)
+            .join(' · ')}
+          .
+        </p>
+      )}
       {summary.priceChanges.length > 0 && (
         <ul className="mt-1 list-disc pl-5 text-xs text-text-soft">
           {summary.priceChanges.slice(0, MAX_LISTED).map((c) => (

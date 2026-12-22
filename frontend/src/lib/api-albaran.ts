@@ -40,6 +40,18 @@ export interface AlbaranLine {
   unitBasis?: LineUnitBasis | null;
   /** Lo que dejaría la línea en la ficha al confirmar (solo en el detalle). */
   pricePreview?: LinePricePreview | null;
+  /** Almacén elegido a mano en la línea; null = decide su artículo o categoría. */
+  warehouseId?: string | null;
+  /** Dónde entra (o entró) la línea. null en portes y tasas (solo en el detalle). */
+  destination?: LineDestination | null;
+}
+
+export interface LineDestination {
+  warehouseId: string;
+  warehouseName: string;
+  /** LINE = cambiado en este albarán; ALBARAN = el de la cabecera. */
+  source: 'LINE' | 'PRODUCT' | 'CATEGORY' | 'ALBARAN';
+  categoryName: string | null;
 }
 
 export type LineUnitBasis = 'FORMAT' | 'SINGLE';
@@ -288,6 +300,7 @@ export async function updateLine(
     unitPrice?: number;
     matchedProductId?: string;
     unitBasis?: LineUnitBasis | null;
+    warehouseId?: string | null;
   }
 ): Promise<AlbaranLine> {
   const response = await fetch(`${API_BASE_URL}/v1/albaranes/${albaranId}/lines/${lineId}`, {
