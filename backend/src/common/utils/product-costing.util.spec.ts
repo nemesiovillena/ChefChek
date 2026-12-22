@@ -94,4 +94,22 @@ describe("calculateProductCostPerUnit", () => {
       ),
     ).toBeCloseTo(20, 3);
   });
+
+  it("bebida contada en botellas y usada en litros: cuesta su parte de la botella", () => {
+    const vino = {
+      purchasePrice: 6,
+      unitSize: 1,
+      referenceUnit: "unidad",
+      avgUnitWeight: 0.75,
+    };
+    expect(0.15 * calculateProductCostPerUnit(vino, "l")).toBeCloseTo(1.2, 6);
+    expect(150 * calculateProductCostPerUnit(vino, "ml")).toBeCloseTo(1.2, 6);
+    expect(calculateProductCostPerUnit(vino, "units")).toBe(6);
+  });
+
+  it("los litros por unidad no afectan al peso ni a lo que ya va en litros", () => {
+    expect(getUnitToReferenceFactor("kg", "unidad", 0.26)).toBe(1);
+    expect(getUnitToReferenceFactor("cl", "litro", 0.7)).toBeCloseTo(0.01, 6);
+    expect(getUnitToReferenceFactor("l", "unidad")).toBe(1);
+  });
 });

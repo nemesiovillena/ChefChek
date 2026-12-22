@@ -1021,7 +1021,8 @@ export class RecipesService {
                    "unitSize"::float8 AS "unitSize",
                    "referenceUnit",
                    "discountPercentage"::float8 AS "discountPercentage",
-                   "wastePercentage"::float8 AS "wastePercentage"
+                   "wastePercentage"::float8 AS "wastePercentage",
+                   "avgUnitWeight"::float8 AS "avgUnitWeight"
             FROM products
             WHERE id = ANY(${productIds}::text[]) AND "tenantId" = ${tenantId}`
         : [];
@@ -1113,7 +1114,8 @@ export class RecipesService {
              "unitSize"::float8       AS "unitSize",
              "referenceUnit",
              "discountPercentage"::float8 AS "discountPercentage",
-             "wastePercentage"::float8 AS "wastePercentage"
+             "wastePercentage"::float8 AS "wastePercentage",
+             "avgUnitWeight"::float8 AS "avgUnitWeight"
       FROM products
       WHERE id = ANY(${productIds}::text[])
         AND "tenantId" = ${tenantId}
@@ -1124,6 +1126,7 @@ export class RecipesService {
       referenceUnit: string;
       discountPercentage: number;
       wastePercentage: number;
+      avgUnitWeight: number | null;
     }>;
     const productMap = new Map<string, any>(
       products.map((p: any) => [p.id, p]),

@@ -16,6 +16,7 @@ import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import { splitSaleByWarehouse } from "./sales-warehouse-split";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
+import { getUnitMeta } from "../../common/utils/product-costing.util";
 
 /** Líneas pendientes procesadas por cada pulsación de «Aplicar ventas». */
 const BATCH_SIZE = 5000;
@@ -414,7 +415,9 @@ export class CuinerStockService {
           : null;
         if (measure && measureToReferenceQuantity(measure, product) === null) {
           warnings.add(
-            `«${product.name}» se vende por unidades pero no tiene peso medio por unidad: esas ventas no descuentan stock hasta que lo indiques en el artículo`,
+            getUnitMeta(product.referenceUnit)?.category === "unidad"
+              ? `«${product.name}» se vende por copas pero su ficha no dice cuántos litros lleva cada unidad: esas ventas no descuentan stock hasta que lo indiques en el artículo`
+              : `«${product.name}» se vende por unidades pero no tiene peso medio por unidad: esas ventas no descuentan stock hasta que lo indiques en el artículo`,
           );
         }
         totals.set(
