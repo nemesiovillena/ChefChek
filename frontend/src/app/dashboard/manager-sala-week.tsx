@@ -1,6 +1,7 @@
 'use client';
 
 import { plural } from '@/lib/utils';
+import { splitGuestCount, totalGuests } from '@/lib/guest-count';
 import Link from 'next/link';
 import { SalaTaskServiceChip } from '@/components/sala-tasks/sala-task-week-markers';
 import { MessageSquareText, TriangleAlert } from 'lucide-react';
@@ -19,8 +20,7 @@ interface ManagerSalaWeekProps {
   className?: string;
 }
 
-/** Comensales de una reserva: el campo es texto libre («38», «30-35»); se toma el primer número. */
-const guests = (task: SalaTask) => Number.parseInt(task.guestCount ?? '', 10) || 0;
+const guests = (task: SalaTask) => totalGuests(task.guestCount);
 
 const dayKey = (task: SalaTask) => new Date(task.eventDate).toDateString();
 
@@ -29,6 +29,20 @@ function dayHeading(task: SalaTask): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** Cifra en grande y el resto («menús y 5 niños») en pequeño debajo, sin salirse de su columna. */
+function GuestCount({ value }: { value: SalaTask['guestCount'] }) {
+  const { figure, detail } = splitGuestCount(value);
+  return (
+    <span className="w-16 shrink-0 text-primary">
+      {(figure || !detail) && (
+        <span className={`block font-semibold tabular-nums leading-none ${figure.length > 3 ? 'text-lg' : 'text-[26px]'}`}>
+          {figure || '–'}
+        </span>
+      )}
+      {detail && <span className="mt-1 block break-words text-[13px] leading-tight text-on-surface-variant">{detail}</span>}
+    </span>
+  );
+}
 
 /**
  * Sala de la semana para gerencia: reservas de hoy al domingo, por día y con
@@ -84,9 +98,7 @@ export function ManagerSalaWeek({ tasks, isLoading, onOpen, className = '' }: Ma
                     onClick={() => onOpen(task)}
                     className="flex w-full min-h-[60px] items-center gap-4 rounded-xl border border-transparent bg-surface-container-low px-4 py-2.5 text-left hover:border-secondary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <span className="w-14 shrink-0 text-[26px] font-semibold tabular-nums leading-none text-primary">
-                      {task.guestCount || '–'}
-                    </span>
+                    <GuestCount value={task.guestCount} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <span className="min-w-0 truncate text-[17px] font-medium text-primary">{salaTaskDisplayName(task)}</span>
