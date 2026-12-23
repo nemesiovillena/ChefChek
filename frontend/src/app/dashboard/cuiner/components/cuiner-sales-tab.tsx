@@ -4,21 +4,33 @@ import { AlertTriangle, Loader2, PackageMinus, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
-import { useApplyCuinerSales, useCuinerSalesPreview, useRequeueCuinerSales } from '@/hooks/use-cuiner';
+import { useAuth } from '@/contexts/auth.context';
+import {
+  useApplyCuinerSales,
+  useCuinerSalesPreview,
+  useRequeueCuinerSales,
+  useUpdateCuinerConfig,
+} from '@/hooks/use-cuiner';
 import { CUINER_DISH_TIPO_LABELS } from '@/lib/cuiner-types';
+import { CONFIG_ROLES } from './cuiner-config-tab';
 
 const fmtQty = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 3 });
+const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES');
 
 /**
  * Ventas del TPV de Cuiner pendientes de descontar del stock de ChefChek.
  * Muestra lo que se va a descontar (en formatos de compra, como suma el
- * albarán) y lo aplica solo cuando el usuario lo confirma.
+ * albarán). Se aplica al confirmarlo o, si está activado, solo tras cada
+ * servicio.
  */
 export function CuinerSalesTab() {
   const { data, isLoading, error } = useCuinerSalesPreview();
   const apply = useApplyCuinerSales();
   const requeue = useRequeueCuinerSales();
+  const updateConfig = useUpdateCuinerConfig();
+  const { user } = useAuth();
+  const canEdit = !!user && CONFIG_ROLES.includes(user.role);
   const confirm = useConfirm();
   const notify = useNotification();
 
@@ -40,6 +52,27 @@ export function CuinerSalesTab() {
       });
     } catch (err) {
       notify({ type: 'error', title: 'No se pudieron aplicar', message: err instanceof Error ? err.message : '' });
+    }
+  }
+
+  async function toggleAuto(on: boolean) {
+    if (!data) return;
+    if (on) {
+      const ok = await confirm({
+        title: 'Descontar las ventas automáticamente',
+        description:
+          data.consumption.length > 0
+            ? `En la próxima pasada se descontarán también las ventas pendientes: ${data.consumption.length} artículos. Si vas a hacer inventario, ciérralo antes: lo vendido hasta el recuento ya no se resta.`
+            : 'Desde ahora, el stock bajará solo después de cada servicio.',
+        confirmText: 'Activar',
+        variant: 'warning',
+      });
+      if (!ok) return;
+    }
+    try {
+      await updateConfig.mutateAsync({ autoApplySales: on });
+    } catch (err) {
+      notify({ type: 'error', title: 'No se pudo guardar', message: err instanceof Error ? err.message : '' });
     }
   }
 
@@ -79,13 +112,43 @@ export function CuinerSalesTab() {
           <Button
             type="button"
             onClick={handleApply}
-            disabled={data.linesToApply === 0 || apply.isPending}
+            disabled={data.linesToApply === 0 || !!data.openCount || apply.isPending}
             className="min-h-[44px]"
           >
             {apply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageMinus className="h-4 w-4" />} Aplicar ventas
           </Button>
         </div>
       </div>
+
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={data.autoApplySales}
+          disabled={!canEdit || updateConfig.isPending}
+          onChange={(e) => toggleAuto(e.target.checked)}
+          className="h-5 w-5 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+        />
+        <span>
+          Descontar las ventas automáticamente
+          <span className="block text-xs text-text-muted">
+            Cada día a las 5:30 y a las 18:30.
+            {data.salesAppliedAt && ` Última vez: ${fmtDateTime(data.salesAppliedAt)}.`}
+          </span>
+        </span>
+      </label>
+
+      {data.openCount && (
+        <p className="flex items-start gap-2 text-sm text-warning">
+          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /> «{data.openCount}» está a medio contar. Hasta que lo
+          cierres o lo descartes no se descuentan ventas.
+        </p>
+      )}
+      {data.countedProducts > 0 && (
+        <p className="text-sm text-text-soft">
+          {data.countedProducts === 1 ? '1 artículo tiene' : `${data.countedProducts} artículos tienen`} ventas anteriores a su
+          último recuento. No se restan, porque ya estaban contadas.
+        </p>
+      )}
 
       {data.warnings.map((w) => (
         <p key={w} className="flex items-start gap-2 text-sm text-warning">

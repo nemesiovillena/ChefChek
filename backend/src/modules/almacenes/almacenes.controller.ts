@@ -40,6 +40,7 @@ import {
   StockDto,
   CreateInventoryDto,
   AddInventoryCountEntryDto,
+  CompleteInventoryDto,
   SetProductShelfDto,
   SetProductBarcodeDto,
   SetStorageWarehouseDto,
@@ -402,8 +403,16 @@ export class AlmacenesController {
   @Post("inventarios/:id/completar")
   @ApiOperation({ summary: "Cerrar el inventario y aplicar lo contado" })
   @ApiParam({ name: "id", description: "ID del inventario" })
-  async completeInventory(@Req() req: any, @Param("id") inventoryId: string) {
-    return await this.inventoryService.complete(req.tenantId, inventoryId);
+  async completeInventory(
+    @Req() req: any,
+    @Param("id") inventoryId: string,
+    @Body() dto: CompleteInventoryDto,
+  ) {
+    return await this.inventoryService.complete(
+      req.tenantId,
+      inventoryId,
+      dto?.zeroUncounted ?? false,
+    );
   }
 
   @Delete("inventarios/:id")

@@ -15,6 +15,7 @@ import {
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import { splitSaleByWarehouse } from "./sales-warehouse-split";
+import { isSoldAfterCount, ProductCounts } from "./sales-count-cutoff";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
 import { getUnitMeta } from "../../common/utils/product-costing.util";
 
@@ -49,6 +50,11 @@ export interface SalesConsumptionPlan {
     unidades: number;
   }[];
   warnings: string[];
+  /** Artículos con ventas anteriores a su último recuento, que no se restan. */
+  countedProducts: number;
+  /** Almacén del que sale cada artículo. */
+  warehouseOf: Map<string, string>;
+  sellFirstIds: string[];
   dateFrom: Date | null;
   dateTo: Date | null;
 }
@@ -56,9 +62,10 @@ export interface SalesConsumptionPlan {
 /**
  * Aplica al stock de ChefChek las ventas del TPV de Cuiner: cada línea
  * enlazada a una receta (o artículo de venta directa) descuenta sus artículos
- * en la unidad de referencia (kg, L, ud), la misma en que suma el albarán. Se hace a
- * mano con «Aplicar ventas» tras revisar la previsualización: un
- * movimiento por artículo, almacén y tanda, y cada línea solo se aplica una vez.
+ * en la unidad de referencia (kg, L, ud), la misma en que suma el albarán. Se hace
+ * con «Aplicar ventas» o solo (CuinerSalesSchedulerService): un movimiento por
+ * artículo, almacén y tanda, y cada línea solo se aplica una vez. Lo vendido
+ * antes del último recuento de un artículo no se le resta: ya estaba contado.
  */
 @Injectable()
 export class CuinerStockService {
@@ -68,10 +75,26 @@ export class CuinerStockService {
   ) {}
 
   async preview(tenantId: string) {
-    const plan = await this.buildPlan(tenantId);
-    const { appliedLineIds, unmappedLineIds, ignoredLineIds, ...rest } = plan;
+    const config = await this.prisma.cuinerConfig.findUnique({
+      where: { tenantId },
+    });
+    const [plan, openCount] = await Promise.all([
+      this.buildPlan(tenantId, config?.warehouseId ?? null),
+      this.openCountName(tenantId),
+    ]);
+    const {
+      appliedLineIds,
+      unmappedLineIds,
+      ignoredLineIds,
+      warehouseOf,
+      sellFirstIds,
+      ...rest
+    } = plan;
     return {
       ...rest,
+      openCount,
+      autoApplySales: config?.autoApplySales ?? false,
+      salesAppliedAt: config?.salesAppliedAt ?? null,
       linesToApply: appliedLineIds.length,
       linesUnmapped: unmappedLineIds.length,
     };
@@ -86,13 +109,15 @@ export class CuinerStockService {
         "El conector de Cuiner no está configurado",
       );
     }
-    // Cada artículo se descuenta de donde se guarda (el mismo sitio en el que lo
-    // suman los albaranes). Los que no tienen sitio decidido, del almacén elegido
-    // en Cuiner o del predeterminado.
-    const fallbackWarehouseId =
-      config.warehouseId ??
-      (await resolveDefaultWarehouseId(this.prisma, tenantId));
-    const plan = await this.buildPlan(tenantId);
+    // A medio contar no se resta: al cerrar, el stock pasa a ser lo contado y
+    // esas ventas se perderían.
+    const openCount = await this.openCountName(tenantId);
+    if (openCount) {
+      throw new BadRequestException(
+        `Cierra o descarta antes «${openCount}»: mientras se cuenta no se descuentan ventas`,
+      );
+    }
+    const plan = await this.buildPlan(tenantId, config.warehouseId);
     if (
       plan.appliedLineIds.length === 0 &&
       plan.unmappedLineIds.length === 0 &&
@@ -101,17 +126,8 @@ export class CuinerStockService {
       return { applied: 0, unmapped: 0, ignored: 0, movements: 0 };
     }
 
-    const storage = await this.storageWarehouses.resolveForProducts(
-      tenantId,
-      plan.consumption.map((c) => c.productId),
-    );
-    const sellFirstIds = (
-      await this.prisma.warehouse.findMany({
-        where: { tenantId, sellFirst: true, isActive: true, deletedAt: null },
-        select: { id: true },
-        orderBy: { name: "asc" },
-      })
-    ).map((w) => w.id);
+    const { sellFirstIds } = plan;
+    const fallbackWarehouseId = plan.warehouseOf.get("")!;
     const products = await this.prisma.product.findMany({
       where: { tenantId, id: { in: plan.consumption.map((c) => c.productId) } },
       select: {
@@ -163,7 +179,7 @@ export class CuinerStockService {
           // El plan va en formatos de compra; el stock, en la unidad de
           // referencia del artículo (formatos × tamaño del formato).
           const product = productOf.get(item.productId);
-          const storedIn = storage.get(item.productId)?.warehouseId;
+          const storedIn = plan.warehouseOf.get(item.productId);
           // Si su sitio es una cava ya vacía, lo que falte sale del general.
           const usualWarehouseId =
             storedIn && !(item.formats > 0 && sellFirstIds.includes(storedIn))
@@ -249,6 +265,10 @@ export class CuinerStockService {
             data: { stockMovementIds: movementIds },
           });
         }
+        await tx.cuinerConfig.update({
+          where: { tenantId },
+          data: { salesAppliedAt: new Date() },
+        });
         return movementIds.length;
       },
       { timeout: 60000 },
@@ -319,7 +339,62 @@ export class CuinerStockService {
       : `del ${fmt(from)} al ${fmt(to)}`;
   }
 
-  private async buildPlan(tenantId: string): Promise<SalesConsumptionPlan> {
+  /** Inventario abierto con algo contado; null si no hay ninguno. */
+  private async openCountName(tenantId: string): Promise<string | null> {
+    const open = await this.prisma.inventory.findFirst({
+      where: { tenantId, status: "PENDING", items: { some: {} } },
+      select: { name: true },
+    });
+    return open?.name ?? null;
+  }
+
+  private async productCounts(
+    tenantId: string,
+    productIds: string[],
+  ): Promise<ProductCounts> {
+    const [items, full] = await Promise.all([
+      this.prisma.inventoryItem.findMany({
+        where: {
+          productId: { in: productIds },
+          state: STOCK_RAW,
+          inventory: { tenantId, status: "COMPLETED" },
+        },
+        select: {
+          productId: true,
+          actualQuantity: true,
+          countedAt: true,
+          inventory: { select: { warehouseId: true, completedAt: true } },
+        },
+      }),
+      this.prisma.inventory.findMany({
+        where: { tenantId, status: "COMPLETED", fullCount: true },
+        select: { warehouseId: true, completedAt: true },
+      }),
+    ]);
+    return new ProductCounts(
+      items.flatMap((i) => {
+        const countedAt = i.countedAt ?? i.inventory.completedAt;
+        return countedAt
+          ? [
+              {
+                productId: i.productId,
+                warehouseId: i.inventory.warehouseId,
+                countedAt,
+                quantity: i.actualQuantity,
+              },
+            ]
+          : [];
+      }),
+      full.flatMap(({ warehouseId, completedAt }) =>
+        completedAt ? [{ warehouseId, completedAt }] : [],
+      ),
+    );
+  }
+
+  private async buildPlan(
+    tenantId: string,
+    configWarehouseId: string | null,
+  ): Promise<SalesConsumptionPlan> {
     const [pendingLines, lines] = await Promise.all([
       this.prisma.cuinerSaleLine.count({
         where: { tenantId, status: CuinerSaleStatus.PENDIENTE },
@@ -338,6 +413,9 @@ export class CuinerStockService {
       consumption: [],
       unmappedDishes: [],
       warnings: [],
+      countedProducts: 0,
+      warehouseOf: new Map(),
+      sellFirstIds: [],
       dateFrom: null,
       dateTo: null,
     };
@@ -361,7 +439,8 @@ export class CuinerStockService {
       dishes.map((d) => [`${d.tipo}-${d.producto}`, d.nombre]),
     );
 
-    const totals = new Map<string, number>();
+    const consumed: { line: CuinerSaleLine; productId: string; qty: number }[] =
+      [];
     const unmapped = new Map<
       string,
       { tipo: string; producto: string; unidades: number }
@@ -407,7 +486,7 @@ export class CuinerStockService {
           ),
         );
         formats.forEach((qty, productId) =>
-          totals.set(productId, (totals.get(productId) ?? 0) + qty),
+          consumed.push({ line, productId, qty }),
         );
       } else if (product && product.tracksInventory) {
         const measure = map?.servingMeasureId
@@ -420,11 +499,11 @@ export class CuinerStockService {
               : `«${product.name}» se vende por unidades pero no tiene peso medio por unidad: esas ventas no descuentan stock hasta que lo indiques en el artículo`,
           );
         }
-        totals.set(
-          product.id,
-          (totals.get(product.id) ?? 0) +
-            directProductFormats(line.unidades, product, measure),
-        );
+        consumed.push({
+          line,
+          productId: product.id,
+          qty: directProductFormats(line.unidades, product, measure),
+        });
       }
       plan.appliedLineIds.push(line.id);
       plan.dateFrom =
@@ -434,6 +513,49 @@ export class CuinerStockService {
       plan.dateTo =
         !plan.dateTo || line.fecha > plan.dateTo ? line.fecha : plan.dateTo;
     }
+
+    // Cada artículo se descuenta de donde se guarda (el mismo sitio en el que lo
+    // suman los albaranes). Los que no tienen sitio decidido, de donde se
+    // contaron por última vez y, si no, del almacén elegido en Cuiner o del
+    // predeterminado (clave vacía).
+    const productIds = [...new Set(consumed.map((c) => c.productId))];
+    const [storage, counts, sellFirst, fallbackWarehouseId] = await Promise.all(
+      [
+        this.storageWarehouses.resolveForProducts(tenantId, productIds),
+        this.productCounts(tenantId, productIds),
+        this.prisma.warehouse.findMany({
+          where: { tenantId, sellFirst: true, isActive: true, deletedAt: null },
+          select: { id: true },
+          orderBy: { name: "asc" },
+        }),
+        configWarehouseId ?? resolveDefaultWarehouseId(this.prisma, tenantId),
+      ],
+    );
+    plan.sellFirstIds = sellFirst.map((w) => w.id);
+    plan.warehouseOf = new Map([["", fallbackWarehouseId]]);
+    for (const id of productIds) {
+      plan.warehouseOf.set(
+        id,
+        storage.get(id)?.warehouseId ??
+          counts.lastLocation(id) ??
+          fallbackWarehouseId,
+      );
+    }
+    const totals = new Map<string, number>();
+    const alreadyCounted = new Set<string>();
+    for (const { line, productId, qty } of consumed) {
+      const countedAt = counts.cutoff(
+        productId,
+        plan.warehouseOf.get(productId)!,
+        plan.sellFirstIds,
+      );
+      if (isSoldAfterCount(line, countedAt)) {
+        totals.set(productId, (totals.get(productId) ?? 0) + qty);
+      } else {
+        alreadyCounted.add(productId);
+      }
+    }
+    plan.countedProducts = alreadyCounted.size;
 
     plan.consumption = [...totals.entries()]
       .filter(([, formats]) => Math.abs(formats) > EPSILON)
