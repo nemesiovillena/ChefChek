@@ -17,15 +17,18 @@ const line = (id: string, name: string, extra: Record<string, unknown>) => ({
   productName: name,
   categoryName: "Carne",
   here: true,
+  counterPortions: null,
   unit: "kilo",
   purchaseFormat: "Pieza",
   formatSize: 1,
   wastePercentage: 15,
   shelf: null,
-  pieces: { unit: "g", weight: null, suggested: null, looseClean: false } as Record<
-    string,
-    unknown
-  > | null,
+  pieces: {
+    unit: "g",
+    weight: null,
+    suggested: null,
+    looseClean: false,
+  } as Record<string, unknown> | null,
   counts: [
     {
       state: "RAW",
@@ -59,6 +62,15 @@ async function openCount(page: Page) {
     }),
     line("chipirones", "Chipirones", { wastePercentage: 5 }),
     line("lata", "Refresco", { unit: "unidad", pieces: null }),
+    line("entrecot", "Entrecot", {
+      counterPortions: 59,
+      pieces: { unit: "g", weight: 370, suggested: null, looseClean: false },
+    }),
+    line("medallon", "Medallón", {
+      unit: "unidad",
+      pieces: null,
+      counterPortions: 22,
+    }),
   ];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -78,7 +90,12 @@ async function openCount(page: Page) {
     if (request.method() === "POST" && path.endsWith("/recuentos/lomo")) {
       const body = request.postDataJSON();
       posts.push(body);
-      lines[0].pieces = { unit: "g", weight: 370, suggested: null, looseClean: false };
+      lines[0].pieces = {
+        unit: "g",
+        weight: 370,
+        suggested: null,
+        looseClean: false,
+      };
       Object.assign(lines[0].counts[0], {
         counted: 15.6706,
         entries: [
@@ -156,9 +173,7 @@ test("cuenta piezas con el peso de la receta y las pasa a kilos", async ({
   await page.getByRole("button", { name: /Lomo alto/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Contar por piezas" }).click();
-  await expect(dialog.getByLabel("Gramos por pieza")).toHaveValue(
-    "370",
-  );
+  await expect(dialog.getByLabel("Gramos por pieza")).toHaveValue("370");
   await dialog.getByLabel("Piezas", { exact: true }).fill("36");
   await expect(dialog.getByText("15,67 kilos")).toBeVisible();
   // Las piezas ya van limpias: solo se pregunta si hay kilos sueltos.
@@ -173,7 +188,9 @@ test("cuenta piezas con el peso de la receta y las pasa a kilos", async ({
   await page.screenshot({ path: test.info().outputPath("piezas-360.png") });
 
   await dialog.getByLabel("Gramos por pieza").fill("");
-  await expect(dialog.getByText("Escribe cuánto pesa cada pieza.")).toBeVisible();
+  await expect(
+    dialog.getByText("Escribe cuánto pesa cada pieza."),
+  ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Apuntar recuento" }),
   ).toBeDisabled();
@@ -221,4 +238,39 @@ test("con el peso limpio suma la merma y lo recuerda", async ({ page }) => {
   await expect(
     dialog.getByRole("radio", { name: "Peso limpio" }),
   ).toBeChecked();
+});
+
+test("enseña lo que marca el contador y deja usar esa cifra", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openCount(page);
+  await page.getByRole("button", { name: /Entrecot/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("El contador de platos marca 59"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Es el total de todos los sitios."),
+  ).toBeVisible();
+  // Es una propuesta: no se apunta nada hasta que se pulsa.
+  await expect(dialog.getByLabel("Piezas", { exact: true })).toHaveValue("");
+  await dialog.getByRole("button", { name: "Usar 59" }).click();
+  await expect(dialog.getByLabel("Piezas", { exact: true })).toHaveValue("59");
+  await expect(dialog.getByText("25,68 kilos")).toBeVisible();
+  const overflow = await dialog.evaluate((d) => d.scrollWidth - d.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: test.info().outputPath("contador-360.png") });
+});
+
+test("por unidades enseña el contador sin proponer la cifra", async ({
+  page,
+}) => {
+  await openCount(page);
+  await page.getByRole("button", { name: /Medallón/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("El contador de platos marca 22"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Usar/ })).toHaveCount(0);
 });
