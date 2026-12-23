@@ -12,6 +12,8 @@
 
 ## Introducción
 
+La guía al día de cada módulo está dentro de ChefChek, en **Herramientas → Ayuda**.
+
 ChefChek es una plataforma SaaS diseñada para cocinas profesionales que proporciona herramientas integrales para gestión de inventario, recetas, producción, y cumplimiento APPCC.
 
 ### Navegación Principal
