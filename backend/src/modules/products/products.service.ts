@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { agreedFieldsAfterFormatEdit } from "../../common/utils/agreed-price.util";
 import { PrismaService } from "../../common/services/prisma.service";
 import { calculateNetPrice } from "../../common/utils/product-costing.util";
 import {
@@ -912,6 +913,7 @@ export class ProductsService {
             unitsPerFormat: data.unitsPerFormat,
             referenceUnitSize: data.referenceUnitSize,
             profitMargin: data.profitMargin,
+            manualEdit: true,
           },
         );
         if (!offer.isPreferred) {
@@ -991,6 +993,26 @@ export class ProductsService {
         : {}),
     };
     if (Object.keys(offerFormat).length > 0) {
+      const preferred =
+        data.unitSize !== undefined
+          ? await this.prisma.productSupplierOffer.findFirst({
+              where: {
+                productId: id,
+                tenantId: requestTenantId,
+                isPreferred: true,
+              },
+            })
+          : null;
+      if (preferred) {
+        Object.assign(
+          offerFormat,
+          agreedFieldsAfterFormatEdit(preferred, {
+            purchasePrice: preferred.purchasePrice,
+            unitSize: data.unitSize,
+            referenceUnit: preferred.referenceUnit,
+          }),
+        );
+      }
       await this.prisma.productSupplierOffer.updateMany({
         where: { productId: id, tenantId: requestTenantId, isPreferred: true },
         data: offerFormat,

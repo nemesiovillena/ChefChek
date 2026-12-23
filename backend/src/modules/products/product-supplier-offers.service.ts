@@ -6,6 +6,10 @@ import {
 import { Prisma, ProductSupplierOffer } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
 import { referencePriceChanged } from "../../common/utils/unit-conversions";
+import {
+  agreedFieldsAfterFormatEdit,
+  roundAgreed,
+} from "../../common/utils/agreed-price.util";
 
 export interface UpsertSupplierOfferData {
   purchasePrice: number;
@@ -18,6 +22,8 @@ export interface UpsertSupplierOfferData {
   /** Precio pactado (control de desviaciones); null limpia el pacto existente. */
   agreedPrice?: number | null;
   agreedUntil?: string | null;
+  /** Edición a mano en la ficha (no una compra): corregir el formato reexpresa el pactado. */
+  manualEdit?: boolean;
 }
 
 type PrismaClientOrTx = PrismaService | Prisma.TransactionClient;
@@ -134,7 +140,19 @@ export class ProductSupplierOffersService {
           unitSize,
           profitMargin: data.profitMargin ?? existingOffer.profitMargin,
           ...(promoteToPreferred ? { isPreferred: true } : {}),
-          ...this.buildAgreedFields(data, existingOffer),
+          ...(data.manualEdit && data.agreedPrice === undefined
+            ? agreedFieldsAfterFormatEdit(existingOffer, {
+                purchasePrice: data.purchasePrice,
+                unitSize,
+                referenceUnit:
+                  data.referenceUnit ?? existingOffer.referenceUnit,
+              })
+            : {}),
+          ...this.buildAgreedFields(
+            data,
+            existingOffer,
+            data.purchasePrice / (unitSize || 1),
+          ),
         },
       });
     } else {
@@ -466,9 +484,11 @@ export class ProductSupplierOffersService {
   private buildAgreedFields(
     data: UpsertSupplierOfferData,
     existingOffer: ProductSupplierOffer | null,
+    currentPrice?: number,
   ) {
     const fields: {
       agreedPrice?: number | null;
+      agreedKeptAtPrice?: number;
       agreedAt?: Date | null;
       agreedUntil?: Date | null;
     } = {};
@@ -481,6 +501,14 @@ export class ProductSupplierOffersService {
           : data.agreedPrice !== existingOffer?.agreedPrice
             ? new Date()
             : existingOffer.agreedAt;
+      // Fijado a mano sabiendo el precio vigente: ya está repasado.
+      if (
+        currentPrice !== undefined &&
+        data.agreedPrice !== null &&
+        data.agreedPrice !== existingOffer?.agreedPrice
+      ) {
+        fields.agreedKeptAtPrice = roundAgreed(currentPrice);
+      }
     }
     if (data.agreedUntil !== undefined) {
       fields.agreedUntil = data.agreedUntil ? new Date(data.agreedUntil) : null;

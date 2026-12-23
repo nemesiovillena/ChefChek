@@ -410,7 +410,7 @@ export class ProductsController {
       id,
       supplierId,
       tenantId,
-      data,
+      { ...data, manualEdit: true },
     );
     return { success: true, data: offer, message: "Oferta guardada" };
   }
@@ -440,7 +440,7 @@ export class ProductsController {
       id,
       existing.supplierId,
       tenantId,
-      body,
+      { ...body, manualEdit: true },
     );
     return { success: true, data: offer, message: "Oferta actualizada" };
   }
