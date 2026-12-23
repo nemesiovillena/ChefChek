@@ -94,23 +94,41 @@ export interface ServingMeasure {
   linkedDishes: number;
 }
 
-/** Artículo propuesto o elegido en el asistente de enlace masivo. */
-export interface CuinerBulkProduct {
-  id: string;
-  name: string;
-  referenceUnit: string;
-  categoryName: string | null;
-  avgUnitWeight?: number | null;
+/** Con qué enlazar un plato vendido que aún no descuenta stock. */
+export type CuinerLinkTarget =
+  | { kind: 'recipe'; id: string; name: string }
+  | {
+      kind: 'product';
+      id: string;
+      name: string;
+      referenceUnit: string;
+      avgUnitWeight: number | null;
+      /** null: cada venta descuenta 1 unidad entera. */
+      servingMeasure: Pick<ServingMeasure, 'id' | 'name' | 'quantity' | 'unit'> | null;
+    }
+  | { kind: 'none' };
+
+export interface CuinerLinkSuggestion {
+  tipo: CuinerDishTipo;
+  producto: string;
+  nombre: string;
+  familia: string | null;
+  /** Unidades vendidas en los últimos 6 meses. */
+  sold: number;
+  group: 'clear' | 'doubt' | 'none';
+  target: CuinerLinkTarget | null;
+  reason: string | null;
+  /** Falta decir cuánto sale en cada venta: no se puede aceptar tal cual. */
+  needsMeasure: boolean;
 }
 
-/** Platos «MARCA + MEDIDA» sin enlazar que comparten marca (BARCELO …). */
-export interface CuinerBulkGroup {
-  brand: string;
-  dishes: { tipo: CuinerDishTipo; producto: string; nombre: string; sold: number }[];
-  sold: number;
-  suggestedProduct: CuinerBulkProduct | null;
-  /** Todas las palabras de la marca están en el nombre del artículo. */
-  exactMatch: boolean;
+export interface CuinerDishLinkInput {
+  tipo: CuinerDishTipo;
+  producto: string;
+  recipeId?: string | null;
+  productId?: string | null;
+  servingMeasureId?: string | null;
+  noStock?: boolean;
 }
 
 export type ServingMeasureInput = Pick<ServingMeasure, 'name' | 'quantity' | 'unit' | 'keywords'>;

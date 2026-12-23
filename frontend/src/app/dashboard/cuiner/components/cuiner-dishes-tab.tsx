@@ -1,213 +1,42 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Ban, Link2, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNotification } from '@/components/notification-system';
-import { useRecipeOptions } from '@/hooks/use-recipes';
-import { useProductSearch } from '@/hooks/use-product-search';
-import type { Product } from '@/hooks/use-products';
-import { useCuinerDishes, useDeleteCuinerDishMap, useServingMeasures, useSetCuinerDishMap } from '@/hooks/use-cuiner';
-import { CUINER_DISH_TIPO_LABELS, type CuinerDishRow, type CuinerDishTipo } from '@/lib/cuiner-types';
-import { formatMeasure, measuresForProduct, needsAvgUnitWeight, needsLitresPerUnit, suggestMeasure } from '@/lib/cuiner-serving-measure-suggestion';
-import { CuinerBulkLinkPanel } from './cuiner-bulk-link-panel';
+import { useCuinerDishes, useDeleteCuinerDishMap, useSetCuinerDishMap } from '@/hooks/use-cuiner';
+import { CUINER_DISH_TIPO_LABELS, type CuinerDishTipo } from '@/lib/cuiner-types';
+import { formatMeasure } from '@/lib/cuiner-serving-measure-suggestion';
+import { DishTargetPicker } from './cuiner-dish-target-picker';
+import { CuinerLinkSuggestions } from './cuiner-link-suggestions';
 import { Pager, inputCls } from './cuiner-link-cell';
 
-type DishTarget = { recipeId: string } | { productId: string; servingMeasureId: string | null };
-
-/**
- * Segundo paso al enlazar con un artículo: cuánto sale de él en cada venta.
- * Propone la medida que delata el nombre del plato («BARCELO CHUPITO» →
- * Chupito) y solo ofrece medidas compatibles con la unidad del artículo.
- */
-function ServingMeasureStep({
-  dish,
-  product,
-  onBack,
-  onConfirm,
-}: {
-  dish: CuinerDishRow;
-  product: Product;
-  onBack: () => void;
-  onConfirm: (servingMeasureId: string | null) => void;
-}) {
-  const measures = useServingMeasures();
-  const options = useMemo(
-    () => measuresForProduct(measures.data ?? [], product.referenceUnit, product.avgUnitWeight),
-    [measures.data, product.referenceUnit, product.avgUnitWeight],
-  );
-  const suggested = useMemo(
-    () => suggestMeasure(dish.nombre, options, `${product.name} ${product.category?.name ?? ''}`),
-    [dish.nombre, options, product.name, product.category?.name],
-  );
-  // null = aún no tocado: se usa la sugerencia; '' = 1 unidad entera.
-  const [picked, setPicked] = useState<string | null>(null);
-  const value = picked ?? suggested?.id ?? '';
-
-  return (
-    <div className="space-y-3">
-      <p className="text-sm">
-        <span className="font-medium">{product.name}</span>
-        <span className="text-text-muted"> · se cuenta en {product.referenceUnit || 'sin unidad'}</span>
-      </p>
-      <label className="block text-sm font-medium" htmlFor={`measure-${dish.producto}`}>
-        ¿Cuánto sale del artículo en cada venta?
-      </label>
-      {measures.isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
-      ) : (
-        <select id={`measure-${dish.producto}`} className={inputCls} value={value} onChange={(e) => setPicked(e.target.value)}>
-          <option value="">1 unidad entera ({product.referenceUnit || 'ud'})</option>
-          {options.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name} · {formatMeasure(m)}
-              {m.id === suggested?.id ? ' (sugerida)' : ''}
-            </option>
-          ))}
-        </select>
-      )}
-      {!measures.isLoading && needsAvgUnitWeight(measures.data ?? [], product.referenceUnit, product.avgUnitWeight) && (
-        <p className="text-sm text-warning">
-          Para venderlo por piezas (medida en unidades), indica su «Peso medio por pieza» en la ficha del artículo, pestaña Formato y
-          precio.
-        </p>
-      )}
-      {!measures.isLoading &&
-        needsLitresPerUnit(
-          measures.data ?? [],
-          dish.nombre,
-          `${product.name} ${product.category?.name ?? ''}`,
-          product.referenceUnit,
-          product.avgUnitWeight,
-        ) && (
-          <p className="text-sm text-warning">
-            Para venderlo por copas, indica los «Litros por unidad» en la ficha del artículo, pestaña Formato y precio. Si no, cada
-            venta descontará una unidad entera.
-          </p>
-        )}
-      {!measures.isLoading && options.length === 0 && (
-        <p className="text-sm text-text-muted">
-          No hay medidas para artículos en {product.referenceUnit || 'esa unidad'}: cada venta descontará 1 unidad entera.
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={() => onConfirm(value || null)}>
-          Guardar enlace
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onBack}>
-          Elegir otro artículo
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Elige la receta (o el artículo de venta directa, p. ej. una bebida) que se
- * descontará del stock cada vez que se venda el plato en el TPV de Cuiner.
- */
-function DishTargetPicker({
-  dish,
-  onPick,
-  onCancel,
-}: {
-  dish: CuinerDishRow;
-  onPick: (target: DishTarget) => void;
-  onCancel: () => void;
-}) {
-  const [mode, setMode] = useState<'recipe' | 'product'>('recipe');
-  const [product, setProduct] = useState<Product | null>(null);
-  const [filter, setFilter] = useState(dish.nombre.toLowerCase());
-  const recipes = useRecipeOptions({ includeInactive: true });
-  const products = useProductSearch(300);
-
-  const recipeHits = useMemo(() => {
-    const term = filter.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-    return (recipes.data ?? [])
-      .filter((r) => r.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(term))
-      .slice(0, 20);
-  }, [recipes.data, filter]);
-
-  return (
-    <div className="space-y-2 rounded-lg border border-primary/30 bg-secondary-container/50 p-3 ">
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {(['recipe', 'product'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => {
-              // Cada pestaña guarda su propio texto: al cambiar, se lleva el
-              // que ya estaba escrito para no dejar el buscador vacío.
-              if (m === mode) return;
-              if (m === 'product') products.setSearch(filter);
-              else setFilter(products.search);
-              setMode(m);
-              setProduct(null);
-            }}
-            className={`rounded-full px-3 py-1 text-sm ${mode === m ? 'bg-primary text-primary-foreground' : 'bg-surface-raised text-text-default'}`}
-          >
-            {m === 'recipe' ? 'Receta de ChefChek' : 'Artículo de ChefChek (venta directa)'}
-          </button>
-        ))}
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel} className="ml-auto" aria-label="Cancelar">
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-      {product ? (
-        <ServingMeasureStep
-          dish={dish}
-          product={product}
-          onBack={() => setProduct(null)}
-          onConfirm={(servingMeasureId) => onPick({ productId: product.id, servingMeasureId })}
-        />
-      ) : (
-        <>
-        <input
-          className={inputCls}
-          autoFocus
-          placeholder={mode === 'recipe' ? 'Buscar receta de ChefChek' : 'Buscar artículo de ChefChek'}
-          value={mode === 'recipe' ? filter : products.search}
-          onChange={(e) => (mode === 'recipe' ? setFilter(e.target.value) : products.setSearch(e.target.value))}
-        />
-        <ul className="max-h-60 divide-y divide-line-soft overflow-y-auto rounded-md bg-surface-raised">
-          {mode === 'recipe'
-            ? recipeHits.map((r) => (
-                <li key={r.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60" onClick={() => onPick({ recipeId: r.id })}>
-                    {r.name}
-                    {r.isActive === false && (
-                      <span className="ml-2 rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
-                        Desactivada
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))
-            : products.products.slice(0, 20).map((p) => (
-                <li key={p.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-secondary-container/60" onClick={() => setProduct(p)}>
-                    {p.name}
-                  </button>
-                </li>
-              ))}
-        </ul>
-        {(recipes.isLoading || products.loading) && <Loader2 className="h-4 w-4 animate-spin text-text-muted" />}
-        {!recipes.isLoading && mode === 'recipe' && recipeHits.length === 0 && (
-          <p className="text-sm text-text-muted">Ninguna receta coincide. Cambia el texto de búsqueda.</p>
-        )}
-        {!products.loading && mode === 'product' && products.search.trim() && products.products.length === 0 && (
-          <p className="text-sm text-text-muted">Ningún artículo coincide.</p>
-        )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** `initialSearch`: nombre de la receta cuando se llega desde su chivato «Sin enlazar». */
+/** `initialSearch`: nombre de la receta cuando se llega desde su chivato «Sin enlazar»; abre la carta filtrada. */
 export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string }) {
+  const [view, setView] = useState<'pending' | 'all'>(initialSearch ? 'all' : 'pending');
+  return (
+    <div>
+      <div role="group" aria-label="Qué platos ver" className="mb-4 flex flex-wrap gap-2">
+        {(['pending', 'all'] as const).map((v) => (
+          <Button
+            key={v}
+            type="button"
+            variant={v === view ? 'default' : 'outline'}
+            aria-pressed={v === view}
+            className="h-11 px-4"
+            onClick={() => setView(v)}
+          >
+            {v === 'pending' ? 'Por enlazar' : 'Toda la carta'}
+          </Button>
+        ))}
+      </div>
+      {view === 'pending' ? <CuinerLinkSuggestions /> : <AllDishes initialSearch={initialSearch} />}
+    </div>
+  );
+}
+
+/** Carta completa: buscar un plato suelto, cambiar su enlace o quitarlo. */
+function AllDishes({ initialSearch }: { initialSearch: string }) {
   const notify = useNotification();
   const [tipo, setTipo] = useState<CuinerDishTipo>('P');
   const [draft, setDraft] = useState(initialSearch);
@@ -215,7 +44,6 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
   const [onlyUnmapped, setOnlyUnmapped] = useState(true);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
-  const [bulk, setBulk] = useState(false);
   const { data, isLoading, error } = useCuinerDishes({ tipo, search, onlyUnmapped, page });
   const setMap = useSetCuinerDishMap();
   const deleteMap = useDeleteCuinerDishMap();
@@ -227,10 +55,6 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
     } catch (err) {
       notify({ type: 'error', title: 'No se pudo guardar el enlace', message: err instanceof Error ? err.message : '' });
     }
-  }
-
-  if (bulk) {
-    return <CuinerBulkLinkPanel onClose={() => setBulk(false)} />;
   }
 
   return (
@@ -277,9 +101,6 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
           />
           Solo sin enlazar
         </label>
-        <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setBulk(true)}>
-          Enlace rápido por marca
-        </Button>
       </div>
       <p className="mb-2 text-sm text-text-soft">
         Ordenados por unidades vendidas. Los platos sin enlazar no descuentan stock en ChefChek. Usa «No descontar»
