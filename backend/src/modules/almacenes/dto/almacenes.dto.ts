@@ -178,6 +178,14 @@ export class CreateInventoryDto {
   notes?: string;
 }
 
+// Cerrar un inventario
+export class CompleteInventoryDto {
+  /** Pone a 0 los artículos del almacén que nadie ha contado (solo en ajuste). */
+  @IsOptional()
+  @IsBoolean()
+  zeroUncounted?: boolean;
+}
+
 // Un recuento de una persona: cajas del formato de compra y/o sueltas en la
 // unidad de referencia. El total lo calcula el servidor.
 export class AddInventoryCountEntryDto {

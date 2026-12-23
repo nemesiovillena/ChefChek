@@ -71,6 +71,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const [extra, setExtra] = useState<InventoryLine[]>([]);
   const [countingId, setCountingId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [zeroUncounted, setZeroUncounted] = useState(false);
 
   if (isError && !inventory) {
     return (
@@ -105,6 +106,13 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
 
+  // Figuran en este almacén y no se han contado: solo en ajuste pueden pasar a 0.
+  const uncounted = distribute
+    ? 0
+    : inventory.lines.filter((l) => l.counts.some((c) => c.counted === null && c.systemQuantity !== 0)).length;
+  const zeroing = zeroUncounted && uncounted > 0;
+  const uncountedText = uncounted === 1 ? '1 artículo sin contar' : `${uncounted} artículos sin contar`;
+
   /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
   const countProduct = async (p: ComboboxProduct) => {
     if (!allLines.some((l) => l.productId === p.id)) {
@@ -128,18 +136,19 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       title: `Cerrar «${inventory.name}»`,
       description: distribute
         ? `Las ${inventory.countedCount} cantidades contadas se traspasan desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
-        : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${inventory.countedCount} artículos, registrando cada diferencia como ajuste. Lo que no hayas contado no se toca.`,
+        : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${inventory.countedCount} artículos, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted === 1 ? 'pasa' : 'pasan'} a 0.` : 'Lo que no hayas contado no se toca.'}`,
       confirmText: 'Cerrar y aplicar',
       variant: 'warning',
     });
     if (!ok) return;
     try {
-      const result = await complete.mutateAsync();
+      const result = await complete.mutateAsync({ zeroUncounted: zeroing });
       addNotification({
         type: 'success',
         title: 'Inventario cerrado',
         message:
           `Valor: ${formatEuro(result.totalValue)}. ${result.changed} cantidades actualizadas.` +
+          (result.zeroed > 0 ? ` ${result.zeroed} sin contar puestas a 0.` : '') +
           (result.cleanFromRaw.length > 0
             ? ` ${result.cleanFromRaw.length} artículos contados limpios se han descontado del sucio de ${sourceName}, porque allí no figuraba limpio.`
             : '') +
@@ -208,6 +217,22 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
             </p>
           </div>
         </div>
+        {open && uncounted > 0 && inventory.countedCount > 0 && (
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={zeroUncounted}
+              onChange={(e) => setZeroUncounted(e.target.checked)}
+              className="h-5 w-5 shrink-0 cursor-pointer"
+            />
+            <span>
+              Poner a 0 lo que no he contado
+              <span className="block text-xs text-[var(--on-surface-variant)]">
+                {uncountedText}. Márcalo solo si has contado todo el almacén.
+              </span>
+            </span>
+          </label>
+        )}
         {open && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={handleDiscard} disabled={discard.isPending} className="min-h-[44px]">

@@ -70,6 +70,23 @@ function makePrisma(opts: {
       stock[key(a.data)] = a.data.quantity;
     }),
   };
+  // Cada inventario de prueba puede traer sus recuentos; por defecto, ninguno.
+  if (opts.inventory && !opts.inventory.entries) {
+    opts.inventory.entries = [];
+  }
+  prisma.stock.findMany = jest.fn(async (a: any) =>
+    Object.entries(stock)
+      .filter(([k, q]) => q !== 0 && k.endsWith(`@${a.where.warehouseId}`))
+      .map(([k]) => ({
+        productId: k.split("@")[0],
+        state: "RAW",
+        product: { referenceUnit: "kilo", purchaseFormat: "" },
+      })),
+  );
+  prisma.inventoryItem.create = jest.fn(async (a: any) => ({
+    id: `i-${a.data.productId}`,
+    ...a.data,
+  }));
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   return { prisma, stock, movements, itemUpdates };
 }
@@ -217,6 +234,89 @@ describe("InventoryService.complete", () => {
     await expect(
       new InventoryService(prisma).complete("t1", "inv"),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe("InventoryService.complete sin contar", () => {
+  const inventory = (mode = "ADJUST") => ({
+    id: "inv",
+    name: "Inventario General",
+    mode,
+    warehouse: { id: "w-general", name: "General" },
+    items: [item("carne", 8)],
+    entries: [
+      {
+        productId: "carne",
+        state: "RAW",
+        createdAt: new Date("2026-12-22T09:00:00Z"),
+      },
+      {
+        productId: "carne",
+        state: "RAW",
+        createdAt: new Date("2026-12-22T09:30:00Z"),
+      },
+    ],
+  });
+  const stockBefore = {
+    "carne@w-general": 20,
+    "lomo@w-general": 146.79,
+    "lomo@w-cong": 25,
+  };
+
+  it("lo pone a 0 solo en ese almacén si se pide", async () => {
+    const { prisma, stock, movements } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    const result = await new InventoryService(prisma).complete(
+      "t1",
+      "inv",
+      true,
+    );
+    expect(stock).toEqual({
+      "carne@w-general": 8,
+      "lomo@w-general": 0,
+      "lomo@w-cong": 25,
+    });
+    expect(result.data).toMatchObject({ zeroed: 1, changed: 2 });
+    expect(movements).toContainEqual(
+      expect.objectContaining({
+        productId: "lomo",
+        type: "ADJUSTMENT",
+        quantity: -146.79,
+      }),
+    );
+  });
+
+  it("si no se pide, no lo toca", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    await new InventoryService(prisma).complete("t1", "inv");
+    expect(stock["lomo@w-general"]).toBe(146.79);
+  });
+
+  it("no vale en un reparto", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: inventory("DISTRIBUTE"),
+      stock: stockBefore,
+    });
+    await expect(
+      new InventoryService(prisma).complete("t1", "inv", true),
+    ).rejects.toThrow("ajuste");
+    expect(stock).toEqual(stockBefore);
+  });
+
+  it("guarda la hora del último recuento de cada artículo", async () => {
+    const { prisma, itemUpdates } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    await new InventoryService(prisma).complete("t1", "inv");
+    expect(itemUpdates[0].data.countedAt).toEqual(
+      new Date("2026-12-22T09:30:00Z"),
+    );
   });
 });
 

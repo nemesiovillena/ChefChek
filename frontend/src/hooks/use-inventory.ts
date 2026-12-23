@@ -105,6 +105,8 @@ export interface InventoryDetail extends Omit<InventorySummary, '_count'> {
 export interface InventoryCloseResult {
   counted: number;
   changed: number;
+  /** Artículos sin contar que han pasado a 0. */
+  zeroed: number;
   totalValue: number;
   sourceBelowZero: string[];
   cleanFromRaw: string[];
@@ -186,8 +188,8 @@ export function useInventory(id: string | null) {
   });
   const complete = useMutation({
     // apiClient desenvuelve { success, data } → llega el resultado directamente.
-    mutationFn: async () =>
-      (await apiClient.post<InventoryCloseResult>(`/v1/almacenes/inventarios/${id}/completar`)).data,
+    mutationFn: async (data: { zeroUncounted: boolean }) =>
+      (await apiClient.post<InventoryCloseResult>(`/v1/almacenes/inventarios/${id}/completar`, data)).data,
     onSuccess: invalidateAll,
   });
   const discard = useMutation({

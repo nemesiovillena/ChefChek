@@ -54,7 +54,11 @@ export function useUpdateCuinerConfig() {
   return useMutation({
     mutationFn: async (input: UpdateCuinerConfigInput) =>
       (await apiClient.put(`${BASE_URL}/config`, input)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.status }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.status });
+      // El almacén y el descuento automático también salen en Ventas.
+      qc.invalidateQueries({ queryKey: keys.salesPreview });
+    },
   });
 }
 
