@@ -44,10 +44,11 @@ export function CuinerConfigTab({ status }: { status: CuinerStatus }) {
   const regenerate = useRegenerateCuinerToken();
   const [token, setToken] = useState<string | null>(null);
   const config = status.config;
-  const warehouses = useQuery<{ id: string; name: string }[], Error>({
+  const warehouses = useQuery<{ id: string; name: string; isDefault?: boolean }[], Error>({
     queryKey: ['cuiner', 'warehouses'],
     queryFn: async () => (await apiClient.get('/v1/almacenes')).data,
   });
+  const defaultWarehouse = warehouses.data?.find((w) => w.isDefault);
 
   const [draft, setDraft] = useState<UpdateCuinerConfigInput>(() => ({
     enabled: config?.enabled ?? false,
@@ -159,9 +160,9 @@ export function CuinerConfigTab({ status }: { status: CuinerStatus }) {
           />
         </label>
         <label className="block text-sm">
-          Almacén de ChefChek donde descuentan las ventas
+          Almacén para las ventas de artículos sin sitio asignado
           <select className={inputCls} value={draft.warehouseId ?? ''} onChange={(e) => setDraft({ ...draft, warehouseId: e.target.value })}>
-            <option value="">Stock general (sin almacén), como los albaranes</option>
+            <option value="">El predeterminado{defaultWarehouse ? ` (${defaultWarehouse.name})` : ''}</option>
             {(warehouses.data ?? []).map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
