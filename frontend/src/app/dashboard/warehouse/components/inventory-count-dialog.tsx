@@ -40,8 +40,7 @@ const parseQty = (raw: string) => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 interface Props {
   inventoryId: string;
@@ -57,6 +56,7 @@ interface Props {
  * suma a los de los demás; aquí se ven y se puede borrar uno equivocado.
  * Lo que se compra a peso y se guarda porcionado se cuenta en piezas: el peso
  * de cada una se escribe la primera vez y queda guardado en el artículo.
+ * Si tiene contador de platos, se ve lo que marca y se puede usar esa cifra.
  * Lo que se guarda limpio se pesa limpio y se le suma la merma.
  * También se pone la balda del artículo en este almacén.
  */
@@ -69,7 +69,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
   const [looseRaw, setLooseRaw] = useState('');
   const [shelfRaw, setShelfRaw] = useState(line.shelf === null ? '' : String(line.shelf));
 
-  const [byPieces, setByPieces] = useState(!!line.pieces?.weight);
+  const [byPieces, setByPieces] = useState(!!line.pieces && (!!line.pieces.weight || !!line.counterPortions));
   const [piecesRaw, setPiecesRaw] = useState('');
   const [weightRaw, setWeightRaw] = useState(
     String(line.pieces?.weight ?? line.pieces?.suggested ?? '').replace('.', ','),
@@ -99,6 +99,9 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
     : (boxes ?? 0) * line.formatSize +
       (looseClean ? cleanToRaw(loose ?? 0, line.wastePercentage) : (loose ?? 0)) +
       piecesToReference(pieces ?? 0, pieceWeight ?? 0, unit, line.wastePercentage, state === 'CLEAN');
+  // El contador suma todos los sitios: se propone lo que aún no se ha apuntado aquí.
+  const countedPieces = count.entries.reduce((sum, e) => sum + (e.pieces ?? 0), 0);
+  const counterLeft = Math.max(0, (line.counterPortions ?? 0) - countedPieces);
   const breakdown = (e: Pick<InventoryCountEntry, 'boxes' | 'loose' | 'looseClean' | 'pieces' | 'quantity'>) =>
     entryBreakdown(e, unit, line.purchaseFormat);
 
@@ -217,6 +220,31 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
             </div>
           )}
 
+          {typeof line.counterPortions === 'number' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p>
+                El contador de platos marca{' '}
+                <strong className="tabular-nums">{formatQuantity(line.counterPortions)}</strong>
+                <span className="block text-xs text-[var(--on-surface-variant)]">
+                  Es el total de todos los sitios.
+                  {countedPieces > 0 && ` Aquí ya hay ${formatQuantity(countedPieces)} apuntadas.`}
+                </span>
+              </p>
+              {line.pieces && counterLeft > 0 && (
+                <Button
+                  variant="outline"
+                  className="min-h-[44px]"
+                  onClick={() => {
+                    setByPieces(true);
+                    setPiecesRaw(String(counterLeft).replace('.', ','));
+                  }}
+                >
+                  Usar {formatQuantity(counterLeft)}
+                </Button>
+              )}
+            </div>
+          )}
+
           {line.pieces && byPieces && (
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-sm">
@@ -265,9 +293,7 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
               </label>
             )}
             <label className="block text-sm">
-              <span className="text-[var(--on-surface-variant)]">
-                {looseLabel(unit, withBoxes || byPieces)}
-              </span>
+              <span className="text-[var(--on-surface-variant)]">{looseLabel(unit, withBoxes || byPieces)}</span>
               <input
                 autoFocus={!withBoxes && !byPieces}
                 inputMode="decimal"
@@ -282,7 +308,11 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
           {/* Las piezas ya son limpias: solo se pregunta por los kilos sueltos. */}
           {canWeighClean && (!byPieces || loose !== null) && (
             <div>
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={byPieces ? 'Cómo has pesado lo suelto' : 'Cómo lo has pesado'}>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label={byPieces ? 'Cómo has pesado lo suelto' : 'Cómo lo has pesado'}
+              >
                 {[
                   { clean: false, label: 'Sin limpiar' },
                   { clean: true, label: 'Peso limpio' },
@@ -305,7 +335,8 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
               </div>
               {looseClean && (
                 <p className="mt-1 text-xs text-[var(--on-surface-variant)]">
-                  Se le suma la merma del {formatQuantity(line.wastePercentage)} %, porque el stock va en peso de compra.
+                  Se le suma la merma del {formatQuantity(line.wastePercentage)} %, porque el stock va en peso de
+                  compra.
                 </p>
               )}
             </div>

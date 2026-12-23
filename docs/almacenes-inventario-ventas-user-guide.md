@@ -1,0 +1,124 @@
+# Almacenes, inventario y ventas del TPV: guía de uso
+
+El stock de ChefChek cambia por tres vías:
+
+| Qué pasa | Efecto en el stock | Cuándo |
+|---|---|---|
+| Confirmas un albarán | Sube | Al confirmarlo |
+| Vendes un plato o una bebida en Cuiner | Baja | Cada día a las 5:30 y a las 18:30, si el descuento automático está activado |
+| Cierras un inventario | Pasa a ser lo contado | Al cerrarlo |
+
+Los traspasos entre almacenes mueven existencias, pero no cambian el total.
+
+## 1. Contar: el inventario
+
+### Dónde se empieza
+
+Hay dos caminos y los dos hacen lo mismo, un inventario de **un** almacén:
+
+- **Almacenes e inventario → Inventarios → Nuevo inventario.**
+- **Almacenes e inventario → Almacenes**, abrir uno y pulsar **Contar este almacén** o tocar un artículo de su lista.
+
+Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias personas pueden contar a la vez desde su móvil: los recuentos de un mismo artículo se suman.
+
+### Qué tipo elegir
+
+| Tipo | Qué hace al cerrar | Cuándo usarlo |
+|---|---|---|
+| **Reparto desde General** | Trae lo contado desde el almacén predeterminado | Primer recuento de un almacén que en ChefChek está vacío |
+| **Ajuste a lo contado** | El stock de ese almacén pasa a ser lo contado | Las demás veces. En el almacén predeterminado es el único posible |
+
+El reparto **no corrige el total**. Ejemplo: el almacén general figura con 100 botellas y en la bodega hay 40. Con el reparto quedan 40 en la bodega y 60 en el general, aunque esas 60 no existan. Se corrigen al contar el general.
+
+### Orden recomendado la primera vez
+
+1. Cuenta cada almacén pequeño con **Reparto desde General** y ciérralo.
+2. Cuenta al final el almacén general con **Ajuste a lo contado**. Lo que figure y no esté, apúntalo a 0.
+
+Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recuento y otro.
+
+### Cerrar o descartar
+
+- **Cerrar inventario** aplica lo contado al stock. Hasta entonces no cambia nada. Hace falta al menos un artículo contado.
+- **Descartar** borra el recuento y deja el stock como estaba. Es lo que toca con un inventario de prueba.
+- **Poner a 0 lo que no he contado** solo se marca si has contado el almacén entero. Si has contado una parte, déjalo sin marcar: lo que no has contado no se toca.
+
+> Un inventario abierto con algo contado detiene el descuento de ventas en **todos** los almacenes. Las ventas no se pierden: esperan a que lo cierres o lo descartes.
+
+## 2. Enlazar los platos de Cuiner
+
+Una venta solo descuenta stock si ChefChek sabe qué gasta ese plato. Se le dice en **Cuiner (TPV) → Platos**.
+
+### Por enlazar
+
+Muestra los platos, bebidas y extras vendidos en los últimos 6 meses que aún no están enlazados, los más vendidos primero y con una propuesta:
+
+- **Claros**: la propuesta encaja con el nombre. Dales un vistazo y enlázalos todos con un botón.
+- **Por mirar**: hay una duda, escrita debajo de cada uno.
+- **Sin propuesta**: no hay receta ni artículo con ese nombre. Elige uno, o crea antes la receta.
+
+En cada fila puedes:
+
+- **Enlazar**: aceptar la propuesta.
+- **Cambiar** o **Elegir**: buscar otra receta o artículo.
+- **Elegir cantidad**: decir cuánto sale en cada venta. Aparece cuando el nombre no lo dice.
+- **No descontar**: para notas como «sin salsa» o «con hielo».
+
+**Deshacer** quita el último enlace guardado, también si enlazaste varios a la vez. Para corregir uno anterior, búscalo en **Toda la carta**.
+
+### ¿Receta o artículo?
+
+| Se vende | Se enlaza con |
+|---|---|
+| Un plato, un cóctel o cualquier compuesto | Su receta: cada venta gasta sus ingredientes |
+| Una botella o un refresco enteros | El artículo, 1 unidad entera |
+| Una copa, un chupito o una caña | El artículo, con su medida en centilitros |
+
+### Bebidas por copas
+
+Las botellas se cuentan en **unidades**. Para descontar una copa, la ficha del artículo necesita los **Litros por unidad**: una botella de 0,75 l y una copa de 15 cl descuentan 0,2 botellas. La cerveza de barril se cuenta en litros.
+
+Las medidas (chupito, copa, caña, jarra) se ven y se cambian en **Cuiner (TPV) → Medidas**. Si al enlazar escribes otra cantidad, se guarda allí para la próxima vez.
+
+Si un vino se vende por copas y por botella, en Cuiner son dos platos. Cada uno lleva su enlace: la copa con su medida y la botella entera.
+
+### Enlazar más tarde
+
+Las ventas de un plato sin enlazar quedan en espera. Al enlazarlo, se descuentan en la siguiente pasada, salvo las anteriores al último recuento de ese artículo, que ya estaban contadas.
+
+## 3. Descontar las ventas
+
+En **Cuiner (TPV) → Ventas**:
+
+- **Descontar las ventas automáticamente**: con la casilla marcada, no hay que hacer nada más. Debajo se ve la última vez que se descontó.
+- **Aplicar ventas**: descuenta en ese momento, sin esperar a la siguiente pasada.
+- **Se descontará del stock** y **Vendido sin enlazar**: lo que bajará en la próxima pasada y lo que aún no puede bajar.
+
+Lo vendido antes de un recuento no se resta, porque ya faltaba al contar.
+
+### De qué almacén sale cada venta
+
+Por este orden:
+
+1. Los almacenes marcados con **Se vende primero de aquí**, como una cava, mientras les quede.
+2. El sitio del artículo o de su categoría en **Dónde se guarda**.
+3. El almacén donde se contó por última vez.
+4. El almacén de ventas elegido en Cuiner o, si no hay, el predeterminado.
+
+El stock puede quedar en negativo. Suele indicar que falta un albarán por confirmar o que toca contar ese artículo.
+
+## 4. Cajas y botellas en los albaranes
+
+Si un artículo se compra en cajas y el albarán dice «ud», ChefChek deduce por el precio si es la caja o la botella. Cuando el precio no lo aclara, por ejemplo en las unidades de regalo, lo pregunta antes de confirmar: elige **Una unidad suelta** si son botellas.
+
+Una respuesta equivocada multiplica la entrada por las botellas de la caja.
+
+## Si algo no cuadra
+
+| Qué ves | Causa probable | Qué hacer |
+|---|---|---|
+| Las ventas no bajan el stock | Hay un inventario a medias, o la casilla automática está sin marcar | Mira el aviso en Cuiner → Ventas. Cierra o descarta el inventario |
+| Un plato concreto no descuenta | No está enlazado, o está en «No descontar» | Búscalo en Cuiner → Platos → Toda la carta |
+| Se descuenta una botella por cada copa | Está enlazado como unidad entera, o faltan los «Litros por unidad» | Elige la medida de copa en el enlace y rellena los litros en la ficha del artículo, pestaña Formato y precio |
+| Una bebida tiene muchas más unidades de las reales | Una entrada de botellas se guardó como cajas | Cuenta el artículo y revisa su último albarán |
+| Un almacén se quedó a 0 | Se marcó «Poner a 0 lo que no he contado» en un recuento parcial | Vuelve a contar lo que falta |
