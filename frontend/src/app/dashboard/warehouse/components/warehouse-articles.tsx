@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowLeft, ClipboardList, Loader2, Search } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWarehouseArticles, type WarehouseArticle } from '@/hooks/use-storage-places';
 import type { WarehouseResponse } from '@/hooks/use-warehouse';
 import { isCleanStock } from '@/lib/stock-state';
 import { quantityText } from '@/lib/inventory-count-units';
-import { foldAccents, plural } from '@/lib/utils';
+import { cn, foldAccents, plural } from '@/lib/utils';
 
 const NO_CATEGORY = 'Sin categoría';
 
@@ -47,15 +47,9 @@ function ArticleRow({ article }: { article: WarehouseArticle }) {
           ) : (
             <>
               {quantity !== 0 && (
-                <span className={`block ${quantity < 0 ? 'text-error' : ''}`}>
-                  {quantityText(quantity, unit)}
-                </span>
+                <span className={`block ${quantity < 0 ? 'text-error' : ''}`}>{quantityText(quantity, unit)}</span>
               )}
-              {cleanQuantity !== 0 && (
-                <span className="block">
-                  {quantityText(cleanQuantity, unit)} en limpio
-                </span>
-              )}
+              {cleanQuantity !== 0 && <span className="block">{quantityText(cleanQuantity, unit)} en limpio</span>}
             </>
           )}
         </span>
@@ -81,12 +75,23 @@ export default function WarehouseArticles({ warehouse, onBack }: { warehouse: Wa
       >
         <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.5} /> Almacenes
       </button>
-      <div>
-        <h2 className="text-xl font-bold">{warehouse.name}</h2>
-        {articles.length > 0 && (
-          <p className="mt-1 text-sm text-text-muted">
-            {plural(articles.length, 'artículo', 'artículos')}, {withStock} con stock aquí
-          </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">{warehouse.name}</h2>
+          {articles.length > 0 && (
+            <p className="mt-1 text-sm text-text-muted">
+              {plural(articles.length, 'artículo', 'artículos')}, {withStock} con stock aquí
+            </p>
+          )}
+        </div>
+        {warehouse.isActive && (
+          <Link
+            href={`/dashboard/warehouse?tab=inventarios&almacen=${warehouse.id}`}
+            className={cn(buttonVariants(), 'h-11 max-sm:w-full')}
+          >
+            <ClipboardList aria-hidden className="mr-2 h-4 w-4" strokeWidth={1.5} />
+            Contar este almacén
+          </Link>
         )}
       </div>
 

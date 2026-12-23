@@ -599,7 +599,11 @@ export default function WarehousePage() {
         );
 
       case 2:
-        return <InventoryTab warehouses={warehouses} />;
+        // Al llegar por enlace hay que esperar a los almacenes para preseleccionar el suyo.
+        if (isLoading) {
+          return <Loader2 aria-hidden className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />;
+        }
+        return <InventoryTab warehouses={warehouses} countWarehouseId={openWarehouse?.id} />;
 
       case 3:
         return <StockUnitReviewTab />;

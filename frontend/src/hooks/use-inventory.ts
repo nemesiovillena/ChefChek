@@ -79,6 +79,9 @@ export async function fetchPieceCounting(productId: string) {
 export interface InventoryLine {
   productId: string;
   productName: string;
+  categoryName: string | null;
+  /** Toca contarlo en este almacén; si no, solo figura y se guarda en otro. */
+  here: boolean;
   /** Unidad de referencia: el stock y lo contado se guardan en ella. */
   unit: string;
   purchaseFormat: string;

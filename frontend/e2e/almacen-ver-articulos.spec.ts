@@ -45,7 +45,48 @@ const ARTICLES = [
   }),
 ];
 
-async function open(page: Page, width: number) {
+const line = (
+  id: string,
+  name: string,
+  categoryName: string,
+  here: boolean,
+) => ({
+  productId: id,
+  productName: name,
+  categoryName,
+  here,
+  unit: "kilo",
+  purchaseFormat: "",
+  formatSize: 1,
+  wastePercentage: 0,
+  shelf: null,
+  pieces: null,
+  counts: [
+    {
+      state: "RAW",
+      unitCost: 10,
+      systemQuantity: 0,
+      sourceQuantity: 20,
+      counted: null,
+      difference: null,
+      value: null,
+      entries: [],
+    },
+  ],
+});
+const INVENTORY = {
+  id: "inv",
+  name: "Reparto Congelador 1",
+  mode: "DISTRIBUTE",
+  status: "PENDING",
+  createdAt: "2026-12-22T10:00:00.000Z",
+  completedAt: null,
+  totalValue: null,
+  warehouse: { id: "w2", name: "Congelador 1" },
+};
+
+async function open(page: Page, width: number, inventories: object[] = []) {
+  const posts: unknown[] = [];
   await page.setViewportSize({ width, height: 800 });
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -65,6 +106,23 @@ async function open(page: Page, width: number) {
         warehouse("w2", "Congelador 1"),
         warehouse("w3", "Cava 1"),
       ]);
+    if (path.endsWith("/inventarios")) {
+      if (route.request().method() === "GET") return ok(inventories);
+      posts.push(route.request().postDataJSON());
+      return ok(INVENTORY);
+    }
+    if (path.endsWith("/inventarios/inv"))
+      return ok({
+        ...INVENTORY,
+        sourceWarehouse: { id: "w1", name: "Almacén General" },
+        countedCount: 0,
+        countedValue: 0,
+        lines: [
+          line("a1", "Lomo alto de añojo", "Carne", true),
+          line("a3", "Merluza", "Pescado", true),
+          line("a4", "Arroz bomba", "Seco", false),
+        ],
+      });
     if (path.endsWith("/almacenes/w2/articulos")) return ok(ARTICLES);
     return ok([]);
   });
@@ -75,6 +133,7 @@ async function open(page: Page, width: number) {
     localStorage.setItem("tenant_id", user.tenantId);
   }, USER);
   await page.goto("/dashboard/warehouse?tab=almacenes");
+  return posts;
 }
 
 for (const width of [360, 1280]) {
@@ -117,11 +176,46 @@ test("pulsar la tarjeta abre el almacén, y Editar sigue editando", async ({
   await expect(page).not.toHaveURL(/almacen=/);
   await page.keyboard.press("Escape");
   // El enlace cubre la tarjeta entera: se pulsa sobre el texto de debajo.
-  await page
-    .getByText("0 artículos con stock")
-    .nth(2)
-    .click({ force: true });
+  await page.getByText("0 artículos con stock").nth(2).click({ force: true });
   await expect(
     page.getByText(/Aquí no se guarda ningún artículo/),
   ).toBeVisible();
+});
+
+test("cuenta un almacén viendo solo lo que se guarda en él", async ({
+  page,
+}) => {
+  const posts = await open(page, 360);
+  await page.getByRole("link", { name: "Congelador 1" }).click();
+  await page.getByRole("link", { name: "Contar este almacén" }).click();
+  await page.getByRole("button", { name: "Empezar a contar" }).click();
+  await expect(page.getByText("Lomo alto de añojo")).toBeVisible();
+  expect(posts).toEqual([{ warehouseId: "w2", mode: "DISTRIBUTE" }]);
+  await expect(page.getByRole("region", { name: "Pescado" })).toBeVisible();
+  await expect(page.getByText("Arroz bomba")).toBeHidden();
+  await expect(page.getByText("0 de 2", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("contar-360.png"),
+    fullPage: true,
+  });
+
+  // Lo de otro sitio sale al buscarlo o al pedirlo.
+  await page.getByLabel("Buscar artículo", { exact: true }).fill("arroz");
+  await expect(page.getByText("Arroz bomba")).toBeVisible();
+  await page.getByRole("button", { name: "Borrar búsqueda" }).click();
+  await page
+    .getByRole("button", { name: /lo que se guarda en otro sitio \(1\)/ })
+    .click();
+  await expect(page.getByText("Arroz bomba")).toBeVisible();
+});
+
+test("si ya hay un inventario a medias en el almacén, lo continúa", async ({
+  page,
+}) => {
+  const posts = await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }]);
+  await page.goto("/dashboard/warehouse?tab=inventarios&almacen=w2");
+  await expect(page.getByText(/con 5 contados/)).toBeVisible();
+  await page.getByRole("button", { name: "Seguir contando" }).click();
+  await expect(page.getByText("Lomo alto de añojo")).toBeVisible();
+  expect(posts).toEqual([]);
 });

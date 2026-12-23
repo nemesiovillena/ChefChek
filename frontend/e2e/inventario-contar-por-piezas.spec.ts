@@ -15,6 +15,8 @@ const USER = {
 const line = (id: string, name: string, extra: Record<string, unknown>) => ({
   productId: id,
   productName: name,
+  categoryName: "Carne",
+  here: true,
   unit: "kilo",
   purchaseFormat: "Pieza",
   formatSize: 1,

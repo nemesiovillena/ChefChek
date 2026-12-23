@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import {
+  StorageWarehouse,
+  StorageWarehouseService,
+} from "./storage-warehouse.service";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 import { CreateInventoryDto, InventoryMode } from "./dto/almacenes.dto";
 import { formatSizeOf } from "./inventory-count-entry.service";
@@ -57,7 +61,10 @@ export interface PieceCounting {
  */
 @Injectable()
 export class InventoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageWarehouseService,
+  ) {}
 
   async create(tenantId: string, userId: string, dto: CreateInventoryDto) {
     const warehouse = await this.prisma.warehouse.findFirst({
@@ -187,14 +194,16 @@ export class InventoryService {
   }
 
   /**
-   * Detalle para la pantalla de recuento: una línea por artículo con stock en
-   * el almacén (o en General, si es un reparto) más los ya contados.
+   * Detalle para la pantalla de recuento: una línea por artículo que se guarda
+   * en el almacén o tiene stock en él (o en General, si es un reparto), más los
+   * ya contados. `here` separa lo que toca contar aquí de lo que solo figura en
+   * los papeles y se guarda en otro sitio.
    */
   async findOne(tenantId: string, inventoryId: string) {
     const inventory = await this.prisma.inventory.findFirst({
       where: { id: inventoryId, tenantId },
       include: {
-        warehouse: { select: { id: true, name: true } },
+        warehouse: { select: { id: true, name: true, isDefault: true } },
         items: true,
         entries: { orderBy: { createdAt: "asc" } },
       },
@@ -232,7 +241,24 @@ export class InventoryService {
           s.state === state,
       )?.quantity ?? 0;
 
+    const open = inventory.status === "PENDING";
+    // Dónde se guarda cada artículo; cerrado ya solo salen los contados.
+    const homes = open
+      ? await this.storage.resolveForProducts(
+          tenantId,
+          (
+            await this.prisma.product.findMany({
+              where: { tenantId, tracksInventory: true, deletedAt: null },
+              select: { id: true },
+            })
+          ).map((p) => p.id),
+        )
+      : new Map<string, StorageWarehouse>();
+
     const productIds = new Set<string>([
+      ...[...homes]
+        .filter(([, home]) => home.warehouseId === inventory.warehouseId)
+        .map(([id]) => id),
       ...stocks
         .filter((s) => s.warehouseId === sourceWarehouseId && s.quantity !== 0)
         .map((s) => s.productId),
@@ -249,6 +275,7 @@ export class InventoryService {
         portionWeight: true,
         countedClean: true,
         avgUnitWeight: true,
+        category: { select: { name: true } },
         ...STOCK_VALUATION_PRODUCT_FIELDS,
       },
       orderBy: { name: "asc" },
@@ -256,7 +283,6 @@ export class InventoryService {
     const itemOf = new Map(
       inventory.items.map((i) => [`${i.productId}:${i.state}`, i]),
     );
-    const open = inventory.status === "PENDING";
 
     // Cerrado ya no se cuenta: sobra buscar de dónde proponer el peso.
     const pieces = open
@@ -334,9 +360,21 @@ export class InventoryService {
           entries: entriesOf(p.id, state),
         };
       });
+      const home = homes.get(p.id);
+      const { isDefault } = inventory.warehouse;
       return {
         productId: p.id,
         productName: p.name,
+        categoryName: p.category?.name ?? null,
+        // Toca contarlo aquí: se guarda aquí (lo que no tiene sitio decidido, en
+        // el predeterminado), ya se ha contado o el almacén tiene existencias.
+        // En el predeterminado las existencias no bastan: ahí figura todo lo que
+        // aún no se ha repartido.
+        here:
+          !open ||
+          countedProducts.has(p.id) ||
+          (home ? home.warehouseId === inventory.warehouseId : isDefault) ||
+          (!isDefault && counts.some((c) => c.systemQuantity !== 0)),
         unit: p.referenceUnit || p.purchaseFormat || "",
         // Formato de compra para contar en cajas: nombre y cuántas unidades
         // de referencia lleva (1 si se compra suelto).
@@ -349,11 +387,17 @@ export class InventoryService {
         counts,
       };
     });
-    // Orden del recorrido: por balda, y lo que no tiene balda al final.
+    // Orden del recorrido: por balda y, lo que no tiene, al final por categoría.
     lines.sort(
       (a, b) =>
         (a.shelf ?? Number.MAX_SAFE_INTEGER) -
           (b.shelf ?? Number.MAX_SAFE_INTEGER) ||
+        (a.shelf === null
+          ? (a.categoryName ?? "\uffff").localeCompare(
+              b.categoryName ?? "\uffff",
+              "es",
+            )
+          : 0) ||
         a.productName.localeCompare(b.productName, "es"),
     );
 
