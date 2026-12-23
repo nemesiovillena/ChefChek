@@ -10,6 +10,15 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-23: Stock al día con las ventas de Cuiner
+
+- **Enlazar platos**: Cuiner → Platos → «Por enlazar» propone receta o artículo para cada plato, bebida o extra vendido. Sustituye al enlace rápido por marca.
+- **Descuento automático** de las ventas a las 5:30 y a las 18:30, opcional por cliente. No resta lo vendido antes del último recuento y espera si hay un inventario a medio contar.
+- **Inventario por almacén**: cada almacén se cuenta con sus artículos, también desde su propia lista.
+- Ver `almacenes-inventario-ventas-user-guide.md`.
+
+---
+
 ## 2026-10-13 — Check-In, Turnos y Portal del empleado (módulos `check-in`, `turnos`, `rrhh`)
 
 - **`check-in`**: fichaje personal, kiosco (contraseña de Equipo o PIN) y sin conexión; registro de jornada inalterable con correcciones documentadas, hojas de horas e informes para la Inspección.

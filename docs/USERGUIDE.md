@@ -53,6 +53,7 @@ El dashboard proporciona una visión general de las operaciones de cocina:
 - Crear y gestionar almacenes
 - Definir ubicaciones y capacidades
 - Asignar productos a ubicaciones
+- Contar, cerrar inventarios y descontar las ventas de Cuiner: ver [Almacenes, inventario y ventas del TPV](./almacenes-inventario-ventas-user-guide.md)
 
 ### 2. Recetas
 
@@ -208,7 +209,7 @@ El dashboard proporciona una visión general de las operaciones de cocina:
 ## Mejores Prácticas
 
 ### Gestión de Inventario
-- Realizar inventarios físicos regularmente
+- Realizar inventarios físicos regularmente, siguiendo la guía [Almacenes, inventario y ventas del TPV](./almacenes-inventario-ventas-user-guide.md)
 - Configurar niveles de reorden
 - Usar alertas de bajo stock
 - Documentar movimientos
