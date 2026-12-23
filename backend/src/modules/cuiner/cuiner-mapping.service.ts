@@ -6,6 +6,7 @@ import {
 import { PrismaService } from "../../common/services/prisma.service";
 import { CuinerServingMeasuresService } from "./cuiner-serving-measures.service";
 import {
+  DishKeyDto,
   SetDishMapDto,
   SetProductMapDto,
   SetSupplierMapDto,
@@ -346,6 +347,19 @@ export class CuinerMappingService {
     await this.prisma.cuinerDishMap.deleteMany({
       where: { tenantId, tipo, producto },
     });
+  }
+
+  async deleteDishMaps(tenantId: string, items: DishKeyDto[]) {
+    if (items.length === 0) {
+      return { unlinked: 0 };
+    }
+    const { count } = await this.prisma.cuinerDishMap.deleteMany({
+      where: {
+        tenantId,
+        OR: items.map(({ tipo, producto }) => ({ tipo, producto })),
+      },
+    });
+    return { unlinked: count };
   }
 
   private async assertCatalogCode(

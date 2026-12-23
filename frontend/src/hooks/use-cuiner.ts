@@ -5,11 +5,12 @@ import apiClient from '@/lib/api-client';
 import { downloadBlob } from '@/lib/utils';
 import type {
   CuinerAlbaranExport,
-  CuinerBulkGroup,
   CuinerCatalogHit,
   CuinerDishRow,
   CuinerDishTipo,
+  CuinerDishLinkInput,
   CuinerExportPreview,
+  CuinerLinkSuggestion,
   CuinerPage,
   CuinerProductRow,
   CuinerSalesPreview,
@@ -35,7 +36,7 @@ const keys = {
   salesPreview: [ROOT_KEY, 'sales-preview'] as const,
   albaran: (albaranId: string) => [ROOT_KEY, 'albaran', albaranId] as const,
   servingMeasures: [ROOT_KEY, 'serving-measures'] as const,
-  bulkCandidates: [ROOT_KEY, 'bulk-candidates'] as const,
+  linkSuggestions: [ROOT_KEY, 'link-suggestions'] as const,
   salesReport: (q: SalesReportQuery) => [ROOT_KEY, 'sales-report', q] as const,
 };
 
@@ -156,14 +157,7 @@ export function useDeleteCuinerProductMap() {
 export function useSetCuinerDishMap() {
   const invalidate = useInvalidateMaps();
   return useMutation({
-    mutationFn: async (input: {
-      tipo: CuinerDishTipo;
-      producto: string;
-      recipeId?: string | null;
-      productId?: string | null;
-      servingMeasureId?: string | null;
-      noStock?: boolean;
-    }) => (await apiClient.put(`${BASE_URL}/maps/dishes`, input)).data,
+    mutationFn: async (input: CuinerDishLinkInput) => (await apiClient.put(`${BASE_URL}/maps/dishes`, input)).data,
     onSuccess: invalidate,
   });
 }
@@ -177,21 +171,28 @@ export function useDeleteCuinerDishMap() {
   });
 }
 
-/** Asistente de enlace masivo: grupos de platos por marca. */
-export function useCuinerBulkCandidates(enabled = true) {
-  return useQuery<{ groups: CuinerBulkGroup[] }, Error>({
-    queryKey: keys.bulkCandidates,
-    queryFn: async () => (await apiClient.get(`${BASE_URL}/maps/dishes/bulk-candidates`)).data,
-    enabled,
+/** Platos vendidos sin enlazar, cada uno con su propuesta. */
+export function useCuinerLinkSuggestions() {
+  return useQuery<CuinerLinkSuggestion[], Error>({
+    queryKey: keys.linkSuggestions,
+    queryFn: async () => (await apiClient.get(`${BASE_URL}/maps/dishes/suggestions`)).data,
   });
 }
 
 export function useSetCuinerDishMapsBulk() {
   const invalidate = useInvalidateMaps();
   return useMutation({
-    mutationFn: async (
-      items: { tipo: CuinerDishTipo; producto: string; productId: string; servingMeasureId: string | null }[],
-    ): Promise<{ linked: number }> => (await apiClient.put(`${BASE_URL}/maps/dishes/bulk`, { items })).data,
+    mutationFn: async (items: CuinerDishLinkInput[]): Promise<{ linked: number }> =>
+      (await apiClient.put(`${BASE_URL}/maps/dishes/bulk`, { items })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCuinerDishMapsBulk() {
+  const invalidate = useInvalidateMaps();
+  return useMutation({
+    mutationFn: async (items: Pick<CuinerDishLinkInput, 'tipo' | 'producto'>[]): Promise<{ unlinked: number }> =>
+      (await apiClient.post(`${BASE_URL}/maps/dishes/unlink-bulk`, { items })).data,
     onSuccess: invalidate,
   });
 }

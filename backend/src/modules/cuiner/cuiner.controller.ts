@@ -21,7 +21,7 @@ import { RolesGuard } from "../../guards/roles.guard";
 import { ModuleGuard, RequireModule } from "../../guards/module.guard";
 import { Roles } from "../../decorators/roles.decorator";
 import { CuinerTenantRequiredGuard } from "./guards/cuiner-tenant-required.guard";
-import { CuinerBulkLinkService } from "./cuiner-bulk-link.service";
+import { CuinerLinkSuggestionsService } from "./cuiner-link-suggestions.service";
 import { CuinerConfigService } from "./cuiner-config.service";
 import { CuinerExportService } from "./cuiner-export.service";
 import { CuinerMappingService } from "./cuiner-mapping.service";
@@ -39,6 +39,7 @@ import {
   SalesReportExportQueryDto,
   SalesReportQueryDto,
   SetDishMapDto,
+  DeleteDishMapsBulkDto,
   SetDishMapsBulkDto,
   SetProductMapDto,
   SetSupplierMapDto,
@@ -84,7 +85,7 @@ export class CuinerController {
     private readonly overviewService: CuinerOverviewService,
     private readonly stockService: CuinerStockService,
     private readonly servingMeasuresService: CuinerServingMeasuresService,
-    private readonly bulkLinkService: CuinerBulkLinkService,
+    private readonly linkSuggestionsService: CuinerLinkSuggestionsService,
     private readonly salesReportService: CuinerSalesReportService,
     private readonly salesReportExport: CuinerSalesReportExportService,
   ) {}
@@ -185,15 +186,24 @@ export class CuinerController {
     return this.mappingService.setDishMap(req.tenantId, dto);
   }
 
-  /** Asistente: platos «MARCA + MEDIDA» sin enlazar, agrupados por marca. */
-  @Get("maps/dishes/bulk-candidates")
-  bulkLinkCandidates(@Req() req: AuthedRequest) {
-    return this.bulkLinkService.candidates(req.tenantId);
+  /** Platos vendidos sin enlazar, con la receta o el artículo propuesto. */
+  @Get("maps/dishes/suggestions")
+  linkSuggestions(@Req() req: AuthedRequest) {
+    return this.linkSuggestionsService.list(req.tenantId);
   }
 
   @Put("maps/dishes/bulk")
   setDishMapsBulk(@Req() req: AuthedRequest, @Body() dto: SetDishMapsBulkDto) {
     return this.mappingService.setDishMaps(req.tenantId, dto.items);
+  }
+
+  /** Deshace un enlace en bloque. */
+  @Post("maps/dishes/unlink-bulk")
+  deleteDishMapsBulk(
+    @Req() req: AuthedRequest,
+    @Body() dto: DeleteDishMapsBulkDto,
+  ) {
+    return this.mappingService.deleteDishMaps(req.tenantId, dto.items);
   }
 
   @Delete("maps/dishes/:tipo/:producto")
