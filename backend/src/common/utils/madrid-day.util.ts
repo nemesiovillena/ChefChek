@@ -11,6 +11,14 @@ const partsFormatter = new Intl.DateTimeFormat("en-US", {
   second: "2-digit",
 });
 
+/** Día `YYYY-MM-DD` que es en Madrid en ese instante. */
+export function madridDayString(instant: Date): string {
+  const p = Object.fromEntries(
+    partsFormatter.formatToParts(instant).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 /** Minutos que Madrid va por delante de UTC en ese instante (60 en invierno, 120 en verano). */
 function madridOffsetMinutes(instant: Date): number {
   const p = Object.fromEntries(

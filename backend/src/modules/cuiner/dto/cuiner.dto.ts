@@ -56,6 +56,11 @@ export class UpdateCuinerConfigDto {
   @ValidateIf((_, v) => v !== null)
   @IsString()
   warehouseId?: string | null;
+
+  /** Descontar las ventas del stock sin pulsar «Aplicar ventas». */
+  @IsOptional()
+  @IsBoolean()
+  autoApplySales?: boolean;
 }
 
 export class SetSupplierMapDto {

@@ -70,9 +70,35 @@ function makePrisma(opts: {
       stock[key(a.data)] = a.data.quantity;
     }),
   };
+  // Cada inventario de prueba puede traer sus recuentos; por defecto, ninguno.
+  if (opts.inventory && !opts.inventory.entries) {
+    opts.inventory.entries = [];
+  }
+  prisma.stock.findMany = jest.fn(async (a: any) =>
+    Object.entries(stock)
+      .filter(([k, q]) => q !== 0 && k.endsWith(`@${a.where.warehouseId}`))
+      .map(([k]) => ({
+        productId: k.split("@")[0],
+        state: "RAW",
+        product: { referenceUnit: "kilo", purchaseFormat: "" },
+      })),
+  );
+  prisma.inventoryItem.create = jest.fn(async (a: any) => ({
+    id: `i-${a.data.productId}`,
+    ...a.data,
+  }));
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   return { prisma, stock, movements, itemUpdates };
 }
+
+/** `homes`: almacén donde se guarda cada artículo. */
+const serviceOf = (prisma: any, homes: Record<string, string> = {}) =>
+  new InventoryService(prisma, {
+    resolveForProducts: async () =>
+      new Map(
+        Object.entries(homes).map(([id, warehouseId]) => [id, { warehouseId }]),
+      ),
+  } as any);
 
 const item = (productId: string, actualQuantity: number, state = "RAW") => ({
   id: `i-${productId}-${state}`,
@@ -106,7 +132,7 @@ describe("InventoryService.complete", () => {
       stock: { "carne@w-general": 20, "pescado@w-general": 2 },
     });
 
-    const result = await new InventoryService(prisma).complete("t1", "inv");
+    const result = await serviceOf(prisma).complete("t1", "inv");
 
     expect(stock).toEqual({
       "carne@w-general": 12,
@@ -153,7 +179,7 @@ describe("InventoryService.complete", () => {
       stock: { "cerveza@w-general": 10, "cerveza@w-barra": 6 },
     });
 
-    await new InventoryService(prisma).complete("t1", "inv");
+    await serviceOf(prisma).complete("t1", "inv");
 
     expect(stock).toEqual({ "cerveza@w-general": 12, "cerveza@w-barra": 4 });
   });
@@ -170,7 +196,7 @@ describe("InventoryService.complete", () => {
       stock: { "carne@w-general": 20, "sal@w-general": 5 },
     });
 
-    const result = await new InventoryService(prisma).complete("t1", "inv");
+    const result = await serviceOf(prisma).complete("t1", "inv");
 
     expect(stock).toEqual({ "carne@w-general": 17, "sal@w-general": 5 });
     expect(movements).toEqual([
@@ -197,9 +223,9 @@ describe("InventoryService.complete", () => {
       claimed: 0,
     });
 
-    await expect(
-      new InventoryService(prisma).complete("t1", "inv"),
-    ).rejects.toThrow("Este inventario ya está cerrado");
+    await expect(serviceOf(prisma).complete("t1", "inv")).rejects.toThrow(
+      "Este inventario ya está cerrado",
+    );
     expect(movements).toHaveLength(0);
   });
 
@@ -214,9 +240,88 @@ describe("InventoryService.complete", () => {
       stock: {},
     });
 
-    await expect(
-      new InventoryService(prisma).complete("t1", "inv"),
-    ).rejects.toThrow(BadRequestException);
+    await expect(serviceOf(prisma).complete("t1", "inv")).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+});
+
+describe("InventoryService.complete sin contar", () => {
+  const inventory = (mode = "ADJUST") => ({
+    id: "inv",
+    name: "Inventario General",
+    mode,
+    warehouse: { id: "w-general", name: "General" },
+    items: [item("carne", 8)],
+    entries: [
+      {
+        productId: "carne",
+        state: "RAW",
+        createdAt: new Date("2026-12-22T09:00:00Z"),
+      },
+      {
+        productId: "carne",
+        state: "RAW",
+        createdAt: new Date("2026-12-22T09:30:00Z"),
+      },
+    ],
+  });
+  const stockBefore = {
+    "carne@w-general": 20,
+    "lomo@w-general": 146.79,
+    "lomo@w-cong": 25,
+  };
+
+  it("lo pone a 0 solo en ese almacén si se pide", async () => {
+    const { prisma, stock, movements } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    const result = await serviceOf(prisma).complete("t1", "inv", true);
+    expect(stock).toEqual({
+      "carne@w-general": 8,
+      "lomo@w-general": 0,
+      "lomo@w-cong": 25,
+    });
+    expect(result.data).toMatchObject({ zeroed: 1, changed: 2 });
+    expect(movements).toContainEqual(
+      expect.objectContaining({
+        productId: "lomo",
+        type: "ADJUSTMENT",
+        quantity: -146.79,
+      }),
+    );
+  });
+
+  it("si no se pide, no lo toca", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    await serviceOf(prisma).complete("t1", "inv");
+    expect(stock["lomo@w-general"]).toBe(146.79);
+  });
+
+  it("no vale en un reparto", async () => {
+    const { prisma, stock } = makePrisma({
+      inventory: inventory("DISTRIBUTE"),
+      stock: stockBefore,
+    });
+    await expect(serviceOf(prisma).complete("t1", "inv", true)).rejects.toThrow(
+      "ajuste",
+    );
+    expect(stock).toEqual(stockBefore);
+  });
+
+  it("guarda la hora del último recuento de cada artículo", async () => {
+    const { prisma, itemUpdates } = makePrisma({
+      inventory: inventory(),
+      stock: stockBefore,
+    });
+    await serviceOf(prisma).complete("t1", "inv");
+    expect(itemUpdates[0].data.countedAt).toEqual(
+      new Date("2026-12-22T09:30:00Z"),
+    );
   });
 });
 
@@ -234,7 +339,7 @@ describe("InventoryService.complete con valor", () => {
       products: [chipiron],
     });
 
-    const result = await new InventoryService(prisma).complete("t1", "inv");
+    const result = await serviceOf(prisma).complete("t1", "inv");
 
     expect(stock).toEqual({
       "chipiron@w-cong": 3,
@@ -265,7 +370,7 @@ describe("InventoryService.complete con valor", () => {
       products: [chipiron],
     });
 
-    const result = await new InventoryService(prisma).complete("t1", "inv");
+    const result = await serviceOf(prisma).complete("t1", "inv");
 
     // 8 kg limpios con 20 % de merma salieron de 10 kg sucios.
     expect(stock).toEqual({
@@ -288,7 +393,7 @@ describe("InventoryService.complete con valor", () => {
       products: [chipiron],
     });
 
-    await new InventoryService(prisma).complete("t1", "inv");
+    await serviceOf(prisma).complete("t1", "inv");
 
     expect(stock).toEqual({
       "chipiron@w-general": 20,
@@ -306,6 +411,7 @@ describe("InventoryService.findOne", () => {
           id: "inv",
           tenantId: "t1",
           warehouseId: "w-barra",
+          warehouse: { id: "w", name: "Almacén", isDefault: false },
           mode: "ADJUST",
           status: "PENDING",
           items: [{ productId: "cola", state: "RAW", actualQuantity: 36 }],
@@ -387,7 +493,7 @@ describe("InventoryService.findOne", () => {
       },
     };
 
-    const detail = await new InventoryService(prisma).findOne("t1", "inv");
+    const detail = await serviceOf(prisma).findOne("t1", "inv");
 
     expect(detail.lines.map((l) => [l.productId, l.shelf])).toEqual([
       ["vino", 1],
@@ -424,7 +530,7 @@ describe("InventoryService.create", () => {
     };
 
     await expect(
-      new InventoryService(prisma).create("t1", "u1", {
+      serviceOf(prisma).create("t1", "u1", {
         warehouseId: "w-general",
         mode: "DISTRIBUTE",
       }),
@@ -448,7 +554,7 @@ describe("InventoryService.create", () => {
     };
 
     await expect(
-      new InventoryService(prisma).create("t1", "u1", {
+      serviceOf(prisma).create("t1", "u1", {
         warehouseId: "w-barra",
       }),
     ).rejects.toThrow("Ya hay un inventario abierto en Barra");
@@ -469,7 +575,7 @@ describe("InventoryService.create", () => {
       },
     };
 
-    const created = await new InventoryService(prisma).create("t1", "u1", {
+    const created = await serviceOf(prisma).create("t1", "u1", {
       warehouseId: "w-barra",
       mode: "DISTRIBUTE",
     });
@@ -477,5 +583,96 @@ describe("InventoryService.create", () => {
     expect(created.name).toMatch(/^Reparto Barra /);
     expect(created.createdBy).toBe("u1");
     expect(created.mode).toBe("DISTRIBUTE");
+  });
+});
+
+describe("InventoryService.findOne por almacén", () => {
+  const product = (id: string, category: string | null) => ({
+    id,
+    name: id,
+    storedClean: false,
+    referenceUnit: "unidad",
+    purchaseFormat: "",
+    purchasePrice: 0,
+    unitSize: 1,
+    category: category ? { name: category } : null,
+  });
+
+  async function detail(
+    warehouse: { id: string; name: string; isDefault: boolean },
+    mode: string,
+    stock: { productId: string; warehouseId: string; quantity: number }[],
+  ) {
+    const { prisma } = makePrisma({
+      inventory: {
+        id: "inv",
+        mode,
+        status: "PENDING",
+        warehouseId: warehouse.id,
+        warehouse,
+        items: [],
+      },
+      stock: {},
+      products: [
+        product("lomo", "Carne"),
+        product("lubina", "Pescado"),
+        product("arroz", "Seco"),
+        product("suelto", null),
+      ],
+    });
+    prisma.stock.findMany = jest.fn(async () =>
+      stock.map((s) => ({ ...s, state: "RAW" })),
+    );
+    prisma.productShelf = { findMany: jest.fn(async () => []) };
+    prisma.user = { findMany: jest.fn(async () => []) };
+    prisma.recipeIngredient = { findMany: jest.fn(async () => []) };
+    const { lines } = await serviceOf(prisma, {
+      lomo: "w-cong",
+      lubina: "w-cong4",
+      arroz: "w-general",
+    }).findOne("t1", "inv");
+    return lines;
+  }
+  const inGeneral = ["lomo", "lubina", "arroz", "suelto"].map((productId) => ({
+    productId,
+    warehouseId: "w-general",
+    quantity: 10,
+  }));
+  const hereIds = (lines: { productId: string; here: boolean }[]) =>
+    lines.filter((l) => l.here).map((l) => l.productId);
+
+  it("en un congelador toca contar solo lo que se guarda en él", async () => {
+    const lines = await detail(
+      { id: "w-cong", name: "Congelador 1", isDefault: false },
+      "DISTRIBUTE",
+      inGeneral,
+    );
+    expect(hereIds(lines)).toEqual(["lomo"]);
+    // Lo demás sigue en la lista para encontrarlo al buscar.
+    expect(lines).toHaveLength(4);
+  });
+
+  it("también lo que tiene existencias en él y se guarda en otro", async () => {
+    const lines = await detail(
+      { id: "w-cong", name: "Congelador 1", isDefault: false },
+      "ADJUST",
+      [{ productId: "lubina", warehouseId: "w-cong", quantity: 2 }],
+    );
+    expect(hereIds(lines)).toEqual(["lomo", "lubina"]);
+  });
+
+  it("en el predeterminado, lo suyo y lo que no tiene sitio, por categoría", async () => {
+    const lines = await detail(
+      { id: "w-general", name: "Almacén General", isDefault: true },
+      "ADJUST",
+      inGeneral,
+    );
+    expect(hereIds(lines)).toEqual(["arroz", "suelto"]);
+    expect(lines.map((l) => l.categoryName)).toEqual([
+      "Carne",
+      "Pescado",
+      "Seco",
+      null,
+    ]);
   });
 });

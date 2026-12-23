@@ -2451,6 +2451,8 @@ model Inventory {
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   createdBy   String
+  // Se contó el almacén entero: lo que no tiene línea estaba a 0 al cerrar.
+  fullCount   Boolean   @default(false)
   // Valor de lo contado al cerrar (Σ líneas). null en inventarios cerrados
   // antes de valorarse y en los abiertos.
   totalValue  Float?
@@ -2482,6 +2484,8 @@ model InventoryItem {
   // Precio por unidad de referencia y valor, congelados al cerrar.
   unitCost            Float?
   value               Float?
+  // Cuándo se contó: las ventas anteriores ya no se restan. Se pone al cerrar.
+  countedAt           DateTime?
   createdAt           DateTime @default(now())
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
@@ -4247,6 +4251,9 @@ model CuinerConfig {
   // por forma de pago, para Gestión. Último Id_VentasCab enviado; null = sin
   // empezar (el conector recorre desde el primer ticket del centro).
   ticketCursor       Int?
+  // Descuenta las ventas del stock sin pulsar «Aplicar ventas».
+  autoApplySales     Boolean    @default(false)
+  salesAppliedAt     DateTime? // Última vez que se descontaron ventas
   lastSeenAt         DateTime? // Último contacto del conector
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
