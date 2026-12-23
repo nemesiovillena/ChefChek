@@ -18,7 +18,7 @@ import PageHeader from '@/components/shared/page-header';
 import SectionTabs from '@/components/shared/section-tabs';
 import { PedidosTab } from './components/pedidos-tab';
 import { ListasTab } from './components/listas-tab';
-import { PriceDeviationPanel } from './components/price-deviation-panel';
+import { AgreedPricesTab } from './components/agreed-prices-tab';
 import { CatalogosTab } from './components/catalogos-tab';
 import { ProgramacionesTab } from './components/programaciones-tab';
 import { AnaliticaTab } from './components/analitica-tab';
@@ -91,7 +91,7 @@ export default function ComprasPage() {
           canCreateOrDelete={canSee('compras') && !readOnly}
         />
       ) : activeTab === 'precios' ? (
-        <PriceDeviationPanel canManage={canManage} />
+        <AgreedPricesTab canManage={canManage} />
       ) : activeTab === 'catalogos' ? (
         <CatalogosTab />
       ) : activeTab === 'programaciones' ? (

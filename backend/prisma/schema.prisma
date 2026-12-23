@@ -362,6 +362,9 @@ model ProductSupplierOffer {
   agreedPrice Float? // Precio acordado; null = sin pacto, comportamiento actual intacto
   agreedAt    DateTime? // Se estampa automáticamente al fijar/cambiar agreedPrice
   agreedUntil DateTime? // Vigencia opcional; pasada esta fecha no se evalúa
+  // Precio vigente (por unidad de referencia) cuando alguien decidió dejar un
+  // pactado distinto: no vuelve a «Por repasar» hasta que ese precio cambie.
+  agreedKeptAtPrice Float?
 
   isPreferred Boolean   @default(false)
   createdAt   DateTime  @default(now())
