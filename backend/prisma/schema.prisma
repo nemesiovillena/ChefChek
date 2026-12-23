@@ -1054,7 +1054,7 @@ model Warehouse {
 
 // Movimientos de Stock
 model StockMovement {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   productId        String
   warehouseId      String?
   lotId            String?
@@ -1067,14 +1067,14 @@ model StockMovement {
   originalUnit     String?
   // La conversión no se pudo confirmar (unidad desconocida, precio que no
   // aclara si era caja o unidad suelta…): sale en la lista de dudas.
-  unitUncertain    Boolean  @default(false)
+  unitUncertain    Boolean   @default(false)
   // Estado del stock que mueve: RAW (sucio, como se compra) o CLEAN (limpio).
-  state            String   @default("RAW")
+  state            String    @default("RAW")
   reason           String?
   // Llegada de la mercancía de un albarán: al cerrar un inventario se suma lo
   // que llegó después de contar.
   arrivedAt        DateTime?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime  @default(now())
 
   product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
@@ -2460,10 +2460,11 @@ model Inventory {
   // antes de valorarse y en los abiertos.
   totalValue  Float?
 
-  warehouse Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
-  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  items     InventoryItem[]
-  entries   InventoryCountEntry[]
+  warehouse     Warehouse              @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  tenant        Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items         InventoryItem[]
+  entries       InventoryCountEntry[]
+  recipeEntries InventoryRecipeEntry[]
 
   @@index([tenantId])
   @@index([warehouseId])
@@ -2472,24 +2473,24 @@ model Inventory {
 }
 
 model InventoryItem {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   inventoryId         String
   productId           String
   quantity            Float // Cantidad reportada
   unit                String
   theoreticalQuantity Float? // Stock teórico esperado
-  actualQuantity      Float    @default(0)
-  difference          Float    @default(0)
-  condition           String   @default("GOOD") // GOOD, DAMAGED, EXPIRED
+  actualQuantity      Float     @default(0)
+  difference          Float     @default(0)
+  condition           String    @default("GOOD") // GOOD, DAMAGED, EXPIRED
   notes               String?
   // RAW (sucio) o CLEAN (limpio): un artículo puede contarse en los dos.
-  state               String   @default("RAW")
+  state               String    @default("RAW")
   // Precio por unidad de referencia y valor, congelados al cerrar.
   unitCost            Float?
   value               Float?
   // Cuándo se contó: las ventas anteriores ya no se restan. Se pone al cerrar.
   countedAt           DateTime?
-  createdAt           DateTime @default(now())
+  createdAt           DateTime  @default(now())
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
@@ -2527,6 +2528,31 @@ model InventoryCountEntry {
 
   @@index([inventoryId, productId, state])
   @@map("inventory_count_entries")
+}
+
+// Plato elaborado contado por una persona. Suma valor al inventario, pero no
+// mueve stock: el de sus ingredientes va aparte.
+model InventoryRecipeEntry {
+  id          String   @id @default(cuid())
+  tenantId    String
+  inventoryId String
+  recipeId    String
+  recipeName  String // snapshot: el inventario sigue legible si se borra la receta
+  // Lo que se escribió: raciones y/o kilos de elaborado.
+  portions    Float?
+  kilos       Float?
+  // Total en raciones de la receta.
+  quantity    Float
+  // Coste por ración, congelado al cerrar.
+  unitCost    Float?
+  userId      String
+  createdAt   DateTime @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryId, recipeId])
+  @@index([tenantId, recipeId])
+  @@map("inventory_recipe_entries")
 }
 
 // Balda de un artículo en un almacén. Cada almacén numera sus baldas desde 1.

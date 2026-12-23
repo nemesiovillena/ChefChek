@@ -23,6 +23,28 @@ export const formatSizeOf = (product: { unitSize: number }) =>
   product.unitSize > 0 ? product.unitSize : 1;
 
 /**
+ * Bloquea la fila del inventario hasta el final de la transacción y comprueba
+ * que sigue abierto. Así dos recuentos a la vez se suman en orden y ninguno
+ * entra en un inventario que se está cerrando.
+ */
+export async function lockOpenInventory(
+  tx: any,
+  tenantId: string,
+  inventoryId: string,
+): Promise<void> {
+  const rows: { status: string }[] = await tx.$queryRaw`
+    SELECT "status" FROM "inventories"
+    WHERE "id" = ${inventoryId} AND "tenantId" = ${tenantId}
+    FOR UPDATE`;
+  if (rows.length === 0) {
+    throw new NotFoundException("Inventario no encontrado");
+  }
+  if (rows[0].status !== "PENDING") {
+    throw new BadRequestException("Este inventario ya está cerrado");
+  }
+}
+
+/**
  * Recuentos de un inventario abierto hechos por varias personas a la vez.
  * Cada recuento es una entrada con su usuario. La línea del inventario
  * (InventoryItem) guarda la suma de sus entradas, que es lo que se aplica al
@@ -95,7 +117,7 @@ export class InventoryCountEntryService {
     const unit = product.referenceUnit || product.purchaseFormat || "ud";
 
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenInventory(tx, tenantId, inventoryId);
+      await lockOpenInventory(tx, tenantId, inventoryId);
       const entry = await tx.inventoryCountEntry.create({
         data: {
           tenantId,
@@ -144,7 +166,7 @@ export class InventoryCountEntryService {
   /** Borra un recuento equivocado; la línea pasa a la suma de los que quedan. */
   async deleteEntry(tenantId: string, inventoryId: string, entryId: string) {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenInventory(tx, tenantId, inventoryId);
+      await lockOpenInventory(tx, tenantId, inventoryId);
       const entry = await tx.inventoryCountEntry.findFirst({
         where: { id: entryId, inventoryId, tenantId },
       });
@@ -209,28 +231,6 @@ export class InventoryCountEntryService {
       update: { shelf: dto.shelf },
     });
     return { productId, warehouseId, shelf: dto.shelf };
-  }
-
-  /**
-   * Bloquea la fila del inventario hasta el final de la transacción y
-   * comprueba que sigue abierto. Así dos recuentos a la vez se suman en orden
-   * y ninguno entra en un inventario que se está cerrando.
-   */
-  private async lockOpenInventory(
-    tx: any,
-    tenantId: string,
-    inventoryId: string,
-  ) {
-    const rows: { status: string }[] = await tx.$queryRaw`
-      SELECT "status" FROM "inventories"
-      WHERE "id" = ${inventoryId} AND "tenantId" = ${tenantId}
-      FOR UPDATE`;
-    if (rows.length === 0) {
-      throw new NotFoundException("Inventario no encontrado");
-    }
-    if (rows[0].status !== "PENDING") {
-      throw new BadRequestException("Este inventario ya está cerrado");
-    }
   }
 
   /**

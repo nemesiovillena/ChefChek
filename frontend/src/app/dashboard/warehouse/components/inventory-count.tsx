@@ -12,6 +12,7 @@ import { foldAccents, formatEuro } from '@/lib/utils';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
 import { InventoryCountCard } from './inventory-count-card';
 import { InventoryCountDialog } from './inventory-count-dialog';
+import { InventoryRecipesSection } from './inventory-recipes-section';
 import { InventoryScanFlow } from './inventory-scan-flow';
 
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
@@ -128,7 +129,13 @@ export default function InventoryCount({
     uncountedOthers === 0
       ? ''
       : ` ${uncountedOthers === 1 ? '1 se guarda' : `${uncountedOthers} se guardan`} en otro almacén: cuenta antes los demás almacenes.`;
-  const zeroing = zeroUncounted && uncounted > 0;
+  const recipes = inventory.recipes;
+  const countedRecipes = inventory.countedRecipes ?? 0;
+  const shownRecipes = (recipes ?? []).filter(
+    (r) => (!term || foldAccents(r.recipeName).includes(term)) && (!open || !onlyPending || r.counted === null),
+  );
+  const recipesText = countedRecipes === 1 ? '1 plato elaborado' : `${countedRecipes} platos elaborados`;
+  const zeroing = zeroUncounted && uncounted > 0 && inventory.countedCount > 0;
   const uncountedText = uncounted === 1 ? '1 artículo sin contar' : `${uncounted} artículos sin contar`;
 
   /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
@@ -150,11 +157,18 @@ export default function InventoryCount({
   };
 
   const handleComplete = async () => {
+    const articles = inventory.countedCount === 1 ? '1 artículo' : `${inventory.countedCount} artículos`;
+    const stockText =
+      inventory.countedCount === 0
+        ? 'No has contado ningún artículo: su stock no cambia.'
+        : distribute
+          ? `Lo contado de ${articles} se traspasa desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
+          : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${articles}, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`;
+    const recipesNote =
+      countedRecipes > 0 ? `${recipesText} ${countedRecipes === 1 ? 'suma' : 'suman'} su valor al inventario.` : '';
     const ok = await confirm({
       title: `Cerrar «${inventory.name}»`,
-      description: distribute
-        ? `Las ${inventory.countedCount} cantidades contadas se traspasan desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
-        : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${inventory.countedCount} artículos, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`,
+      description: [stockText, recipesNote].filter(Boolean).join(' '),
       confirmText: 'Cerrar y aplicar',
       variant: 'warning',
     });
@@ -237,6 +251,7 @@ export default function InventoryCount({
               {inventory.countedCount}
               {open && ` de ${ownLines.length}`}
             </p>
+            {countedRecipes > 0 && <p className="text-xs text-[var(--on-surface-variant)]">y {recipesText}</p>}
           </div>
         </div>
         {open && uncounted > 0 && inventory.countedCount > 0 && (
@@ -262,7 +277,7 @@ export default function InventoryCount({
             </Button>
             <Button
               onClick={handleComplete}
-              disabled={inventory.countedCount === 0 || complete.isPending}
+              disabled={(inventory.countedCount === 0 && countedRecipes === 0) || complete.isPending}
               className="min-h-[44px]"
             >
               {complete.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -315,6 +330,15 @@ export default function InventoryCount({
           <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
           <ProductCombobox value="" onSelect={countProduct} />
         </div>
+      )}
+
+      {recipes && (open ? !term || shownRecipes.length > 0 : shownRecipes.length > 0) && (
+        <InventoryRecipesSection
+          inventoryId={inventoryId}
+          warehouseName={inventory.warehouse.name}
+          lines={shownRecipes}
+          open={open}
+        />
       )}
 
       {lines.length === 0 ? (

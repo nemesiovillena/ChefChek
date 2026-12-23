@@ -24,6 +24,7 @@ import {
   entryBreakdown,
   formatPlural,
   looseLabel,
+  parseQty,
   piecesToReference,
   quantityText,
   unitWords,
@@ -31,14 +32,6 @@ import {
 
 const fieldClass =
   'mt-1 min-h-[44px] w-full rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base';
-
-/** Texto del campo → número; null si está vacío, undefined si no es válido. */
-const parseQty = (raw: string) => {
-  const t = raw.trim().replace(',', '.');
-  if (t === '') return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-};
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 

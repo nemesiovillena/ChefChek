@@ -169,6 +169,17 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Platos elaborados',
+        items: [
+          'Lo que ya está hecho también cuenta: en el recuento, pulsa **Contar un elaborado**.',
+          'Salen primero los que tienen contador de platos o etiquetas sin retirar. Con el buscador encuentras cualquier receta, también fondos y salsas.',
+          'Apunta raciones o kilos ya hechos. Arriba ves cuánto pesa y cuánto cuesta una ración: compruébalo antes de contar piezas sueltas.',
+          'Valen lo que cuesta la receta completa, con su guarnición. Si guardas solo una parte y tiene receta propia, cuenta esa.',
+          'Suman su valor al inventario, que queda fijo al cerrar. No cambian el stock de los artículos ni el contador de platos.',
+          'Si ya lo has contado en otro almacén estos días, te lo dice para que no lo repitas.',
+        ],
+      },
+      {
         title: 'Reparto o ajuste',
         items: [
           '**Reparto desde General**: para el primer recuento de un almacén vacío. Trae lo contado desde el almacén predeterminado.',

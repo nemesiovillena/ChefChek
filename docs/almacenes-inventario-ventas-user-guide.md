@@ -45,11 +45,19 @@ Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recu
 
 ### Cerrar o descartar
 
-- **Cerrar inventario** aplica lo contado al stock. Hasta entonces no cambia nada. Hace falta al menos un artículo contado.
+- **Cerrar inventario** aplica lo contado al stock. Hasta entonces no cambia nada. Hace falta al menos un artículo o un plato elaborado contado.
 - **Descartar** borra el recuento y deja el stock como estaba. Es lo que toca con un inventario de prueba.
 - **Poner a 0 lo que no he contado** solo se marca si has contado el almacén entero. Si has contado una parte, déjalo sin marcar: lo que no has contado no se toca.
 
 > Un inventario abierto con algo contado detiene el descuento de ventas en **todos** los almacenes. Las ventas no se pierden: esperan a que lo cierres o lo descartes.
+
+### Platos elaborados
+
+Lo que ya está hecho también es inventario. En el recuento, **Contar un elaborado** permite apuntar raciones o kilos de cualquier receta.
+
+- Salen primero los que tienen contador de platos o etiquetas sin retirar.
+- Valen el coste de la receta completa, con su guarnición. Si se guarda solo una parte y tiene receta propia, se cuenta esa.
+- Suman valor al inventario y quedan fijos al cerrar. No cambian el stock de los artículos ni el contador de platos.
 
 ## 2. Enlazar los platos de Cuiner
 
