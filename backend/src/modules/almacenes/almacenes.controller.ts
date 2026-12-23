@@ -158,6 +158,13 @@ export class AlmacenesController {
     return await this.warehousesService.getWarehouseById(id, req.tenantId);
   }
 
+  @Get(":id/articulos")
+  @ApiOperation({ summary: "Artículos que se guardan o hay en un almacén" })
+  @ApiParam({ name: "id", description: "ID del almacén" })
+  async getWarehouseArticles(@Req() req: any, @Param("id") id: string) {
+    return this.storageService.listArticles(req.tenantId, id);
+  }
+
   @Put(":id")
   @ApiOperation({ summary: "Actualizar un almacén" })
   @ApiParam({ name: "id", description: "ID del almacén" })

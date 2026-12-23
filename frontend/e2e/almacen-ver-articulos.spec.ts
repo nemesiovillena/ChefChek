@@ -1,0 +1,221 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/** Abrir un almacén y ver sus artículos, con el backend simulado. */
+const USER = {
+  id: "u1",
+  email: "almacen@test.com",
+  name: "Ana Prueba",
+  role: "ADMIN",
+  tenantId: "t1",
+};
+const warehouse = (id: string, name: string, isDefault = false) => ({
+  id,
+  name,
+  location: "",
+  isActive: true,
+  isDefault,
+  sellFirst: false,
+  createdAt: "2026-12-22T10:00:00.000Z",
+  stocks: [],
+});
+const article = (id: string, name: string, extra: object) => ({
+  id,
+  name,
+  categoryName: "Carne",
+  unit: "kilo",
+  shelf: null,
+  quantity: 0,
+  cleanQuantity: 0,
+  storedIn: null,
+  elsewhere: [],
+  ...extra,
+});
+const ARTICLES = [
+  article("a1", "Lomo alto de añojo sin hueso congelado", {
+    elsewhere: [
+      { warehouseName: "Almacén General", quantity: 146.79, state: "RAW" },
+    ],
+  }),
+  article("a2", "Black angus", { quantity: 8.8, shelf: 2 }),
+  article("a3", "Lubina", {
+    categoryName: "Pescado",
+    quantity: 3,
+    cleanQuantity: 1.5,
+    storedIn: "Congelador 4",
+  }),
+];
+
+const line = (
+  id: string,
+  name: string,
+  categoryName: string,
+  here: boolean,
+) => ({
+  productId: id,
+  productName: name,
+  categoryName,
+  here,
+  unit: "kilo",
+  purchaseFormat: "",
+  formatSize: 1,
+  wastePercentage: 0,
+  shelf: null,
+  pieces: null,
+  counts: [
+    {
+      state: "RAW",
+      unitCost: 10,
+      systemQuantity: 0,
+      sourceQuantity: 20,
+      counted: null,
+      difference: null,
+      value: null,
+      entries: [],
+    },
+  ],
+});
+const INVENTORY = {
+  id: "inv",
+  name: "Reparto Congelador 1",
+  mode: "DISTRIBUTE",
+  status: "PENDING",
+  createdAt: "2026-12-22T10:00:00.000Z",
+  completedAt: null,
+  totalValue: null,
+  warehouse: { id: "w2", name: "Congelador 1" },
+};
+
+async function open(page: Page, width: number, inventories: object[] = []) {
+  const posts: unknown[] = [];
+  await page.setViewportSize({ width, height: 800 });
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const ok = (data: unknown) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true, data }),
+      });
+    if (path.endsWith("/auth/validate"))
+      return ok({ user: USER, isValid: true });
+    if (path.includes("/modules") || path.includes("/section"))
+      return route.fulfill({ status: 503, body: "" });
+    if (path.endsWith("/almacenes"))
+      return ok([
+        warehouse("w1", "Almacén General", true),
+        warehouse("w2", "Congelador 1"),
+        warehouse("w3", "Cava 1"),
+      ]);
+    if (path.endsWith("/inventarios")) {
+      if (route.request().method() === "GET") return ok(inventories);
+      posts.push(route.request().postDataJSON());
+      return ok(INVENTORY);
+    }
+    if (path.endsWith("/inventarios/inv"))
+      return ok({
+        ...INVENTORY,
+        sourceWarehouse: { id: "w1", name: "Almacén General" },
+        countedCount: 0,
+        countedValue: 0,
+        lines: [
+          line("a1", "Lomo alto de añojo", "Carne", true),
+          line("a3", "Merluza", "Pescado", true),
+          line("a4", "Arroz bomba", "Seco", false),
+        ],
+      });
+    if (path.endsWith("/almacenes/w2/articulos")) return ok(ARTICLES);
+    return ok([]);
+  });
+  await page.addInitScript((user) => {
+    localStorage.setItem("session_id", "sess-1");
+    localStorage.setItem("tenant_slug", "almacentest");
+    localStorage.setItem("user", JSON.stringify(user));
+    localStorage.setItem("tenant_id", user.tenantId);
+  }, USER);
+  await page.goto("/dashboard/warehouse?tab=almacenes");
+  return posts;
+}
+
+for (const width of [360, 1280]) {
+  test(`abre un almacén, busca y vuelve atrás (${width} px)`, async ({
+    page,
+  }) => {
+    await open(page, width);
+    await page.screenshot({
+      path: test.info().outputPath(`lista-${width}.png`),
+    });
+    await page.getByRole("link", { name: "Congelador 1" }).click();
+    await expect(page.getByText("3 artículos, 2 con stock aquí")).toBeVisible();
+    await expect(
+      page.getByText("146,79 kilos en Almacén General"),
+    ).toBeVisible();
+    await expect(page.getByText("Se guarda en Congelador 4")).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath(`detalle-${width}.png`),
+    });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByRole("searchbox").fill("ANOJO");
+    await expect(page.getByText("Black angus")).toBeHidden();
+    await expect(page.getByText(/Lomo alto/)).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole("link", { name: "Cava 1" })).toBeVisible();
+  });
+}
+
+test("pulsar la tarjeta abre el almacén, y Editar sigue editando", async ({
+  page,
+}) => {
+  await open(page, 1280);
+  await page.getByRole("button", { name: "Editar Cava 1" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).not.toHaveURL(/almacen=/);
+  await page.keyboard.press("Escape");
+  // El enlace cubre la tarjeta entera: se pulsa sobre el texto de debajo.
+  await page.getByText("0 artículos con stock").nth(2).click({ force: true });
+  await expect(
+    page.getByText(/Aquí no se guarda ningún artículo/),
+  ).toBeVisible();
+});
+
+test("cuenta un almacén viendo solo lo que se guarda en él", async ({
+  page,
+}) => {
+  const posts = await open(page, 360);
+  await page.getByRole("link", { name: "Congelador 1" }).click();
+  await page.getByRole("link", { name: "Contar este almacén" }).click();
+  await page.getByRole("button", { name: "Empezar a contar" }).click();
+  await expect(page.getByText("Lomo alto de añojo")).toBeVisible();
+  expect(posts).toEqual([{ warehouseId: "w2", mode: "DISTRIBUTE" }]);
+  await expect(page.getByRole("region", { name: "Pescado" })).toBeVisible();
+  await expect(page.getByText("Arroz bomba")).toBeHidden();
+  await expect(page.getByText("0 de 2", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("contar-360.png"),
+    fullPage: true,
+  });
+
+  // Lo de otro sitio sale al buscarlo o al pedirlo.
+  await page.getByLabel("Buscar artículo", { exact: true }).fill("arroz");
+  await expect(page.getByText("Arroz bomba")).toBeVisible();
+  await page.getByRole("button", { name: "Borrar búsqueda" }).click();
+  await page
+    .getByRole("button", { name: /lo que se guarda en otro sitio \(1\)/ })
+    .click();
+  await expect(page.getByText("Arroz bomba")).toBeVisible();
+});
+
+test("si ya hay un inventario a medias en el almacén, lo continúa", async ({
+  page,
+}) => {
+  const posts = await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }]);
+  await page.goto("/dashboard/warehouse?tab=inventarios&almacen=w2");
+  await expect(page.getByText(/con 5 contados/)).toBeVisible();
+  await page.getByRole("button", { name: "Seguir contando" }).click();
+  await expect(page.getByText("Lomo alto de añojo")).toBeVisible();
+  expect(posts).toEqual([]);
+});

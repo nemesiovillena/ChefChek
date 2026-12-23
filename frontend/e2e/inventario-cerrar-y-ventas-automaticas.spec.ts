@@ -21,6 +21,8 @@ const count = (counted: number | null) => ({
 const line = (id: string, name: string, counted: number | null) => ({
   productId: id,
   productName: name,
+  categoryName: "Carne",
+  here: true,
   unit: "kilo",
   purchaseFormat: "",
   formatSize: 1,
