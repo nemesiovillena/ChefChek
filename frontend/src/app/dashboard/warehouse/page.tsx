@@ -603,7 +603,13 @@ export default function WarehousePage() {
         if (isLoading) {
           return <Loader2 aria-hidden className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />;
         }
-        return <InventoryTab warehouses={warehouses} countWarehouseId={openWarehouse?.id} />;
+        return (
+          <InventoryTab
+            warehouses={warehouses}
+            countWarehouseId={openWarehouse?.id}
+            countProductId={searchParams.get('articulo')}
+          />
+        );
 
       case 3:
         return <StockUnitReviewTab />;
