@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { TrashService } from "./trash.service";
+import { AlbaranStockService } from "../albaranes/services/albaran-stock.service";
 import { PrismaService } from "../../common/services/prisma.service";
 
 /**
@@ -36,7 +37,14 @@ describe("TrashService", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TrashService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        TrashService,
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: AlbaranStockService,
+          useValue: { syncReceivedStock: jest.fn() },
+        },
+      ],
     }).compile();
     service = module.get(TrashService);
   });

@@ -56,6 +56,8 @@ describe("AlbaranesService", () => {
     findSingleOpenOrder: jest.fn().mockResolvedValue(null),
   };
   const stockService = {
+    syncReceivedStock: jest.fn().mockResolvedValue(undefined),
+    releaseReceivedStock: jest.fn().mockResolvedValue(undefined),
     processAddedLine: jest.fn().mockResolvedValue(undefined),
     applyQuantityCorrection: jest.fn().mockResolvedValue(undefined),
     // La conversión a precio de formato tiene sus propios tests

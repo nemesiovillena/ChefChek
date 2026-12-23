@@ -51,6 +51,7 @@ function makePrisma(opts: {
       create: jest.fn(),
     },
     stockMovement: {
+      aggregate: jest.fn(async () => ({ _sum: { quantity: null } })),
       create: jest.fn(async (a: any) => movements.push(a.data)),
     },
   };

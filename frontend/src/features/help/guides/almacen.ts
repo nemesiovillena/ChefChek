@@ -41,7 +41,7 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
   {
     id: 'albaranes',
     title: 'Albaranes',
-    summary: 'Sube el albarán, revisa lo leído y confírmalo: así se actualizan el stock y los precios.',
+    summary: 'Sube el albarán y marca la mercancía como recibida: entra en el almacén. La oficina lo revisa y confirma los precios.',
     paths: ['/dashboard/albaranes'],
     sections: [
       {
@@ -50,14 +50,25 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         items: [
           'Pulsa **Nuevo albarán** y sube la foto o el PDF. Si tiene varias hojas, haz una foto de cada una.',
           'Comprueba el proveedor, la fecha y el total.',
+          'Pulsa **Marcar mercancía recibida** cuando haya llegado: las cantidades entran en el almacén en ese momento.',
           'Revisa cada línea: que el artículo, la cantidad y el precio sean los del papel. Si el artículo no existe, créalo desde la línea.',
-          'Confirma las líneas y después el albarán.',
+          'Confirma las líneas y después el albarán. Este paso puede hacerlo la oficina más tarde.',
+        ],
+      },
+      {
+        title: 'Recibido y sin confirmar',
+        items: [
+          'Lo recibido ya cuenta en el almacén y en los inventarios, aunque la oficina tarde en confirmarlo.',
+          'Una línea sin artículo entra cuando la enlazas. Si falta aclarar qué es «1 ud», entra al aclararlo.',
+          'Si corriges una cantidad, el artículo o el almacén, el stock cambia solo en la diferencia.',
+          'Si eliminas el albarán, su mercancía sale del stock.',
+          'En los albaranes que se marcaron como recibidos antes del 24/12/2026, la cantidad entra al confirmarlos.',
         ],
       },
       {
         title: 'Antes de confirmar',
         items: [
-          'Confirmar actualiza el stock y los precios, y no se puede deshacer.',
+          'Confirmar actualiza los precios, y no se puede deshacer.',
           'Si un precio cambia mucho, ChefChek te avisa. Suele ser un error de lectura o de unidad.',
           'Si pregunta si una «ud» es la caja o la botella, mira el papel. Una respuesta equivocada multiplica la entrada por las unidades de la caja.',
         ],
@@ -134,7 +145,7 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
       {
         title: 'Qué cambia el stock',
         items: [
-          'Confirmar un albarán lo sube.',
+          'Marcar la mercancía de un albarán como recibida lo sube. Confirmarlo después solo cambia los precios y las cantidades que se corrijan.',
           'Las ventas de Cuiner lo bajan, si está activado el módulo y los platos están enlazados.',
           'Cerrar un inventario lo deja en lo contado.',
           'Un traspaso mueve existencias de un almacén a otro, pero no cambia el total.',
@@ -169,8 +180,10 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
       {
         title: 'Cuidado con esto',
         items: [
+          'Marca como recibidos los albaranes de lo que ya ha llegado antes de contarlo. Así no se suma otra vez.',
+          'Si llega más de un artículo que ya habías contado, se añade a lo contado al cerrar.',
           'Un inventario a medias detiene el descuento de ventas en todos los almacenes. Las ventas no se pierden: esperan a que lo cierres o lo descartes.',
-          'Marca **Poner a 0 lo que no he contado** solo si has contado el almacén entero.',
+          'Marca **Poner a 0 lo que no he contado** solo si has contado el almacén entero. También pone a 0 lo que haya llegado mientras tanto y no hayas contado.',
           'Si era una prueba, pulsa **Descartar**: se borra el recuento y el stock no cambia.',
         ],
       },
