@@ -551,7 +551,23 @@ export class InventoryService {
           select: { id: true, quantity: true },
         });
         const before = current?.quantity ?? 0;
-        const delta = item.actualQuantity - before;
+        const countedAt =
+          countedAtOf.get(`${item.productId}:${item.state}`) ?? closedAt;
+        // Lo que ha llegado después de contarlo se suma a lo contado.
+        const arrived = await tx.stockMovement.aggregate({
+          where: {
+            productId: item.productId,
+            warehouseId: target.id,
+            state,
+            arrivedAt: { gt: countedAt },
+          },
+          _sum: { quantity: true },
+        });
+        const after =
+          Math.round(
+            (item.actualQuantity + (arrived._sum.quantity ?? 0)) * 10000,
+          ) / 10000;
+        const delta = after - before;
         await tx.inventoryItem.update({
           where: { id: item.id },
           data: {
@@ -559,8 +575,7 @@ export class InventoryService {
             difference: delta,
             unitCost,
             value,
-            countedAt:
-              countedAtOf.get(`${item.productId}:${item.state}`) ?? closedAt,
+            countedAt,
           },
         });
         if (delta === 0) {
@@ -569,7 +584,7 @@ export class InventoryService {
         changed++;
 
         await this.setQuantity(tx, tenantId, item.productId, target.id, state, {
-          set: item.actualQuantity,
+          set: after,
         });
 
         if (!distribute) {

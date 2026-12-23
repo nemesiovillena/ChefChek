@@ -4,7 +4,7 @@ El stock de ChefChek cambia por tres vías:
 
 | Qué pasa | Efecto en el stock | Cuándo |
 |---|---|---|
-| Confirmas un albarán | Sube | Al confirmarlo |
+| Marcas «Mercancía recibida» en un albarán | Sube | En ese momento, sin esperar a que la oficina lo confirme |
 | Vendes un plato o una bebida en Cuiner | Baja | Cada día a las 5:30 y a las 18:30, si el descuento automático está activado |
 | Cierras un inventario | Pasa a ser lo contado | Al cerrarlo |
 
@@ -20,6 +20,12 @@ Hay dos caminos y los dos hacen lo mismo, un inventario de **un** almacén:
 - **Almacenes e inventario → Almacenes**, abrir uno y pulsar **Contar este almacén** o tocar un artículo de su lista.
 
 Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias personas pueden contar a la vez desde su móvil: los recuentos de un mismo artículo se suman.
+
+### Contar por piezas y con el contador de platos
+
+- Lo que se compra a peso y se guarda en raciones se puede **contar por piezas**. El peso de cada pieza se escribe la primera vez y queda guardado en el artículo.
+- Si el artículo tiene contador de platos, al contarlo se ve lo que marca y, si se cuenta por piezas, un botón para usar esa cifra. Es el total de todos los sitios, no solo el de ese almacén.
+- El inventario no cambia el contador ni el contador cambia el stock.
 
 ### Qué tipo elegir
 
@@ -105,9 +111,16 @@ Por este orden:
 3. El almacén donde se contó por última vez.
 4. El almacén de ventas elegido en Cuiner o, si no hay, el predeterminado.
 
-El stock puede quedar en negativo. Suele indicar que falta un albarán por confirmar o que toca contar ese artículo.
+El stock puede quedar en negativo. Suele indicar que falta un albarán por marcar como recibido, que alguna de sus líneas no tiene artículo o que toca contar ese artículo.
 
-## 4. Cajas y botellas en los albaranes
+## 4. Albaranes: la cocina recibe, la oficina confirma
+
+- **Mercancía recibida**: la cantidad entra en el almacén. Las líneas sin artículo enlazado entran al enlazarlas.
+- **Confirmar**: se fijan los precios. Si la oficina corrige una cantidad, el stock cambia solo en la diferencia.
+- **Con un inventario por medio**: lo recibido antes de contar un artículo no se vuelve a sumar al confirmar. Marca como recibido lo que ya ha llegado antes de contarlo. Lo que llegue después de contarlo, con el inventario abierto, se añade al cerrar.
+- **Albaranes recibidos antes del cambio**: entran al confirmarlos, salvo los artículos que ya se hayan contado después.
+
+## 5. Cajas y botellas en los albaranes
 
 Si un artículo se compra en cajas y el albarán dice «ud», ChefChek deduce por el precio si es la caja o la botella. Cuando el precio no lo aclara, por ejemplo en las unidades de regalo, lo pregunta antes de confirmar: elige **Una unidad suelta** si son botellas.
 

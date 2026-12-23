@@ -1236,6 +1236,10 @@ export class ProductsService {
           where: { matchedProductId: sourceId },
           data: { matchedProductId: targetId },
         });
+        await tx.albaranLine.updateMany({
+          where: { stockedProductId: sourceId },
+          data: { stockedProductId: targetId },
+        });
         await tx.lot.updateMany({
           where: { productId: sourceId },
           data: { productId: targetId },
