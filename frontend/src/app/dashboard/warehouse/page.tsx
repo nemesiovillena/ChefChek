@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth.context';
 import { useWarehouse } from '@/hooks/use-warehouse';
@@ -27,6 +28,7 @@ import {
   Plus,
   RefreshCw,
   CheckCircle,
+  ChevronRight,
   AlertTriangle,
   Loader2,
   Star,
@@ -41,6 +43,7 @@ import StockUnitReviewTab from './components/stock-unit-review-tab';
 import { useStockUnitReviewCount } from '@/hooks/use-stock-unit-review';
 import EditWarehouseDialog from './components/edit-warehouse-dialog';
 import StoragePlacesTab from './components/storage-places-tab';
+import WarehouseArticles from './components/warehouse-articles';
 import TransferStockPanel from './components/transfer-stock-panel';
 import StockStateChoice from './components/stock-state-choice';
 import type { StockState } from '@/lib/stock-state';
@@ -107,6 +110,9 @@ export default function WarehousePage() {
     return null;
   }
 
+  // El almacén abierto va en la URL: «atrás» en el móvil vuelve a la lista.
+  const openWarehouse = warehouses.find((w) => w.id === searchParams.get('almacen'));
+
   const editingWarehouse = warehouses.find((w) => w.id === editingWarehouseId);
 
   const steps = [
@@ -164,6 +170,9 @@ export default function WarehousePage() {
   const renderStepContent = () => {
     switch (currentStep) {
       case 0:
+        if (openWarehouse) {
+          return <WarehouseArticles warehouse={openWarehouse} onBack={() => setCurrentStep(0)} />;
+        }
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -244,7 +253,7 @@ export default function WarehousePage() {
                     </Card>
                   ) : (
                     warehouses.map((warehouse) => (
-                      <Card key={warehouse.id} className="p-6">
+                      <Card key={warehouse.id} className="relative p-6 hover:bg-surface-subtle">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex items-start gap-4">
                             <div
@@ -258,7 +267,15 @@ export default function WarehousePage() {
                             </div>
                             <div className="flex-1">
                               <div className="flex flex-wrap items-center gap-2 mb-2">
-                                <h3 className="text-lg font-semibold">{warehouse.name}</h3>
+                                <h3 className="text-lg font-semibold">
+                                  {/* El enlace cubre la tarjeta; los botones quedan por encima. */}
+                                  <Link
+                                    href={`/dashboard/warehouse?tab=almacenes&almacen=${warehouse.id}`}
+                                    className="after:absolute after:inset-0 hover:underline"
+                                  >
+                                    {warehouse.name}
+                                  </Link>
+                                </h3>
                                 {warehouse.isDefault && (
                                   <Badge variant="outline" className="gap-1">
                                     <Star className="h-3 w-3" />
@@ -287,9 +304,13 @@ export default function WarehousePage() {
                                   <span>Creado: {formatShortDate(warehouse.createdAt)}</span>
                                 </div>
                               </div>
+                              <p aria-hidden="true" className="mt-2 flex items-center gap-1 text-sm font-medium text-primary">
+                                Ver artículos
+                                <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                              </p>
                             </div>
                           </div>
-                          <div className="flex flex-wrap gap-2">
+                          <div className="relative z-10 flex flex-wrap gap-2">
                             <Button
                               variant="outline"
                               size="sm"
