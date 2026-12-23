@@ -74,3 +74,15 @@ En el frontend: `bun run lint`, `bun run build` y `bun run test:e2e` (Playwright
 4. **Producción:** PR de *release* de `develop` a `main` (título `release: …`, merge normal). Al entrar en `main`, Dokploy redespliega solo el servicio cuyos archivos cambiaron (`backend/`, `frontend/` o el microservicio). Nunca se hace push directo a `main`.
 
 Más detalle en [`docs/git-branching-strategy.md`](docs/git-branching-strategy.md) y [`docs/deployment.md`](docs/deployment.md).
+
+## Ayuda y documentación al día
+
+Las guías que ve el usuario en **Herramientas → Ayuda** están en `frontend/src/features/help/guides/`. Todo cambio que se note al usar ChefChek lleva, en el mismo PR:
+
+1. La guía del módulo corregida. Se cambia o se borra lo que ya no es cierto; no se añade el cambio al final.
+2. Si el módulo tiene guía en `docs/*-user-guide.md`, también esa.
+3. Una entrada en `docs/project-changelog.md` si es una función nueva o cambia la forma de trabajar.
+
+Un módulo nuevo en el menú necesita su guía. Las guías explican cómo es ahora, sin «nuevo» ni «antes».
+
+La comprobación «Ayuda al día» falla si un PR a `develop` toca pantallas o módulos y ninguna guía. Si de verdad no cambia nada para quien lo usa, escribe en la descripción del PR `Ayuda: sin cambios` y el motivo, y vuelve a lanzarla.

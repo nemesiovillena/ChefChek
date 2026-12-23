@@ -21,6 +21,12 @@ Hay dos caminos y los dos hacen lo mismo, un inventario de **un** almacén:
 
 Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias personas pueden contar a la vez desde su móvil: los recuentos de un mismo artículo se suman.
 
+### Contar por piezas y con el contador de platos
+
+- Lo que se compra a peso y se guarda en raciones se puede **contar por piezas**. El peso de cada pieza se escribe la primera vez y queda guardado en el artículo.
+- Si el artículo tiene contador de platos, al contarlo se ve lo que marca y, si se cuenta por piezas, un botón para usar esa cifra. Es el total de todos los sitios, no solo el de ese almacén.
+- El inventario no cambia el contador ni el contador cambia el stock.
+
 ### Qué tipo elegir
 
 | Tipo | Qué hace al cerrar | Cuándo usarlo |

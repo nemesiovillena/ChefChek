@@ -1,0 +1,186 @@
+import type { HelpGuide } from '../help-types';
+
+export const ALMACEN_GUIDES: HelpGuide[] = [
+  {
+    id: 'compras',
+    title: 'Compras',
+    summary: 'Pedidos a proveedores: listas, envío, recepción y control de precios.',
+    paths: ['/dashboard/compras'],
+    sections: [
+      {
+        title: 'Hacer un pedido desde una lista',
+        steps: true,
+        items: [
+          'En **Listas**, crea una lista por proveedor y marca los artículos que sueles pedirle.',
+          'Cuando toque pedir, escribe las cantidades y genera el pedido.',
+          'Revísalo en **Pedidos** y envíalo al proveedor por el canal que tenga configurado.',
+        ],
+      },
+      {
+        title: 'Recibir la mercancía',
+        items: [
+          'Vincula el albarán al pedido: ChefChek compara lo pedido con lo recibido.',
+          'Si algo ha fallado, anota una incidencia. Queda pendiente hasta que la cierres.',
+          'Si el proveedor no va a traer el resto, pulsa **Cerrar pedido**.',
+        ],
+      },
+      {
+        title: 'Programaciones',
+        items: ['El día y la hora que elijas se crea un pedido en borrador y te avisa. Nunca se envía nada solo.'],
+      },
+      {
+        title: 'Precios',
+        items: [
+          '**Precios pactados** avisa si un proveedor cobra más de lo acordado, a partir del margen que fijes.',
+          '**Catálogos** lee la tarifa de un proveedor y permite comparar varias.',
+          '**Analítica** resume el gasto por artículo y por proveedor.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'albaranes',
+    title: 'Albaranes',
+    summary: 'Sube el albarán, revisa lo leído y confírmalo: así se actualizan el stock y los precios.',
+    paths: ['/dashboard/albaranes'],
+    sections: [
+      {
+        title: 'Del papel al stock',
+        steps: true,
+        items: [
+          'Pulsa **Nuevo albarán** y sube la foto o el PDF. Si tiene varias hojas, haz una foto de cada una.',
+          'Comprueba el proveedor, la fecha y el total.',
+          'Revisa cada línea: que el artículo, la cantidad y el precio sean los del papel. Si el artículo no existe, créalo desde la línea.',
+          'Confirma las líneas y después el albarán.',
+        ],
+      },
+      {
+        title: 'Antes de confirmar',
+        items: [
+          'Confirmar actualiza el stock y los precios, y no se puede deshacer.',
+          'Si un precio cambia mucho, ChefChek te avisa. Suele ser un error de lectura o de unidad.',
+          'Si pregunta si una «ud» es la caja o la botella, mira el papel. Una respuesta equivocada multiplica la entrada por las unidades de la caja.',
+        ],
+      },
+      {
+        title: 'Otras opciones',
+        items: [
+          'Vincula el albarán a su pedido para comparar lo pedido y lo recibido.',
+          'Si has devuelto algo al repartidor, anótalo en **Devoluciones al proveedor**.',
+          'Los albaranes de más de dos meses pasan a **Archivados**.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'articulos',
+    title: 'Artículos',
+    summary: 'Todo lo que compras, con su formato, su precio, su proveedor y sus alérgenos.',
+    paths: ['/dashboard/articulos', '/dashboard/historico-precios'],
+    sections: [
+      {
+        title: 'Formato y precio',
+        items: [
+          'El **formato de compra** dice cómo llega el artículo. Ejemplo: una caja de 6 botellas.',
+          'La unidad de referencia dice cómo se cuenta y se usa en las recetas: kilos, litros o unidades.',
+          'En las bebidas, rellena los **Litros por unidad**. Sin ese dato no se puede descontar una copa.',
+          'La **merma** es la parte que no se aprovecha y encarece el coste en las recetas.',
+        ],
+      },
+      {
+        title: 'Lo demás de la ficha',
+        items: [
+          '**Proveedor y Stock**: quién lo vende, a qué precio y cuándo avisar de stock bajo.',
+          '**Hist. Precios**: cómo ha cambiado lo que pagas.',
+          '**Conservación** y **Alérgenos**: se usan en las etiquetas y en las recetas.',
+        ],
+      },
+      {
+        title: 'Mantener el catálogo limpio',
+        items: [
+          'Si hay dos fichas del mismo producto, usa **Fusionar**: las recetas, el stock y los precios pasan a una sola.',
+          'Agrupa los artículos por categorías. También sirven para decidir en qué almacén se guarda cada cosa.',
+          'Marca varios artículos para cambiarles la categoría o desactivarlos de una vez.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'proveedores',
+    title: 'Proveedores',
+    summary: 'Datos de cada proveedor, lo que te vende y cómo evolucionan sus precios.',
+    paths: ['/dashboard/proveedores'],
+    sections: [
+      {
+        title: 'La ficha',
+        items: [
+          'Guarda los datos fiscales, el contacto, las condiciones y por dónde se le envían los pedidos.',
+          'Si en los albaranes sale con otro nombre, escríbelo en **Razón social**: así se le reconoce al subir el papel.',
+          'En la ficha ves sus artículos, sus precios pactados y el histórico.',
+        ],
+      },
+      {
+        title: 'Eliminar un proveedor',
+        items: ['Si tiene artículos, puedes pasarlos antes a otro proveedor. El eliminado va a la Papelera y se puede recuperar.'],
+      },
+    ],
+  },
+  {
+    id: 'almacenes-e-inventario',
+    title: 'Almacenes e inventario',
+    summary: 'Qué hay y dónde está: almacenes, movimientos, traspasos y recuentos.',
+    paths: ['/dashboard/warehouse'],
+    sections: [
+      {
+        title: 'Qué cambia el stock',
+        items: [
+          'Confirmar un albarán lo sube.',
+          'Las ventas de Cuiner lo bajan, si está activado el módulo y los platos están enlazados.',
+          'Cerrar un inventario lo deja en lo contado.',
+          'Un traspaso mueve existencias de un almacén a otro, pero no cambia el total.',
+        ],
+      },
+      {
+        title: 'Hacer inventario',
+        steps: true,
+        items: [
+          'Abre un almacén y pulsa **Contar este almacén**, o entra en **Inventarios** y pulsa **Nuevo inventario**. Es lo mismo.',
+          'Apunta lo que hay de cada artículo. Varias personas pueden contar a la vez: los recuentos se suman.',
+          'Pulsa **Cerrar inventario**. Hasta entonces el stock no cambia.',
+        ],
+      },
+      {
+        title: 'Contar más rápido',
+        items: [
+          'Dentro de un almacén, toca un artículo de su lista para contarlo directamente.',
+          'Lo que compras a peso y guardas en raciones se puede **Contar por piezas**. Escribe lo que pesa cada una la primera vez y queda guardado.',
+          'Si el artículo tiene contador de platos, ves lo que marca y puedes usar esa cifra. Es el total de todos los sitios, no solo de este almacén.',
+        ],
+      },
+      {
+        title: 'Reparto o ajuste',
+        items: [
+          '**Reparto desde General**: para el primer recuento de un almacén vacío. Trae lo contado desde el almacén predeterminado.',
+          '**Ajuste a lo contado**: para las demás veces. El stock de ese almacén pasa a ser lo contado.',
+          'El reparto no corrige el total. Si el general figura con 100 botellas y repartes 40 a la bodega, quedan 60 en el general aunque no existan.',
+          'La primera vez, reparte a los almacenes pequeños y cuenta al final el general con ajuste. Lo que no esté, apúntalo a 0.',
+        ],
+      },
+      {
+        title: 'Cuidado con esto',
+        items: [
+          'Un inventario a medias detiene el descuento de ventas en todos los almacenes. Las ventas no se pierden: esperan a que lo cierres o lo descartes.',
+          'Marca **Poner a 0 lo que no he contado** solo si has contado el almacén entero.',
+          'Si era una prueba, pulsa **Descartar**: se borra el recuento y el stock no cambia.',
+        ],
+      },
+      {
+        title: 'Dónde se guarda cada cosa',
+        items: [
+          'En **Dónde se guarda** eliges el almacén de cada categoría. Ahí entran sus albaranes y de ahí salen sus ventas.',
+          'Una cava puede marcarse para vender primero de ella. Cuando se vacía, se descuenta del almacén general.',
+        ],
+      },
+    ],
+  },
+];

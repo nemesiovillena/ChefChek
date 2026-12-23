@@ -10,6 +10,14 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-23: Ayuda por módulo
+
+- **Herramientas → Ayuda**: una guía por módulo, con buscador. Solo salen las de los módulos activos que la persona puede abrir (la misma regla que el menú, `use-visible-nav.ts`).
+- Enlace «Ayuda» junto al título de las pantallas que usan `PageHeader`, entre ellas Almacenes y Cuiner.
+- Los textos están en `frontend/src/features/help/guides/`. La comprobación «Ayuda al día» de GitHub falla si un PR cambia pantallas o módulos sin tocar su guía; un módulo nuevo en el menú sin guía hace fallar `e2e/ayuda-por-modulo.spec.ts`.
+
+---
+
 ## 2026-12-23: Stock al día con las ventas de Cuiner
 
 - **Enlazar platos**: Cuiner → Platos → «Por enlazar» propone receta o artículo para cada plato, bebida o extra vendido. Sustituye al enlace rápido por marca.

@@ -4,12 +4,13 @@ import { readSavedThemeIsDark } from '@/lib/saved-theme';
 import { useAuth } from '@/contexts/auth.context';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LoaderCircle, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
 import { useWebSocketNotifications } from '@/hooks/use-websocket';
 import { useModules } from '@/features/modules/hooks/use-modules';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
+import { useVisibleNav } from '@/features/modules/hooks/use-visible-nav';
 import { AssistantFloatingWidget } from '@/components/assistant/assistant-floating-widget';
 import { TeamIncidentsBadge } from '@/components/team-incidents-badge';
 import { sectionHrefFor, usageAudience } from '@/features/modules/lib/mobile-nav';
@@ -20,18 +21,13 @@ import { MainMenuPanel } from './main-menu-panel';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import {
   SETTINGS_LINK,
-  NAV_GROUPS,
   moduleForPath,
   sectionForPath,
   isPathHiddenForRole,
-  sectionKeyForItem,
 } from '@/features/modules/lib/nav-config';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
-
-/** Roles that see nav items flagged `managerOnly`. */
-const NAV_MANAGER_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
 
 /** Entrada del menú que lleva el número de incidencias del personal. */
 const INCIDENTS_HREF = '/dashboard/check-in';
@@ -137,28 +133,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [isAuthenticated, isLoading, router]);
 
-  // Filter nav groups: hide items whose module is disabled for the tenant OR
-  // whose section is hidden for the user's role; drop groups left empty.
-  const visibleGroups = useMemo(
-    () =>
-      NAV_GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter(
-          (item) =>
-            isEnabled(item.moduleId) &&
-            canEnter(sectionKeyForItem(item)) &&
-            (!item.managerOnly ||
-              NAV_MANAGER_ROLES.includes(user?.role ?? '') ||
-              (item.extraRoles?.includes(user?.role ?? '') ?? false)) &&
-            (!item.personalAccountOnly || user?.isSharedAccount !== true) &&
-            !item.hiddenForRoles?.includes(user?.role ?? '') &&
-            (!item.onlyRoles || item.onlyRoles.includes(user?.role ?? '')),
-        ),
-      })).filter((group) => group.items.length > 0),
-    [isEnabled, canEnter, user?.role, user?.isSharedAccount],
-  );
-
-  const showSettings = !SETTINGS_LINK.hiddenForRoles?.includes(user?.role ?? '');
+  const { groups: visibleGroups, showSettings } = useVisibleNav();
   const menuItems = [...visibleGroups.flatMap((group) => group.items), ...(showSettings ? [SETTINGS_LINK] : [])];
   const currentSectionHref = sectionHrefFor(pathname, menuItems);
 
