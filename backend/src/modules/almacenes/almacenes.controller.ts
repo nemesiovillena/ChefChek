@@ -30,6 +30,7 @@ import {
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
+import { InventoryRecipesService } from "./inventory-recipes.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { ProductBarcodeService } from "./product-barcode.service";
 import { StorageWarehouseService } from "./storage-warehouse.service";
@@ -40,6 +41,7 @@ import {
   StockDto,
   CreateInventoryDto,
   AddInventoryCountEntryDto,
+  AddInventoryRecipeEntryDto,
   CompleteInventoryDto,
   SetProductShelfDto,
   SetProductBarcodeDto,
@@ -60,6 +62,7 @@ export class AlmacenesController {
     private readonly inventoryService: InventoryService,
     private readonly stockUnitReviewService: StockUnitReviewService,
     private readonly countEntryService: InventoryCountEntryService,
+    private readonly inventoryRecipes: InventoryRecipesService,
     private readonly barcodeService: ProductBarcodeService,
     private readonly storageService: StorageWarehouseService,
   ) {}
@@ -359,6 +362,47 @@ export class AlmacenesController {
     @Param("entryId") entryId: string,
   ) {
     return await this.countEntryService.deleteEntry(
+      req.tenantId,
+      inventoryId,
+      entryId,
+    );
+  }
+
+  @Get("inventarios/:id/elaborados")
+  @ApiOperation({
+    summary: "Platos elaborados que se pueden contar en un inventario",
+  })
+  async getInventoryRecipes(@Req() req: any, @Param("id") inventoryId: string) {
+    return await this.inventoryRecipes.candidates(req.tenantId, inventoryId);
+  }
+
+  @Post("inventarios/:id/elaborados/:recipeId")
+  @ApiOperation({
+    summary: "Apuntar raciones o kilos de un plato elaborado",
+  })
+  async addInventoryRecipeEntry(
+    @Req() req: any,
+    @Param("id") inventoryId: string,
+    @Param("recipeId") recipeId: string,
+    @Body() dto: AddInventoryRecipeEntryDto,
+  ) {
+    return await this.inventoryRecipes.addEntry(
+      req.tenantId,
+      req.user?.id,
+      inventoryId,
+      recipeId,
+      dto,
+    );
+  }
+
+  @Delete("inventarios/:id/elaborados/:entryId")
+  @ApiOperation({ summary: "Borrar un recuento de un plato elaborado" })
+  async deleteInventoryRecipeEntry(
+    @Req() req: any,
+    @Param("id") inventoryId: string,
+    @Param("entryId") entryId: string,
+  ) {
+    return await this.inventoryRecipes.deleteEntry(
       req.tenantId,
       inventoryId,
       entryId,

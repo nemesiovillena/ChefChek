@@ -18,7 +18,8 @@ export interface InventorySummary {
   createdAt: string;
   completedAt: string | null;
   warehouse: { id: string; name: string };
-  _count: { items: number };
+  /** Artículos y platos elaborados contados. */
+  _count: { items: number; recipes?: number };
   /** Valor de lo contado, guardado al cerrar; null si está abierto o se cerró antes de valorarse. */
   totalValue: number | null;
 }
@@ -98,6 +99,46 @@ export interface InventoryLine {
   counts: InventoryCount[];
 }
 
+/** Lo que una persona contó de un plato elaborado. */
+export interface InventoryRecipeEntry {
+  id: string;
+  userName: string;
+  portions: number | null;
+  /** Kilos ya hechos; en `quantity` van pasados a raciones. */
+  kilos: number | null;
+  /** Total en raciones. */
+  quantity: number;
+  createdAt: string;
+}
+
+/** Plato elaborado del recuento: vale lo que cuesta hacerlo y no mueve stock. */
+export interface InventoryRecipeLine {
+  recipeId: string;
+  recipeName: string;
+  /** Gramos de una ración; null si la receta no dice cuánto pesa. */
+  portionGrams: number | null;
+  /** € por ración: el de hoy si está abierto, el guardado si está cerrado. */
+  unitCost: number;
+  counted: number | null;
+  value: number | null;
+  entries: InventoryRecipeEntry[];
+}
+
+/** Receta que se puede contar, con lo que ya se sabe de ella. */
+export interface InventoryRecipeCandidate {
+  recipeId: string;
+  recipeName: string;
+  portionGrams: number | null;
+  unitCost: number;
+  /** Lo que marca su contador de platos; null si no tiene. */
+  counterPortions: number | null;
+  /** Etiquetas de elaborado sin retirar y las raciones que suman. */
+  labels: number;
+  labelPortions: number | null;
+  /** Contado en otros almacenes en inventarios abiertos o de estos días. */
+  elsewhere: { warehouse: string; quantity: number }[];
+}
+
 export interface InventoryDetail extends Omit<InventorySummary, '_count'> {
   sourceWarehouse: { id: string; name: string } | null;
   /** Artículos con algo contado. */
@@ -105,6 +146,9 @@ export interface InventoryDetail extends Omit<InventorySummary, '_count'> {
   /** Valor de lo contado hasta ahora. */
   countedValue: number;
   lines: InventoryLine[];
+  /** Elaborados. No llegan mientras el servidor aún no se ha actualizado. */
+  recipes?: InventoryRecipeLine[];
+  countedRecipes?: number;
 }
 
 export interface InventoryCloseResult {
@@ -112,6 +156,8 @@ export interface InventoryCloseResult {
   changed: number;
   /** Artículos sin contar que han pasado a 0. */
   zeroed: number;
+  /** Platos elaborados contados. */
+  recipes?: number;
   totalValue: number;
   sourceBelowZero: string[];
   cleanFromRaw: string[];
@@ -132,6 +178,36 @@ export function useInventories() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
   });
   return { ...list, inventories: list.data ?? [], create };
+}
+
+/** Recetas que se pueden contar en un inventario. */
+export function useInventoryRecipeCandidates(id: string) {
+  const query = useQuery({
+    queryKey: ['inventory', id, 'recipes'],
+    queryFn: async () =>
+      (await apiClient.get<InventoryRecipeCandidate[]>(`/v1/almacenes/inventarios/${id}/elaborados`)).data,
+  });
+  return { ...query, candidates: query.data ?? [] };
+}
+
+/** Apuntar y borrar recuentos de platos elaborados. */
+export function useInventoryRecipeEntries(id: string) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => {
+    queryClient.invalidateQueries({ queryKey: ['inventory', id] });
+    queryClient.invalidateQueries({ queryKey: LIST_KEY });
+  };
+  const addEntry = useMutation({
+    mutationFn: async ({ recipeId, ...data }: { recipeId: string; portions?: number; kilos?: number }) =>
+      (await apiClient.post(`/v1/almacenes/inventarios/${id}/elaborados/${recipeId}`, data)).data,
+    onSuccess,
+  });
+  const deleteEntry = useMutation({
+    mutationFn: async (entryId: string) =>
+      (await apiClient.delete(`/v1/almacenes/inventarios/${id}/elaborados/${entryId}`)).data,
+    onSuccess,
+  });
+  return { addEntry, deleteEntry };
 }
 
 export function useInventory(id: string | null) {

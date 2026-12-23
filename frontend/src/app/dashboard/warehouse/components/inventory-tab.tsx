@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { resolveErrorMessage } from '@/hooks/use-api';
 import { formatEuro } from '@/lib/utils';
-import { MODE_LABEL, useInventories, type InventoryMode } from '@/hooks/use-inventory';
+import { MODE_LABEL, type InventorySummary, useInventories, type InventoryMode } from '@/hooks/use-inventory';
 import type { WarehouseResponse } from '@/hooks/use-warehouse';
 import InventoryCount from './inventory-count';
 
@@ -19,6 +19,9 @@ const MODE_HELP: Record<InventoryMode, string> = {
   ADJUST:
     'Recuento normal: al cerrar, el stock de este almacén pasa a ser lo contado y cada diferencia queda registrada como ajuste.',
 };
+
+/** Artículos y platos elaborados contados. */
+const countedOf = (inv: InventorySummary) => inv._count.items + (inv._count.recipes ?? 0);
 
 /** Inventarios físicos: abrir uno (ajuste o reparto), seguir contando y cerrarlo. */
 export default function InventoryTab({
@@ -123,8 +126,7 @@ export default function InventoryTab({
           </div>
           {openInventory ? (
             <p className="text-sm text-text-muted">
-              Ya hay un inventario a medias en {openInventory.warehouse.name}, con {openInventory._count.items}{' '}
-              contados.
+              Ya hay un inventario a medias en {openInventory.warehouse.name}, con {countedOf(openInventory)} contados.
             </p>
           ) : (
             <div>
@@ -194,7 +196,7 @@ export default function InventoryTab({
                 </Badge>
               </div>
               <p className="mt-1 text-sm text-text-muted">
-                {inv.warehouse.name} · {MODE_LABEL[inv.mode]} · {inv._count.items} contados ·{' '}
+                {inv.warehouse.name} · {MODE_LABEL[inv.mode]} · {countedOf(inv)} contados ·{' '}
                 {new Date(inv.completedAt ?? inv.createdAt).toLocaleDateString('es-ES')}
               </p>
               {inv.totalValue !== null && <p className="mt-1 text-sm font-semibold">{formatEuro(inv.totalValue)}</p>}

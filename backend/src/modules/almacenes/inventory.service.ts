@@ -12,6 +12,7 @@ import {
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 import { CreateInventoryDto, InventoryMode } from "./dto/almacenes.dto";
 import { formatSizeOf } from "./inventory-count-entry.service";
+import { InventoryRecipesService } from "./inventory-recipes.service";
 import { pieceUnitOf, suggestPieceWeight } from "./inventory-piece-weight";
 import {
   STOCK_CLEAN,
@@ -66,6 +67,7 @@ export class InventoryService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageWarehouseService,
     private readonly portions: PortionLedgerService,
+    private readonly recipes: InventoryRecipesService,
   ) {}
 
   async create(tenantId: string, userId: string, dto: CreateInventoryDto) {
@@ -115,14 +117,18 @@ export class InventoryService {
       include: {
         warehouse: { select: { id: true, name: true } },
         items: { select: { productId: true } },
+        recipeEntries: { select: { recipeId: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
     // Artículos contados: uno contado sucio y limpio cuenta una vez.
-    return inventories.map(({ items, ...inv }) => ({
+    return inventories.map(({ items, recipeEntries, ...inv }) => ({
       ...inv,
-      _count: { items: new Set(items.map((i) => i.productId)).size },
+      _count: {
+        items: new Set(items.map((i) => i.productId)).size,
+        recipes: new Set(recipeEntries.map((e) => e.recipeId)).size,
+      },
     }));
   }
 
@@ -417,13 +423,20 @@ export class InventoryService {
         a.productName.localeCompare(b.productName, "es"),
     );
 
+    const recipes = await this.recipes.linesOf(tenantId, inventory);
+    for (const r of recipes) {
+      countedValue += r.value ?? 0;
+    }
+
     const { items, entries, ...rest } = inventory;
     return {
       ...rest,
       sourceWarehouse,
       countedCount: countedProducts.size,
+      countedRecipes: recipes.filter((r) => r.counted !== null).length,
       countedValue: roundMoney(countedValue),
       lines,
+      recipes,
     };
   }
 
@@ -478,10 +491,9 @@ export class InventoryService {
       if (claimed.count === 0) {
         throw new BadRequestException("Este inventario ya está cerrado");
       }
-      if (inventory.items.length === 0) {
-        throw new BadRequestException(
-          "No hay ningún artículo contado en este inventario",
-        );
+      const recipes = await this.recipes.freezeCosts(tx, tenantId, inventoryId);
+      if (inventory.items.length === 0 && recipes.counted === 0) {
+        throw new BadRequestException("No hay nada contado en este inventario");
       }
       const uncounted = zeroUncounted
         ? await this.addUncountedAsZero(tx, tenantId, inventory)
@@ -673,7 +685,7 @@ export class InventoryService {
         });
       }
 
-      totalValue = roundMoney(totalValue);
+      totalValue = roundMoney(totalValue + recipes.value);
       await tx.inventory.update({
         where: { id: inventory.id },
         data: { totalValue },
@@ -688,6 +700,8 @@ export class InventoryService {
           changed,
           // Artículos sin contar que han pasado a 0.
           zeroed: uncounted.length,
+          // Platos elaborados contados: suman valor, no mueven stock.
+          recipes: recipes.counted,
           totalValue,
           // Reparto: artículos con los que General se ha quedado en negativo
           // (se contó más de lo que figuraba). Se corrige con un inventario
