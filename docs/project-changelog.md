@@ -18,6 +18,13 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-23: Platos elaborados en el inventario
+
+- El recuento de cada almacén incluye platos elaborados, por raciones o por kilos ya hechos, valorados con el coste de su receta. El valor queda fijo al cerrar.
+- Propone los que tienen contador de platos o etiquetas sin retirar y avisa de lo ya contado en otro almacén. No mueve el stock de los ingredientes.
+
+---
+
 ## 2026-12-23: La mercancía entra en el almacén al recibirla
 
 - «Mercancía recibida» suma las cantidades al stock; la confirmación de oficina fija precios y lotes y mueve solo diferencias.

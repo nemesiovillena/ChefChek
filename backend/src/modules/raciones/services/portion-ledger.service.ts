@@ -743,6 +743,28 @@ export class PortionLedgerService {
     );
   }
 
+  /** Lo mismo por receta: raciones disponibles de cada elaborado con contador. */
+  async availableByRecipe(
+    tenantId: string,
+    recipeIds: string[],
+  ): Promise<Map<string, number>> {
+    if (recipeIds.length === 0 || !(await this.isEnabled(tenantId))) {
+      return new Map();
+    }
+    const counters = await this.prisma.portionCounter.findMany({
+      where: { tenantId, active: true, recipeId: { in: recipeIds } },
+      select: { id: true, recipeId: true },
+    });
+    return new Map(
+      await Promise.all(
+        counters.map(
+          async (c) =>
+            [c.recipeId!, await this.available(this.prisma, c.id)] as const,
+        ),
+      ),
+    );
+  }
+
   /** Raciones disponibles: sin etiqueta + lo que queda en etiquetas activas. */
   async available(client: Tx | PrismaService, counterId: string) {
     const [counter, labels] = await Promise.all([

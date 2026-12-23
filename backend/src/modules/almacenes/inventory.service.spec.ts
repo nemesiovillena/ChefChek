@@ -112,6 +112,10 @@ const serviceOf = (
     {
       availableByProduct: async () => new Map(Object.entries(counters)),
     } as any,
+    {
+      linesOf: async () => [],
+      freezeCosts: async () => ({ counted: 0, value: 0 }),
+    } as any,
   );
 
 const item = (productId: string, actualQuantity: number, state = "RAW") => ({
