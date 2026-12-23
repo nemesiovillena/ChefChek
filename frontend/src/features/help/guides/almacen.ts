@@ -150,6 +150,14 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Contar más rápido',
+        items: [
+          'Dentro de un almacén, toca un artículo de su lista para contarlo directamente.',
+          'Lo que compras a peso y guardas en raciones se puede **Contar por piezas**. Escribe lo que pesa cada una la primera vez y queda guardado.',
+          'Si el artículo tiene contador de platos, ves lo que marca y puedes usar esa cifra. Es el total de todos los sitios, no solo de este almacén.',
+        ],
+      },
+      {
         title: 'Reparto o ajuste',
         items: [
           '**Reparto desde General**: para el primer recuento de un almacén vacío. Trae lo contado desde el almacén predeterminado.',

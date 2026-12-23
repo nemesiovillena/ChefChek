@@ -84,6 +84,10 @@ export const COCINA_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Contador e inventario',
+        items: ['Al hacer inventario puedes usar la cifra del contador, pero son cuentas aparte: el inventario no cambia el contador, ni el contador el stock.'],
+      },
+      {
         title: 'Si no cuadra',
         items: [
           '**Vendido sin raciones** muestra lo que se vendió de más. Suele ser una etiqueta sin raciones o un recuento pendiente.',

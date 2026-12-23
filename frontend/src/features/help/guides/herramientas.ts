@@ -49,6 +49,7 @@ export const HERRAMIENTAS_GUIDES: HelpGuide[] = [
           'En **Ventas**, marca **Descontar las ventas automáticamente**. Se hace cada día a las 5:30 y a las 18:30.',
           'Con **Aplicar ventas** se descuentan en ese momento.',
           'Lo vendido antes del último recuento de un artículo no se resta, porque ya faltaba al contar.',
+          'Cada venta sale del almacén donde se guarda el artículo. El almacén que se elige en **Conector y envíos** es solo para los que no tienen sitio asignado.',
           'Si enlazas un plato más tarde, sus ventas en espera se descuentan en la siguiente pasada.',
         ],
       },

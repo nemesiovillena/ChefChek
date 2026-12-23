@@ -14,7 +14,7 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 - **Herramientas → Ayuda**: una guía por módulo, con buscador. Solo salen las de los módulos activos que la persona puede abrir (la misma regla que el menú, `use-visible-nav.ts`).
 - Enlace «Ayuda» junto al título de las pantallas que usan `PageHeader`, entre ellas Almacenes y Cuiner.
-- Los textos están en `frontend/src/features/help/guides/`. Al cambiar una pantalla hay que revisar su guía; un módulo nuevo en el menú sin guía hace fallar `e2e/ayuda-por-modulo.spec.ts`.
+- Los textos están en `frontend/src/features/help/guides/`. La comprobación «Ayuda al día» de GitHub falla si un PR cambia pantallas o módulos sin tocar su guía; un módulo nuevo en el menú sin guía hace fallar `e2e/ayuda-por-modulo.spec.ts`.
 
 ---
 
