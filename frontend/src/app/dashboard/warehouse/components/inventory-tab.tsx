@@ -24,13 +24,16 @@ const MODE_HELP: Record<InventoryMode, string> = {
 export default function InventoryTab({
   warehouses,
   countWarehouseId = '',
+  countProductId = null,
 }: {
   warehouses: WarehouseResponse[];
   /** Almacén que se quiere contar al llegar desde su lista de artículos. */
   countWarehouseId?: string;
+  /** Artículo que se ha tocado en esa lista: se abre su recuento. */
+  countProductId?: string | null;
 }) {
   const { inventories, isLoading, create } = useInventories();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
   const [showNew, setShowNew] = useState(!!countWarehouseId);
   const [warehouseId, setWarehouseId] = useState(countWarehouseId);
   const [mode, setMode] = useState<InventoryMode | null>(null);
@@ -44,8 +47,25 @@ export default function InventoryTab({
   const suggestedMode: InventoryMode = selected && selected.productsWithStock > 0 ? 'ADJUST' : 'DISTRIBUTE';
   const effectiveMode: InventoryMode = selected?.isDefault ? 'ADJUST' : (mode ?? suggestedMode);
 
-  if (openId) {
-    return <InventoryCount inventoryId={openId} onBack={() => setOpenId(null)} />;
+  // Desde la lista de un almacén con el inventario a medias se sigue contando
+  // directamente; al salir (openId a null) ya no se vuelve a abrir solo.
+  const currentId = openId === undefined && countWarehouseId ? openInventory?.id : openId;
+  if (currentId) {
+    return (
+      <InventoryCount
+        inventoryId={currentId}
+        startProductId={countProductId}
+        onBack={() => {
+          setOpenId(null);
+          setShowNew(false);
+        }}
+      />
+    );
+  }
+  if (isLoading && countWarehouseId && openId === undefined) {
+    return (
+      <Loader2 aria-label="Cargando inventarios" className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />
+    );
   }
 
   const handleCreate = async () => {

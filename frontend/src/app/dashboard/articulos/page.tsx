@@ -504,7 +504,9 @@ export default function ArticulosPage() {
     // refrescar la página o volver atrás no la reabra.
     if (deepLinkProductId) {
       setDismissedDeepLinkId(deepLinkProductId);
-      router.replace('/dashboard/articulos');
+      // `volver`: la pantalla desde la que se abrió la ficha. Solo rutas propias.
+      const back = searchParams.get('volver');
+      router.replace(back?.startsWith('/dashboard/') ? back : '/dashboard/articulos');
     }
     refetch();
   };

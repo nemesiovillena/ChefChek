@@ -22,7 +22,7 @@ function byCategory(articles: WarehouseArticle[]) {
   return [...groups].sort(([a], [b]) => a.localeCompare(b, 'es'));
 }
 
-function ArticleRow({ article }: { article: WarehouseArticle }) {
+function ArticleRow({ article, countHref }: { article: WarehouseArticle; countHref: string }) {
   const { quantity, cleanQuantity, unit } = article;
   const notes = [
     article.shelf !== null && `Balda ${article.shelf}`,
@@ -34,7 +34,7 @@ function ArticleRow({ article }: { article: WarehouseArticle }) {
   return (
     <li>
       <Link
-        href={`/dashboard/articulos?productId=${article.id}&tab=proveedor-stock`}
+        href={`${countHref}&articulo=${article.id}`}
         className="flex min-h-11 items-start justify-between gap-4 py-3 hover:bg-surface-subtle"
       >
         <span className="min-w-0">
@@ -58,10 +58,11 @@ function ArticleRow({ article }: { article: WarehouseArticle }) {
   );
 }
 
-/** Artículos de un almacén, por categoría: los que se guardan en él y los que tienen stock en él. */
+/** Artículos de un almacén, por categoría. Tocar uno abre su recuento en el inventario del almacén. */
 export default function WarehouseArticles({ warehouse, onBack }: { warehouse: WarehouseResponse; onBack: () => void }) {
   const { data: articles = [], isLoading, error, refetch } = useWarehouseArticles(warehouse.id);
   const [search, setSearch] = useState('');
+  const countHref = `/dashboard/warehouse?tab=inventarios&almacen=${warehouse.id}`;
   const query = foldAccents(search.trim());
   const visible = articles.filter((a) => foldAccents(`${a.name} ${a.categoryName ?? ''}`).includes(query));
   const withStock = articles.filter((a) => a.quantity !== 0 || a.cleanQuantity !== 0).length;
@@ -85,10 +86,7 @@ export default function WarehouseArticles({ warehouse, onBack }: { warehouse: Wa
           )}
         </div>
         {warehouse.isActive && (
-          <Link
-            href={`/dashboard/warehouse?tab=inventarios&almacen=${warehouse.id}`}
-            className={cn(buttonVariants(), 'h-11 max-sm:w-full')}
-          >
+          <Link href={countHref} className={cn(buttonVariants(), 'h-11 max-sm:w-full')}>
             <ClipboardList aria-hidden className="mr-2 h-4 w-4" strokeWidth={1.5} />
             Contar este almacén
           </Link>
@@ -143,7 +141,7 @@ export default function WarehouseArticles({ warehouse, onBack }: { warehouse: Wa
               </h3>
               <ul className="mt-1 divide-y divide-line-soft border-y border-line-soft">
                 {rows.map((article) => (
-                  <ArticleRow key={article.id} article={article} />
+                  <ArticleRow key={article.id} article={article} countHref={countHref} />
                 ))}
               </ul>
             </section>

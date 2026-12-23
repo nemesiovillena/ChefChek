@@ -209,13 +209,52 @@ test("cuenta un almacén viendo solo lo que se guarda en él", async ({
   await expect(page.getByText("Arroz bomba")).toBeVisible();
 });
 
-test("si ya hay un inventario a medias en el almacén, lo continúa", async ({
+test("tocar un artículo abre su recuento y al guardar o cerrar sigue en el inventario", async ({
   page,
 }) => {
-  const posts = await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }]);
-  await page.goto("/dashboard/warehouse?tab=inventarios&almacen=w2");
-  await expect(page.getByText(/con 5 contados/)).toBeVisible();
-  await page.getByRole("button", { name: "Seguir contando" }).click();
-  await expect(page.getByText("Lomo alto de añojo")).toBeVisible();
-  expect(posts).toEqual([]);
+  await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }]);
+  await page.getByRole("link", { name: "Congelador 1" }).click();
+  await page.getByRole("link", { name: /Lomo alto/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Lomo alto de añojo")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cerrar" }).last().click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Reparto Congelador 1" }),
+  ).toBeVisible();
+  await expect(page.getByText("Merluza")).toBeVisible();
+  await expect(page).toHaveURL(/dashboard\/warehouse/);
+
+  // Guardar también deja en el inventario.
+  await page.getByText("Merluza").click();
+  await dialog.getByRole("textbox").first().fill("5");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath("recuento-360.png") });
+  await dialog.getByRole("button", { name: "Apuntar recuento" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Reparto Congelador 1" }),
+  ).toBeVisible();
+
+  // Al salir del inventario no se vuelve a abrir solo.
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Inventarios" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Nuevo inventario" }),
+  ).toBeVisible();
+});
+
+test("sin inventario abierto, lo empieza y abre el artículo tocado", async ({
+  page,
+}) => {
+  const posts = await open(page, 360);
+  await page.getByRole("link", { name: "Congelador 1" }).click();
+  await page.getByRole("link", { name: /Lomo alto/ }).click();
+  await page.getByRole("button", { name: "Empezar a contar" }).click();
+  await expect(
+    page.getByRole("dialog").getByText("Lomo alto de añojo"),
+  ).toBeVisible();
+  expect(posts).toHaveLength(1);
 });
