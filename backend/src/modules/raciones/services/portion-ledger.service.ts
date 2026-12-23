@@ -718,6 +718,31 @@ export class PortionLedgerService {
 
   // ── Disponible y avisos ───────────────────────────────────────────────
 
+  /**
+   * Lo que marca el contador de cada artículo que tiene uno activo. Vacío si el
+   * local no usa el contador de platos: sus cifras estarían sin actualizar.
+   */
+  async availableByProduct(
+    tenantId: string,
+    productIds: string[],
+  ): Promise<Map<string, number>> {
+    if (productIds.length === 0 || !(await this.isEnabled(tenantId))) {
+      return new Map();
+    }
+    const counters = await this.prisma.portionCounter.findMany({
+      where: { tenantId, active: true, productId: { in: productIds } },
+      select: { id: true, productId: true },
+    });
+    return new Map(
+      await Promise.all(
+        counters.map(
+          async (c) =>
+            [c.productId!, await this.available(this.prisma, c.id)] as const,
+        ),
+      ),
+    );
+  }
+
   /** Raciones disponibles: sin etiqueta + lo que queda en etiquetas activas. */
   async available(client: Tx | PrismaService, counterId: string) {
     const [counter, labels] = await Promise.all([

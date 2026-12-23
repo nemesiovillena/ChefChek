@@ -23,6 +23,7 @@ const line = (id: string, name: string, counted: number | null) => ({
   productName: name,
   categoryName: "Carne",
   here: true,
+  counterPortions: null,
   unit: "kilo",
   purchaseFormat: "",
   formatSize: 1,
@@ -55,7 +56,8 @@ async function mock(page: Page, openCount: string | null = null) {
         contentType: "application/json",
         body: JSON.stringify({ success: true, data }),
       });
-    if (path.endsWith("/auth/validate")) return ok({ user: USER, isValid: true });
+    if (path.endsWith("/auth/validate"))
+      return ok({ user: USER, isValid: true });
     if (path.includes("/modules") || path.includes("/section"))
       return route.fulfill({ status: 503, body: "" });
     if (request.method() !== "GET") {
@@ -70,7 +72,8 @@ async function mock(page: Page, openCount: string | null = null) {
         cleanFromRaw: [],
       });
     }
-    if (path.endsWith("/inventarios")) return ok([{ ...summary, _count: { items: 1 } }]);
+    if (path.endsWith("/inventarios"))
+      return ok([{ ...summary, _count: { items: 1 } }]);
     if (path.endsWith("/inventarios/inv"))
       return ok({
         ...summary,
@@ -84,7 +87,9 @@ async function mock(page: Page, openCount: string | null = null) {
         pendingLines: 40,
         linesToApply: 30,
         linesUnmapped: 10,
-        consumption: [{ productId: "lomo", name: "Lomo", unit: "kilo", formats: 3 }],
+        consumption: [
+          { productId: "lomo", name: "Lomo", unit: "kilo", formats: 3 },
+        ],
         unmappedDishes: [],
         warnings: [],
         countedProducts: 2,
@@ -96,11 +101,19 @@ async function mock(page: Page, openCount: string | null = null) {
       });
     if (/\/cuiner(\/(status|config))?$/.test(path))
       return ok({
-        config: { id: "c", tenantId: "t1", enabled: true, mode: "LIVE", centro: "02", autoApplySales: auto },
+        config: {
+          id: "c",
+          tenantId: "t1",
+          enabled: true,
+          mode: "LIVE",
+          centro: "02",
+          autoApplySales: auto,
+        },
         catalog: { suppliers: 0, articles: 0, articleSuppliers: 0, dishes: 0 },
         sales: {},
       });
-    if (path.includes("/cuiner/")) return route.fulfill({ status: 503, body: "" });
+    if (path.includes("/cuiner/"))
+      return route.fulfill({ status: 503, body: "" });
     return ok([]);
   });
   await page.addInitScript((user) => {
@@ -138,7 +151,9 @@ test("al cerrar puede poner a 0 lo que no se ha contado", async ({ page }) => {
 test("activa el descuento automático tras avisar", async ({ page }) => {
   const sent = await mock(page);
   await openSales(page);
-  const auto = page.getByRole("checkbox", { name: /Descontar las ventas automáticamente/ });
+  const auto = page.getByRole("checkbox", {
+    name: /Descontar las ventas automáticamente/,
+  });
   await auto.click();
   await page.getByRole("button", { name: "Activar", exact: true }).click();
   await expect(auto).toBeChecked();
@@ -146,9 +161,13 @@ test("activa el descuento automático tras avisar", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("ventas-360.png") });
 });
 
-test("a medio contar no deja aplicar ventas y dice por qué", async ({ page }) => {
+test("a medio contar no deja aplicar ventas y dice por qué", async ({
+  page,
+}) => {
   await mock(page, "Inventario General");
   await openSales(page);
   await expect(page.getByText(/está a medio contar/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Aplicar ventas" })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Aplicar ventas" }),
+  ).toBeDisabled();
 });

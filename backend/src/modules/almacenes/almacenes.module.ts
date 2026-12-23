@@ -8,9 +8,10 @@ import { ProductBarcodeService } from "./product-barcode.service";
 import { StorageWarehouseService } from "./storage-warehouse.service";
 import { PrismaService } from "../../common/services/prisma.service";
 import { AuthModule } from "../auth/auth.module";
+import { RacionesModule } from "../raciones/raciones.module";
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, RacionesModule],
   controllers: [AlmacenesController],
   providers: [
     WarehousesService,

@@ -68,12 +68,12 @@ export interface PieceCounting {
   looseClean: boolean;
 }
 
-/** Para los artículos que se añaden a mano al recuento; los demás ya lo traen. */
+/** Lo que hace falta para contar un artículo que se añade a mano; los demás ya lo traen. */
 export async function fetchPieceCounting(productId: string) {
-  const { data } = await apiClient.get<{ pieces: PieceCounting | null }>(
+  const { data } = await apiClient.get<Pick<InventoryLine, 'pieces' | 'counterPortions'>>(
     `/v1/almacenes/inventarios/piezas/${productId}`,
   );
-  return data.pieces;
+  return data;
 }
 
 export interface InventoryLine {
@@ -90,6 +90,8 @@ export interface InventoryLine {
   wastePercentage: number;
   /** null si el artículo va por unidades. */
   pieces: PieceCounting | null;
+  /** Lo que marca su contador de platos, sumando todos los sitios; null si no tiene. */
+  counterPortions: number | null;
   /** Balda del artículo en el almacén que se cuenta; null si no tiene. */
   shelf: number | null;
   /** Sucio siempre; limpio también en artículos que pueden guardarse limpios. */
