@@ -92,13 +92,26 @@ function makePrisma(opts: {
 }
 
 /** `homes`: almacén donde se guarda cada artículo. */
-const serviceOf = (prisma: any, homes: Record<string, string> = {}) =>
-  new InventoryService(prisma, {
-    resolveForProducts: async () =>
-      new Map(
-        Object.entries(homes).map(([id, warehouseId]) => [id, { warehouseId }]),
-      ),
-  } as any);
+const serviceOf = (
+  prisma: any,
+  homes: Record<string, string> = {},
+  counters: Record<string, number> = {},
+) =>
+  new InventoryService(
+    prisma,
+    {
+      resolveForProducts: async () =>
+        new Map(
+          Object.entries(homes).map(([id, warehouseId]) => [
+            id,
+            { warehouseId },
+          ]),
+        ),
+    } as any,
+    {
+      availableByProduct: async () => new Map(Object.entries(counters)),
+    } as any,
+  );
 
 const item = (productId: string, actualQuantity: number, state = "RAW") => ({
   id: `i-${productId}-${state}`,
@@ -626,11 +639,11 @@ describe("InventoryService.findOne por almacén", () => {
     prisma.productShelf = { findMany: jest.fn(async () => []) };
     prisma.user = { findMany: jest.fn(async () => []) };
     prisma.recipeIngredient = { findMany: jest.fn(async () => []) };
-    const { lines } = await serviceOf(prisma, {
-      lomo: "w-cong",
-      lubina: "w-cong4",
-      arroz: "w-general",
-    }).findOne("t1", "inv");
+    const { lines } = await serviceOf(
+      prisma,
+      { lomo: "w-cong", lubina: "w-cong4", arroz: "w-general" },
+      { lomo: 59 },
+    ).findOne("t1", "inv");
     return lines;
   }
   const inGeneral = ["lomo", "lubina", "arroz", "suelto"].map((productId) => ({
@@ -674,5 +687,17 @@ describe("InventoryService.findOne por almacén", () => {
       "Seco",
       null,
     ]);
+  });
+
+  it("trae lo que marca el contador de platos de cada artículo", async () => {
+    const lines = await detail(
+      { id: "w-cong", name: "Congelador 1", isDefault: false },
+      "DISTRIBUTE",
+      inGeneral,
+    );
+    const of = (id: string) =>
+      lines.find((l) => l.productId === id)!.counterPortions;
+    expect(of("lomo")).toBe(59);
+    expect(of("lubina")).toBeNull();
   });
 });

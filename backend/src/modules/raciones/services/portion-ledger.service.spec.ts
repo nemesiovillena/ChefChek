@@ -233,6 +233,51 @@ describe("PortionLedgerService", () => {
     });
   });
 
+  describe("availableByProduct", () => {
+    const productCounter = (over: object) => ({
+      tenantId: "t1",
+      active: true,
+      unlabeledPortions: 0,
+      ...over,
+    });
+    beforeEach(() => {
+      prisma.portionCounter.findMany = jest.fn(async ({ where }: any) =>
+        db.counters.filter(
+          (c) =>
+            c.tenantId === where.tenantId &&
+            c.active === where.active &&
+            where.productId.in.includes(c.productId),
+        ),
+      );
+      db.counters.push(
+        productCounter({
+          id: "c-lomo",
+          productId: "lomo",
+          unlabeledPortions: 5,
+        }),
+        productCounter({ id: "c-off", productId: "atun", active: false }),
+      );
+      db.labels.push({
+        id: "l-lomo",
+        portionCounterId: "c-lomo",
+        portionsRemaining: 54,
+        voidedAt: null,
+        retiredAt: null,
+        preparedAt: new Date(),
+      });
+    });
+
+    it("suma etiquetas y sin etiquetar, y deja fuera los inactivos", async () => {
+      const result = await ledger.availableByProduct("t1", ["lomo", "atun"]);
+      expect([...result]).toEqual([["lomo", 59]]);
+    });
+
+    it("no devuelve nada si el local no usa el contador", async () => {
+      jest.spyOn(ledger, "isEnabled").mockResolvedValue(false);
+      expect((await ledger.availableByProduct("t1", ["lomo"])).size).toBe(0);
+    });
+  });
+
   describe("ajustes y recuento", () => {
     it("un ajuste negativo gasta primero lo contado a mano y luego la etiqueta más antigua", async () => {
       db.counters.push(counter({ unlabeledPortions: 1 }));

@@ -55,6 +55,7 @@ const line = (
   productName: name,
   categoryName,
   here,
+  counterPortions: null,
   unit: "kilo",
   purchaseFormat: "",
   formatSize: 1,

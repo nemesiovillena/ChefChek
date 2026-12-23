@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import { PortionLedgerService } from "../raciones/services/portion-ledger.service";
 import {
   StorageWarehouse,
   StorageWarehouseService,
@@ -64,6 +65,7 @@ export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageWarehouseService,
+    private readonly portions: PortionLedgerService,
   ) {}
 
   async create(tenantId: string, userId: string, dto: CreateInventoryDto) {
@@ -140,8 +142,14 @@ export class InventoryService {
     if (!product) {
       throw new NotFoundException("Artículo no encontrado");
     }
-    const counting = await this.pieceCounting(tenantId, [product]);
-    return { pieces: counting.get(product.id) ?? null };
+    const [counting, counters] = await Promise.all([
+      this.pieceCounting(tenantId, [product]),
+      this.portions.availableByProduct(tenantId, [product.id]),
+    ]);
+    return {
+      pieces: counting.get(product.id) ?? null,
+      counterPortions: counters.get(product.id) ?? null,
+    };
   }
 
   /**
@@ -288,6 +296,12 @@ export class InventoryService {
     const pieces = open
       ? await this.pieceCounting(tenantId, products)
       : new Map<string, PieceCounting>();
+    const counters = open
+      ? await this.portions.availableByProduct(
+          tenantId,
+          products.map((p) => p.id),
+        )
+      : new Map<string, number>();
 
     // Balda de cada artículo en el almacén que se cuenta.
     const shelves = await this.prisma.productShelf.findMany({
@@ -383,6 +397,8 @@ export class InventoryService {
         wastePercentage: p.wastePercentage,
         // Contar por piezas ya porcionadas; null si el artículo va por unidades.
         pieces: pieces.get(p.id) ?? null,
+        // Lo que marca su contador de platos, sumando todos los sitios.
+        counterPortions: counters.get(p.id) ?? null,
         shelf: shelfOf.get(p.id) ?? null,
         counts,
       };
