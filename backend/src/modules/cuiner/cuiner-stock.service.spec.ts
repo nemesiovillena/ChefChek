@@ -9,6 +9,7 @@ const line = (id: string, over: Record<string, unknown> = {}) => ({
   idVentasCab: 100,
   linea: Number(id.replace(/\D/g, "")) || 0,
   fecha: new Date("2026-10-04T00:00:00.000Z"),
+  createdAt: new Date("2026-10-04T15:00:00.000Z"),
   tipo: "P",
   producto: "00002",
   unidades: 2,
@@ -27,6 +28,12 @@ function makePrisma(opts: {
   sellFirst?: string[];
   /** Stock positivo del agua en esos almacenes. */
   waterStocks?: { warehouseId: string; quantity: number }[];
+  /** Líneas de inventarios cerrados. */
+  counts?: Record<string, unknown>[];
+  /** Almacenes contados enteros. */
+  fullCounts?: { warehouseId: string; completedAt: Date }[];
+  /** Inventario a medio contar. */
+  openCount?: string;
 }) {
   const lines = opts.lines ?? [
     line("l1"), // hamburguesa ×2 → receta
@@ -42,7 +49,15 @@ function makePrisma(opts: {
       ),
       create: jest.fn(),
     },
+    inventory: {
+      findMany: jest.fn(async () => opts.fullCounts ?? []),
+      findFirst: jest.fn(async () =>
+        opts.openCount ? { name: opts.openCount } : null,
+      ),
+    },
+    inventoryItem: { findMany: jest.fn(async () => opts.counts ?? []) },
     cuinerConfig: {
+      update: jest.fn(async () => ({})),
       findUnique: jest.fn(async () => ({
         tenantId: "t1",
         warehouseId: opts.warehouseId === undefined ? "w1" : opts.warehouseId,
@@ -391,6 +406,105 @@ describe("CuinerStockService.apply (almacenes que venden primero)", () => {
     });
     await serviceWith(prisma).apply("t1");
     expect(waterMovements(prisma)).toEqual([["ENTRANCE", "w1", 2]]);
+  });
+});
+
+describe("CuinerStockService (recuentos)", () => {
+  const counted = (
+    productId: string,
+    at: string,
+    warehouseId = "w1",
+    actualQuantity = 5,
+  ) => ({
+    productId,
+    actualQuantity,
+    countedAt: new Date(at),
+    inventory: { warehouseId, completedAt: new Date(at) },
+  });
+
+  it("no resta lo vendido antes de contar el artículo, y sí lo demás", async () => {
+    const preview = await serviceWith(
+      makePrisma({ counts: [counted("carne", "2026-10-04T16:00:00Z")] }),
+    ).preview("t1");
+    expect(preview.consumption.map((c) => c.productId)).toEqual(["agua"]);
+    expect(preview.countedProducts).toBe(1);
+  });
+
+  it("resta lo vendido después del recuento el mismo día", async () => {
+    const preview = await serviceWith(
+      makePrisma({ counts: [counted("carne", "2026-10-04T09:00:00Z")] }),
+    ).preview("t1");
+    expect(preview.consumption.map((c) => c.productId)).toContain("carne");
+    expect(preview.countedProducts).toBe(0);
+  });
+
+  it("un ticket de un día anterior que llega tarde ya estaba contado", async () => {
+    const preview = await serviceWith(
+      makePrisma({
+        lines: [line("l1", { createdAt: new Date("2026-10-06T10:00:00Z") })],
+        counts: [counted("carne", "2026-10-05T09:00:00Z")],
+      }),
+    ).preview("t1");
+    expect(preview.consumption).toEqual([]);
+  });
+
+  it("cierra las líneas ya contadas sin mover stock", async () => {
+    const prisma = makePrisma({
+      lines: [line("l1")],
+      counts: [counted("carne", "2026-10-04T16:00:00Z")],
+    });
+    const result = await serviceWith(prisma).apply("t1");
+    expect(result).toMatchObject({ applied: 1, movements: 0 });
+    expect(prisma.stockMovement.create).not.toHaveBeenCalled();
+  });
+
+  it("sin sitio decidido, sale de donde se contó por última vez", async () => {
+    const prisma = makePrisma({
+      lines: [line("l1")],
+      counts: [
+        counted("carne", "2026-10-03T09:00:00Z", "w-congelador"),
+        counted("carne", "2026-10-03T10:00:00Z", "w1", 0),
+      ],
+    });
+    await serviceWith(prisma).apply("t1");
+    expect(prisma.stockMovement.create.mock.calls[0][0].data).toMatchObject({
+      warehouseId: "w-congelador",
+      quantity: 0.4,
+    });
+  });
+
+  it("contado el almacén entero, lo que ya estaba a 0 tampoco resta lo anterior", async () => {
+    const preview = await serviceWith(
+      makePrisma({
+        fullCounts: [
+          { warehouseId: "w1", completedAt: new Date("2026-10-04T16:00:00Z") },
+        ],
+      }),
+    ).preview("t1");
+    expect(preview.consumption).toEqual([]);
+  });
+
+  it("contar entero otro almacén no toca lo que no se guarda allí", async () => {
+    const preview = await serviceWith(
+      makePrisma({
+        fullCounts: [
+          {
+            warehouseId: "w-congelador",
+            completedAt: new Date("2026-10-04T16:00:00Z"),
+          },
+        ],
+      }),
+    ).preview("t1");
+    expect(preview.consumption.map((c) => c.productId)).toContain("carne");
+    expect(preview.countedProducts).toBe(0);
+  });
+
+  it("a medio contar no descuenta ventas", async () => {
+    const prisma = makePrisma({ openCount: "Inventario Congelador 1" });
+    await expect(serviceWith(prisma).apply("t1")).rejects.toThrow(
+      "Inventario Congelador 1",
+    );
+    expect(prisma.cuinerSaleLine.updateMany).not.toHaveBeenCalled();
   });
 });
 

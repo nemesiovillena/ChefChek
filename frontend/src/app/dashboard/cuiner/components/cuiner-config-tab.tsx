@@ -23,7 +23,7 @@ import {
 import { inputCls } from './cuiner-link-cell';
 
 /** Solo estos roles cambian la configuración del conector (modo real, token…). */
-const CONFIG_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
+export const CONFIG_ROLES = ['ADMIN', 'OWNER', 'SUPERADMIN'];
 
 const CENTROS = [
   { value: '02', label: '02 · Warynessy' },

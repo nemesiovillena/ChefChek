@@ -73,6 +73,7 @@ export class CuinerConfigService {
       almacen: dto.almacen,
       actUsuario: dto.actUsuario,
       warehouseId: dto.warehouseId,
+      autoApplySales: dto.autoApplySales,
     };
     const config = existing
       ? await this.prisma.cuinerConfig.update({ where: { tenantId }, data })

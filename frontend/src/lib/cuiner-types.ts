@@ -17,6 +17,7 @@ export interface CuinerConfig {
   almacen: string;
   actUsuario: string | null;
   warehouseId: string | null;
+  autoApplySales: boolean;
   hasConnectorToken: boolean;
   lastVentasCabId: number;
   lastSeenAt: string | null;
@@ -35,6 +36,7 @@ export interface UpdateCuinerConfigInput {
   almacen?: string;
   actUsuario?: string | null;
   warehouseId?: string | null;
+  autoApplySales?: boolean;
 }
 
 export interface CuinerCodeRef {
@@ -185,6 +187,12 @@ export interface CuinerSalesPreview {
   consumption: { productId: string; name: string; unit: string; formats: number }[];
   unmappedDishes: { tipo: CuinerDishTipo; producto: string; nombre: string; unidades: number }[];
   warnings: string[];
+  /** Artículos con ventas anteriores a su último recuento, que no se restan. */
+  countedProducts: number;
+  /** Inventario a medio contar: hasta cerrarlo no se descuentan ventas. */
+  openCount: string | null;
+  autoApplySales: boolean;
+  salesAppliedAt: string | null;
   dateFrom: string | null;
   dateTo: string | null;
 }

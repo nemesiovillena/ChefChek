@@ -383,23 +383,37 @@ export class InventoryService {
   /**
    * Cierra el inventario y aplica lo contado, todo en una transacción. El
    * cambio PENDING→COMPLETED se hace primero y condicionado, así que dos
-   * cierres simultáneos no aplican el recuento dos veces.
+   * cierres simultáneos no aplican el recuento dos veces. Con `zeroUncounted`,
+   * lo que figuraba en el almacén y nadie ha contado pasa a 0.
    */
-  async complete(tenantId: string, inventoryId: string) {
+  async complete(tenantId: string, inventoryId: string, zeroUncounted = false) {
     return this.prisma.$transaction(async (tx) => {
       const inventory = await tx.inventory.findFirst({
         where: { id: inventoryId, tenantId },
         include: {
           items: true,
           warehouse: { select: { id: true, name: true } },
+          entries: {
+            select: { productId: true, state: true, createdAt: true },
+          },
         },
       });
       if (!inventory) {
         throw new NotFoundException("Inventario no encontrado");
       }
+      if (zeroUncounted && inventory.mode === "DISTRIBUTE") {
+        throw new BadRequestException(
+          "Poner a 0 lo no contado solo vale en un inventario de ajuste",
+        );
+      }
+      const closedAt = new Date();
       const claimed = await tx.inventory.updateMany({
         where: { id: inventoryId, tenantId, status: "PENDING" },
-        data: { status: "COMPLETED", completedAt: new Date() },
+        data: {
+          status: "COMPLETED",
+          completedAt: closedAt,
+          fullCount: zeroUncounted,
+        },
       });
       if (claimed.count === 0) {
         throw new BadRequestException("Este inventario ya está cerrado");
@@ -409,11 +423,24 @@ export class InventoryService {
           "No hay ningún artículo contado en este inventario",
         );
       }
+      const uncounted = zeroUncounted
+        ? await this.addUncountedAsZero(tx, tenantId, inventory)
+        : [];
+      const items = [...inventory.items, ...uncounted];
+      // Hora del último recuento de cada línea; lo puesto a 0, la del cierre.
+      const countedAtOf = new Map<string, Date>();
+      for (const e of inventory.entries) {
+        const key = `${e.productId}:${e.state}`;
+        const last = countedAtOf.get(key);
+        if (!last || e.createdAt > last) {
+          countedAtOf.set(key, e.createdAt);
+        }
+      }
 
       const products = await tx.product.findMany({
         where: {
           tenantId,
-          id: { in: [...new Set(inventory.items.map((i) => i.productId))] },
+          id: { in: [...new Set(items.map((i) => i.productId))] },
         },
         select: {
           id: true,
@@ -444,7 +471,7 @@ export class InventoryService {
       let totalValue = 0;
       const sourceBelowZero: string[] = [];
       const cleanFromRaw: string[] = [];
-      for (const item of inventory.items) {
+      for (const item of items) {
         // Un artículo borrado después de contarlo se ajusta igual, sin valor.
         const product = productOf.get(item.productId);
         const state = product
@@ -472,6 +499,8 @@ export class InventoryService {
             difference: delta,
             unitCost,
             value,
+            countedAt:
+              countedAtOf.get(`${item.productId}:${item.state}`) ?? closedAt,
           },
         });
         if (delta === 0) {
@@ -582,6 +611,8 @@ export class InventoryService {
           mode: inventory.mode,
           counted: inventory.items.length,
           changed,
+          // Artículos sin contar que han pasado a 0.
+          zeroed: uncounted.length,
           totalValue,
           // Reparto: artículos con los que General se ha quedado en negativo
           // (se contó más de lo que figuraba). Se corrige con un inventario
@@ -593,6 +624,64 @@ export class InventoryService {
         },
       };
     });
+  }
+
+  /**
+   * Líneas a 0 para lo que figura en el almacén y nadie ha contado. Solo los
+   * artículos que salen en la pantalla de recuento.
+   */
+  private async addUncountedAsZero(
+    tx: any,
+    tenantId: string,
+    inventory: {
+      id: string;
+      warehouse: { id: string };
+      items: { productId: string; state: string }[];
+    },
+  ): Promise<
+    {
+      id: string;
+      productId: string;
+      state: string;
+      unit: string;
+      actualQuantity: number;
+    }[]
+  > {
+    const counted = new Set(
+      inventory.items.map((i) => `${i.productId}:${i.state}`),
+    );
+    const stocks = await tx.stock.findMany({
+      where: {
+        tenantId,
+        warehouseId: inventory.warehouse.id,
+        quantity: { not: 0 },
+        product: { tracksInventory: true, deletedAt: null },
+      },
+      select: {
+        productId: true,
+        state: true,
+        product: { select: { referenceUnit: true, purchaseFormat: true } },
+      },
+    });
+    const created = [];
+    for (const s of stocks) {
+      if (counted.has(`${s.productId}:${s.state}`)) {
+        continue;
+      }
+      created.push(
+        await tx.inventoryItem.create({
+          data: {
+            inventoryId: inventory.id,
+            productId: s.productId,
+            state: s.state,
+            unit: s.product.referenceUnit || s.product.purchaseFormat || "ud",
+            quantity: 0,
+            actualQuantity: 0,
+          },
+        }),
+      );
+    }
+    return created;
   }
 
   /** Fija o suma la cantidad de un artículo en un almacén; devuelve la nueva. */
