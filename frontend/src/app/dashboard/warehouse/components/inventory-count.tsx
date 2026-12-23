@@ -65,14 +65,23 @@ function groupLines(lines: InventoryLine[]) {
  * desde su móvil; sus recuentos se suman. Al cerrar se aplica todo de una vez
  * (ajuste o reparto desde General) y el valor queda fijo.
  */
-export default function InventoryCount({ inventoryId, onBack }: { inventoryId: string; onBack: () => void }) {
+export default function InventoryCount({
+  inventoryId,
+  startProductId = null,
+  onBack,
+}: {
+  inventoryId: string;
+  /** Artículo cuyo recuento se abre al entrar. */
+  startProductId?: string | null;
+  onBack: () => void;
+}) {
   const { inventory, isLoading, isError, refetch, complete, discard } = useInventory(inventoryId);
   const confirm = useConfirm();
   const addNotification = useNotification();
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [extra, setExtra] = useState<InventoryLine[]>([]);
-  const [countingId, setCountingId] = useState<string | null>(null);
+  const [countingId, setCountingId] = useState<string | null>(startProductId);
   const [scanning, setScanning] = useState(false);
   const [zeroUncounted, setZeroUncounted] = useState(false);
   const [showOthers, setShowOthers] = useState(false);

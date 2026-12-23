@@ -181,7 +181,7 @@ function ReviewCard({
           </Button>
         )}
         <Link
-          href={`/dashboard/articulos?productId=${item.productId}&tab=proveedor-stock`}
+          href={`/dashboard/articulos?productId=${item.productId}&tab=proveedor-stock&volver=${encodeURIComponent('/dashboard/warehouse?tab=revisar')}`}
           className={buttonVariants({ variant: 'outline' })}
         >
           Abrir ficha
