@@ -1071,6 +1071,9 @@ model StockMovement {
   // Estado del stock que mueve: RAW (sucio, como se compra) o CLEAN (limpio).
   state            String   @default("RAW")
   reason           String?
+  // Llegada de la mercancía de un albarán: al cerrar un inventario se suma lo
+  // que llegó después de contar.
+  arrivedAt        DateTime?
   createdAt        DateTime @default(now())
 
   product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -2982,6 +2985,8 @@ model Albaran {
   warehouseId         String? // Almacén seleccionado para la entrada de stock
   purchaseOrderId     String? // Pedido de compra que este albarán recibe (conciliación, módulo Compras)
   notes               String?
+  receivedAt          DateTime? // «Mercancía recibida»: desde ahí la cantidad está en stock. Null en los anteriores a esta regla
+  costsAppliedAt      DateTime? // Precios, ofertas y lotes ya aplicados al confirmar
   applyDiscountToCost Boolean       @default(true) // Al confirmar, el coste usa el neto del papel en las líneas con descuento; desmarcable por albarán
   createdBy           String?
   createdAt           DateTime      @default(now())
@@ -3045,6 +3050,11 @@ model AlbaranLine {
   // Almacén donde se guarda esta línea. Null = el de su artículo o categoría y,
   // si no tienen, el de la cabecera. Al confirmar se fija el que se usó.
   warehouseId         String?
+  // Lo que esta línea tiene metido en stock (unidad de referencia): al cambiar
+  // la línea solo se mueve la diferencia. Null = nada.
+  stockedProductId    String?
+  stockedWarehouseId  String?
+  stockedQuantity     Float?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 

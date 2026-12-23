@@ -85,6 +85,8 @@ export interface Albaran {
   /** Al confirmar, usar el neto del papel como coste en las líneas con descuento (por defecto, sí). */
   applyDiscountToCost?: boolean;
   status: AlbaranStatus;
+  /** Cuándo se marcó «Mercancía recibida». Null en los anteriores: su stock entra al confirmar. */
+  receivedAt?: string | null;
   warehouseId: string | null;
   warehouse: { id: string; name: string } | null;
   purchaseOrderId: string | null;

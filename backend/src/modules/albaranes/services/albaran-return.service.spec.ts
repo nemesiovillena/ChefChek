@@ -86,7 +86,10 @@ function setup(
   const modules = {
     isModuleEnabled: jest.fn(async () => state.sicted ?? true),
   };
-  const stock = { processAddedLine: jest.fn() };
+  const stock = {
+    syncReceivedStock: jest.fn(),
+    processAddedLine: jest.fn(),
+  };
   const service = new AlbaranReturnService(
     prisma,
     modules as any,

@@ -9,6 +9,18 @@ import { StorageWarehouseService } from "../../almacenes/storage-warehouse.servi
 import { LineStatus, LineMatchStatus, AlbaranStatus } from "@prisma/client";
 import { CostingConfigService } from "../../costing-config/costing-config.service";
 
+/** Consultas de bloqueo y recuentos que hace todo asiento de stock. */
+const withLedgerMocks = (tx: any) => {
+  tx.$queryRaw ??= jest.fn();
+  tx.inventoryItem ??= { findFirst: jest.fn().mockResolvedValue(null) };
+  tx.inventory ??= { findFirst: jest.fn().mockResolvedValue(null) };
+  tx.albaran ??= {};
+  tx.albaran.update ??= jest.fn();
+  tx.albaranLine ??= {};
+  tx.albaranLine.update ??= jest.fn();
+  return tx;
+};
+
 describe("AlbaranStockService", () => {
   let service: AlbaranStockService;
   let prisma: jest.Mocked<PrismaService>;
@@ -120,21 +132,27 @@ describe("AlbaranStockService", () => {
         stockMovement: {
           findFirst: jest.fn().mockResolvedValue({ id: "existing" }),
         },
-        albaran: { findFirst: jest.fn() },
+        albaran: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: mockAlbaranId, lines: [] }),
+        },
         product: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
         stock: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
         albaranLine: { update: jest.fn() },
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
       expect(mockTx.stockMovement.findFirst).toHaveBeenCalledWith({
         where: { reason: { contains: mockAlbaranId } },
       });
-      expect(mockTx.albaran.findFirst).not.toHaveBeenCalled();
+      expect(mockTx.product.findFirst).not.toHaveBeenCalled();
     });
 
     it("should handle albaran not found", async () => {
@@ -147,7 +165,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -189,7 +209,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -250,7 +272,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 5 },
       );
@@ -346,7 +370,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 11.59 },
       );
@@ -430,7 +456,9 @@ describe("AlbaranStockService", () => {
           update: jest.fn(),
         },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -510,7 +538,9 @@ describe("AlbaranStockService", () => {
           update: jest.fn(),
         },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       const upsertOffer = productSupplierOffersService.upsertOffer as jest.Mock;
       upsertOffer.mockResolvedValue({ id: "offer-1" });
 
@@ -588,7 +618,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -665,7 +697,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -741,7 +775,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
         productPriceHistory: { create: jest.fn() },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -820,7 +856,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
         productPriceHistory: { create: jest.fn() },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -901,7 +939,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -975,7 +1015,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -1042,7 +1084,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       // Toda compra confirmada pasa `promoteToPreferred: true` — es
       // ProductSupplierOffersService (mockeado aquí) quien decide isPreferred
       // internamente; el resultado siempre lo marca preferente.
@@ -1124,7 +1168,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -1208,7 +1254,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 5 },
       );
@@ -1272,7 +1320,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -1354,7 +1404,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 5 },
       );
@@ -1419,7 +1471,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 5 },
       );
@@ -1476,7 +1530,9 @@ describe("AlbaranStockService", () => {
         productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
 
       await service.processStockOnConfirmation(mockAlbaranId, mockTenantId);
 
@@ -1553,7 +1609,9 @@ describe("AlbaranStockService", () => {
         productPriceHistory: { create: jest.fn() },
       };
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -1620,7 +1678,9 @@ describe("AlbaranStockService", () => {
       };
       (mockTx.albaran as any).update = jest.fn();
 
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(mockTx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(mockTx)),
+      );
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true, purchasePrice: 5 },
       );
@@ -1812,6 +1872,7 @@ describe("AlbaranStockService", () => {
       ...overrides,
     });
 
+    const buildTxLedger = (product: any) => withLedgerMocks(buildTx(product));
     const buildTx = (product: any) => ({
       stockMovement: { create: jest.fn().mockResolvedValue({ id: "m-1" }) },
       product: {
@@ -1842,7 +1903,7 @@ describe("AlbaranStockService", () => {
         tracksInventory: false,
         unitSize: 1,
       };
-      const tx = buildTx(product);
+      const tx = buildTxLedger(product);
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -1883,7 +1944,7 @@ describe("AlbaranStockService", () => {
         tracksInventory: false,
         unitSize: 1,
       };
-      const tx = buildTx(product);
+      const tx = buildTxLedger(product);
       tx.albaranLine.findMany.mockResolvedValue([
         {
           quantity: 1,
@@ -1927,7 +1988,7 @@ describe("AlbaranStockService", () => {
         tracksInventory: true,
         unitSize: 1,
       };
-      const tx = buildTx(product);
+      const tx = buildTxLedger(product);
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -1968,7 +2029,7 @@ describe("AlbaranStockService", () => {
         referenceUnitSize: 0.5,
         unitSize: 0.5,
       };
-      const tx = buildTx(product);
+      const tx = buildTxLedger(product);
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -2009,7 +2070,7 @@ describe("AlbaranStockService", () => {
         referenceUnitSize: 1,
         unitSize: 24,
       };
-      const tx = buildTx(product);
+      const tx = buildTxLedger(product);
       (productSupplierOffersService.upsertOffer as jest.Mock).mockResolvedValue(
         { isPreferred: true },
       );
@@ -2075,7 +2136,9 @@ describe("AlbaranStockService", () => {
         albaranLine: { update: jest.fn() },
         productSupplierOffer: { findFirst: jest.fn() },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(tx));
+      (prisma.$transaction as jest.Mock).mockImplementation((fn) =>
+        fn(withLedgerMocks(tx)),
+      );
       resolveForLines.mockResolvedValue(
         new Map([
           ["salmon", { warehouseId: "w-cong", source: "CATEGORY" }],
@@ -2101,7 +2164,11 @@ describe("AlbaranStockService", () => {
         ]),
       ).toEqual(expected);
       // Solo se guarda lo que no estaba ya decidido en la línea o cabecera.
-      expect(tx.albaranLine.update.mock.calls).toEqual([
+      expect(
+        tx.albaranLine.update.mock.calls.filter(
+          ([{ data }]: any) => "warehouseId" in data,
+        ),
+      ).toEqual([
         [{ where: { id: "salmon" }, data: { warehouseId: "w-cong" } }],
       ]);
     });
@@ -2116,6 +2183,7 @@ describe("AlbaranStockService", () => {
       supplierId: "supplier-123",
       warehouseId: mockWarehouseId,
     };
+    const buildTxLedger = (ret: any) => withLedgerMocks(buildTx(ret));
     const buildTx = (ret: any) => ({
       productSupplierOffer: { findFirst: jest.fn().mockResolvedValue(null) },
       albaranReturn: {
@@ -2157,7 +2225,7 @@ describe("AlbaranStockService", () => {
     };
 
     it("la línea de devolución resta stock y lote de la original, sin tocar precios", async () => {
-      const tx = buildTx({
+      const tx = buildTxLedger({
         id: "r1",
         appliedLineId: "neg-1",
         creditNoteLineId: null,
@@ -2196,7 +2264,7 @@ describe("AlbaranStockService", () => {
     });
 
     it("con abono aparte la incidencia sigue abierta", async () => {
-      const tx = buildTx({
+      const tx = buildTxLedger({
         id: "r1",
         appliedLineId: "neg-1",
         creditNoteLineId: null,
@@ -2210,7 +2278,7 @@ describe("AlbaranStockService", () => {
     });
 
     it("la línea del abono que cubre la devolución no mueve stock y la da por abonada", async () => {
-      const tx = buildTx({
+      const tx = buildTxLedger({
         id: "r1",
         appliedLineId: "neg-0",
         creditNoteLineId: "neg-1",
@@ -2234,6 +2302,7 @@ describe("AlbaranStockService", () => {
   });
 
   describe("applyQuantityCorrection", () => {
+    const makeTxLedger = () => withLedgerMocks(makeTx());
     const makeTx = () => ({
       product: { findFirst: jest.fn() },
       lot: { findUnique: jest.fn(), update: jest.fn() },
@@ -2249,7 +2318,7 @@ describe("AlbaranStockService", () => {
     const line = { id: "line-1", matchedProductId: mockProductId, unit: "kg" };
 
     it("apunta solo la diferencia en movimiento, stock y lote", async () => {
-      const tx = makeTx();
+      const tx = makeTxLedger();
       tx.product.findFirst.mockResolvedValue({
         id: mockProductId,
         tracksInventory: true,
@@ -2284,7 +2353,7 @@ describe("AlbaranStockService", () => {
     });
 
     it("corrige en el almacén de la línea, no en el de la cabecera", async () => {
-      const tx = makeTx();
+      const tx = makeTxLedger();
       tx.product.findFirst.mockResolvedValue({
         id: mockProductId,
         tracksInventory: true,
@@ -2307,7 +2376,7 @@ describe("AlbaranStockService", () => {
     });
 
     it("no toca stock en artículos sin inventario", async () => {
-      const tx = makeTx();
+      const tx = makeTxLedger();
       tx.product.findFirst.mockResolvedValue({
         id: mockProductId,
         tracksInventory: false,

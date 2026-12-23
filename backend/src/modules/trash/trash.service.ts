@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
+import { AlbaranStockService } from "../albaranes/services/albaran-stock.service";
 import { TrashType } from "./dto/trash.dto";
 
 export interface TrashItem {
@@ -165,7 +166,10 @@ const DEPENDENTS: Record<TrashType, Dependent[]> = {
 export class TrashService {
   private readonly logger = new Logger(TrashService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly albaranStock: AlbaranStockService,
+  ) {}
 
   /** Lista los elementos en papelera de un tipo (deletedAt NOT NULL) para el tenant. */
   async listTrashed(
@@ -233,6 +237,10 @@ export class TrashService {
         throw new NotFoundException(
           `${meta.labelName} no encontrado en la papelera.`,
         );
+      }
+      // Al borrarlo salió del stock lo que ya se había recibido.
+      if (type === "albaran") {
+        await this.albaranStock.syncReceivedStock(id, tenantId);
       }
       return { id, restored: true };
     } catch (error) {

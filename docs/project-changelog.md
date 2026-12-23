@@ -18,6 +18,13 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-23: La mercancía entra en el almacén al recibirla
+
+- «Mercancía recibida» suma las cantidades al stock; la confirmación de oficina fija precios y lotes y mueve solo diferencias.
+- Lo recibido antes de contar un artículo no se suma de nuevo, y lo que llega a medio contar se conserva al cerrar el inventario.
+
+---
+
 ## 2026-12-23: Stock al día con las ventas de Cuiner
 
 - **Enlazar platos**: Cuiner → Platos → «Por enlazar» propone receta o artículo para cada plato, bebida o extra vendido. Sustituye al enlace rápido por marca.
