@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, Loader2, Printer, Save, X } from 'lucide-reac
 import { useNotification } from '@/components/notification-system';
 import { useAuth } from '@/contexts/auth.context';
 import { useRecipeOptions } from '@/hooks/use-recipes';
-import { fmtPortions } from '@/hooks/use-raciones';
+import { fmtLoadMoment, fmtPortions } from '@/hooks/use-raciones';
 import { foldAccents } from '@/lib/utils';
 import {
   useRecipePrepContext,
@@ -100,6 +100,8 @@ export default function NuevaEtiquetaPage() {
   const [quantity, setQuantity] = useState('');
   const [quantityUnit, setQuantityUnit] = useState('');
   const [portions, setPortions] = useState('');
+  // Si hay raciones sumadas hace poco sin etiqueta: ¿son las de esta etiqueta?
+  const [alreadyCounted, setAlreadyCounted] = useState<boolean | null>(null);
   // Primer intento de guardar: desde ahí cada campo que falta muestra su aviso
   const [saveAttempt, setSaveAttempt] = useState<'save' | 'print' | null>(null);
   const [notes, setNotes] = useState('');
@@ -161,6 +163,12 @@ export default function NuevaEtiquetaPage() {
   const portionCounter =
     (labelType === 'ELABORATED' ? recipeCtx.data?.portionCounter : productCtx.data?.portionCounter) ??
     null;
+  const recentLoad = portionCounter?.recentLoad ?? null;
+  // Las que ya estaban contadas no vuelven a sumar.
+  const addedPortions = Math.max(
+    0,
+    (num(portions) ?? 0) - (recentLoad && alreadyCounted ? recentLoad.quantity : 0),
+  );
   const effectiveConservation: ConservationValue = useMemo(() => {
     if (conservationTouched) return conservation;
     return ctxConservation ? conservationFromConfig(ctxConservation) : EMPTY_CONSERVATION;
@@ -179,11 +187,14 @@ export default function NuevaEtiquetaPage() {
    * Qué falta para guardar, todo a la vez y por campo. Tras el primer intento
    * se recalcula en cada render, así cada aviso desaparece al rellenar su campo.
    */
-  type FieldKey = 'portions' | 'responsible' | 'conservation' | 'shelfLife' | 'format';
+  type FieldKey = 'portions' | 'alreadyCounted' | 'responsible' | 'conservation' | 'shelfLife' | 'format';
   const missingFields = (print: boolean): Partial<Record<FieldKey, string>> => {
     const out: Partial<Record<FieldKey, string>> = {};
     if (portionCounter && !(num(portions) && num(portions)! > 0)) {
       out.portions = `${portionCounter.name} lleva contador: indica cuántas raciones salen de esta etiqueta.`;
+    }
+    if (recentLoad && alreadyCounted === null) {
+      out.alreadyCounted = 'Indica si son las mismas raciones, para no contarlas dos veces.';
     }
     if (!responsible.responsibleUserId && !responsible.responsibleName?.trim()) {
       out.responsible = 'Indica quién ha realizado la elaboración o manipulación.';
@@ -200,7 +211,7 @@ export default function NuevaEtiquetaPage() {
   };
   const fieldErrors = saveAttempt ? missingFields(saveAttempt === 'print') : {};
   const fieldErrorCount = Object.keys(fieldErrors).length;
-  const FIELD_ORDER: FieldKey[] = ['portions', 'responsible', 'conservation', 'shelfLife', 'format'];
+  const FIELD_ORDER: FieldKey[] = ['portions', 'alreadyCounted', 'responsible', 'conservation', 'shelfLife', 'format'];
 
   // «Guardar» solo registra la etiqueta; «Imprimir» la registra y la imprime
   // (imprimir necesita el id de la etiqueta guardada).
@@ -229,6 +240,7 @@ export default function NuevaEtiquetaPage() {
       quantity: num(quantity),
       quantityUnit: quantityUnit.trim() || undefined,
       portions: num(portions),
+      portionsAlreadyCounted: recentLoad ? (alreadyCounted ?? undefined) : undefined,
       notes: notes.trim() || undefined,
       freeze,
       responsibleUserId: responsible.responsibleUserId,
@@ -578,9 +590,12 @@ export default function NuevaEtiquetaPage() {
                   />
                   {portionCounter ? (
                     <span className="mt-1 block text-xs text-[var(--on-surface-variant)]">
-                      Obligatorio: suma al contador de platos. Ahora hay{' '}
+                      Obligatorio: cuenta en el contador de platos. Ahora hay{' '}
                       {fmtPortions(portionCounter.available)}
-                      {num(portions) ? ` → quedarán ${fmtPortions(portionCounter.available + num(portions)!)}` : ''}.
+                      {num(portions) && (!recentLoad || alreadyCounted !== null)
+                        ? ` → quedarán ${fmtPortions(portionCounter.available + addedPortions)}`
+                        : ''}
+                      .
                     </span>
                   ) : (
                     <span className="mt-1 block text-xs text-[var(--on-surface-variant)]">
@@ -592,6 +607,47 @@ export default function NuevaEtiquetaPage() {
                 </label>
               )}
             </div>
+
+            {recentLoad && (
+              <fieldset
+                id="etiqueta-campo-alreadyCounted"
+                aria-describedby={fieldErrors.alreadyCounted ? 'etiqueta-error-alreadyCounted' : undefined}
+                className="mt-3 rounded-lg border border-[var(--warning)] p-3"
+              >
+                <legend className="px-1 text-sm font-semibold text-[var(--on-surface)]">
+                  ¿Son las raciones que ya se sumaron?<span className="text-error"> *</span>
+                </legend>
+                <p className="text-sm text-[var(--on-surface-variant)]">
+                  {`En el contador hay ${fmtPortions(recentLoad.quantity)} sin etiqueta. Se cargaron ${fmtLoadMoment(recentLoad.at)}${recentLoad.userName ? ` (${recentLoad.userName})` : ''}.`}
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      [true, 'Sí, son las mismas', 'No se suman otra vez.'],
+                      [false, 'No, son otras', 'Se suman a las que hay.'],
+                    ] as const
+                  ).map(([value, title, hint]) => (
+                    <label
+                      key={title}
+                      className={`flex min-h-[44px] cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${alreadyCounted === value ? 'border-primary bg-[var(--surface-container-high)]' : 'border-[var(--outline-variant)]'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="alreadyCounted"
+                        checked={alreadyCounted === value}
+                        onChange={() => setAlreadyCounted(value)}
+                        className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+                      />
+                      <span>
+                        <span className="block font-medium text-[var(--on-surface)]">{title}</span>
+                        <span className="block text-[var(--on-surface-variant)]">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <FieldError id="etiqueta-error-alreadyCounted" message={fieldErrors.alreadyCounted} />
+              </fieldset>
+            )}
 
             <div className="mt-3" id="etiqueta-campo-responsible">
               <ResponsibleField

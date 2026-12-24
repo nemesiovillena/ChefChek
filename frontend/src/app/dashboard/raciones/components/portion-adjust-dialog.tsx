@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { useNotification } from '@/components/notification-system';
 import {
+  fmtLoadMoment,
   fmtPortions,
   useAdjustPortions,
   useRecountPortions,
@@ -46,13 +47,17 @@ export function PortionAdjustDialog({ counter, mode, onClose }: Props) {
   const [value, setValue] = useState(mode === 'recount' ? String(counter.available) : '');
   const [sign, setSign] = useState<1 | -1>(-1);
   const [reason, setReason] = useState('');
+  const [confirmedOther, setConfirmedOther] = useState(false);
   const pending = adjust.isPending || recount.isPending;
+
+  // Sumar a mano lo que una etiqueta reciente ya ha sumado lo cuenta dos veces.
+  const recentLabel = mode === 'adjust' && sign === 1 ? (counter.recentLabelLoad ?? null) : null;
 
   const amount = parseNum(value);
   const valid =
     mode === 'recount'
       ? amount !== null && amount >= 0
-      : amount !== null && amount > 0 && reason.trim().length >= 2;
+      : amount !== null && amount > 0 && reason.trim().length >= 2 && (!recentLabel || confirmedOther);
   const after =
     amount === null
       ? null
@@ -117,6 +122,29 @@ export function PortionAdjustDialog({ counter, mode, onClose }: Props) {
                   {s === -1 ? '− Restar' : '+ Sumar'}
                 </button>
               ))}
+            </div>
+          )}
+
+          {mode === 'adjust' && sign === 1 && !recentLabel && (
+            <p className="text-sm text-[var(--on-surface-variant)]">
+              Si vas a etiquetarlas, no las sumes aquí: la etiqueta ya las suma.
+            </p>
+          )}
+
+          {recentLabel && (
+            <div className="rounded-lg border border-[var(--warning)] p-3 text-sm">
+              <p className="text-[var(--on-surface)]">
+                {`Las etiquetas ya han sumado ${fmtPortions(recentLabel.quantity)} raciones (la última, ${fmtLoadMoment(recentLabel.at)}). Si son las mismas, no las sumes aquí.`}
+              </p>
+              <label className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={confirmedOther}
+                  onChange={(e) => setConfirmedOther(e.target.checked)}
+                  className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                />
+                Son otras raciones, sin etiqueta
+              </label>
             </div>
           )}
 
