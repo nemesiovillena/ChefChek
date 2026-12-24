@@ -73,11 +73,11 @@ function RacionesSettingsForm({ saved }: { saved: PortionSettings }) {
   const [hours, setHours] = useState(String(saved.doubleLoadHours));
   const hoursNum = Number(hours);
   const hoursValid = Number.isInteger(hoursNum) && hoursNum >= 1 && hoursNum <= 72;
-  const dirty = source !== saved.loadSource || (source === 'BOTH' && hoursNum !== saved.doubleLoadHours);
+  const dirty = source !== saved.loadSource || (source !== 'TPV' && hoursNum !== saved.doubleLoadHours);
 
   const save = () =>
     update.mutate(
-      { loadSource: source, ...(source === 'BOTH' && hoursValid ? { doubleLoadHours: hoursNum } : {}) },
+      { loadSource: source, ...(source !== 'TPV' && hoursValid ? { doubleLoadHours: hoursNum } : {}) },
       {
         onSuccess: () => notify({ type: 'success', title: 'Guardado', message: 'Contador de platos actualizado.' }),
         onError: (err) => notify({ type: 'error', title: 'No se pudo guardar', message: (err as Error).message }),
@@ -116,9 +116,9 @@ function RacionesSettingsForm({ saved }: { saved: PortionSettings }) {
           );
         })}
       </ul>
-      {source === 'BOTH' && (
+      {source !== 'TPV' && (
         <label className="block text-sm">
-          <span className="text-[var(--on-surface)]">Avisar de posible carga doble si ChefChek y el TPV cargan el mismo plato en menos de</span>
+          <span className="text-[var(--on-surface)]">Avisar de posible carga doble si el mismo plato se carga dos veces en menos de</span>
           <span className="mt-1 flex items-center gap-2">
             <input
               inputMode="numeric"

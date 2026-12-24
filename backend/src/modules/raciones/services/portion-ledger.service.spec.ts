@@ -99,9 +99,22 @@ function makeDb() {
         return data;
       }),
       findMany: jest.fn(async ({ where }: any) =>
-        db.movements.filter((m) =>
-          where.cuinerSaleLineId?.in.includes(m.cuinerSaleLineId),
-        ),
+        where.cuinerSaleLineId
+          ? db.movements.filter((m) =>
+              where.cuinerSaleLineId.in.includes(m.cuinerSaleLineId),
+            )
+          : db.movements
+              .filter(
+                (m) =>
+                  m.counterId === where.counterId &&
+                  m.foodLabelId === where.foodLabelId &&
+                  m.shortfall === where.shortfall &&
+                  where.type.in.includes(m.type) &&
+                  (m.createdAt ?? new Date()) >= where.createdAt.gte &&
+                  (m.quantity > 0 || m.reason === where.OR[1].reason),
+              )
+              .map((m) => ({ createdAt: new Date(), ...m }))
+              .reverse(),
       ),
       findFirst: jest.fn(async ({ where }: any) => {
         const types = where.type?.in ?? [where.type];
@@ -557,6 +570,74 @@ describe("PortionLedgerService", () => {
         (c: any[]) => c[1].title,
       );
       expect(titles).toContain("¿Carga doble? Solomillo");
+    });
+
+    describe("raciones sumadas sin etiqueta y etiquetadas después", () => {
+      const actor = { id: "u1", name: "Cocina" };
+      const emit = (id: string, portions: number, already?: boolean) => {
+        const l = label(id, 9, portions);
+        db.labels.push(l);
+        return ledger.recordLabelIn(T, l, actor, already);
+      };
+      const pushed = () => db.pushes.reduce((s, p) => s + p.quantity, 0);
+      const titles = () =>
+        notifications.createNotification.mock.calls.map(
+          (c: any[]) => c[1].title,
+        );
+
+      beforeEach(async () => {
+        await ledger.adjust(T, "pc1", 18, "Recién limpiados", actor);
+      });
+
+      it("el formulario sabe cuántas hay cargadas sin etiqueta", async () => {
+        const summary = await ledger.counterSummary(T, { productId: "p1" });
+        expect(summary).toMatchObject({
+          available: 23,
+          recentLoad: { quantity: 18, userName: "Cocina" },
+        });
+      });
+
+      it("una carga fuera de la ventana no cuenta como reciente", async () => {
+        db.movements[0].createdAt = new Date(Date.now() - 13 * 3_600_000);
+        const summary = await ledger.counterSummary(T, { productId: "p1" });
+        expect(summary?.recentLoad).toBeNull();
+      });
+
+      it("si son las mismas no suman otra vez, ni en ChefChek ni en Cuiner", async () => {
+        await emit("l1", 18, true);
+        expect(await ledger.available(prisma, "pc1")).toBe(23);
+        expect(db.counters[0].unlabeledPortions).toBe(5);
+        expect(pushed()).toBe(18);
+        expect(titles()).toEqual([]);
+      });
+
+      it("si la etiqueta lleva más, solo suma la diferencia", async () => {
+        await emit("l1", 20, true);
+        expect(await ledger.available(prisma, "pc1")).toBe(25);
+        expect(pushed()).toBe(20);
+      });
+
+      it("repartidas en dos etiquetas, la segunda solo toma lo que falta", async () => {
+        await emit("l1", 10, true);
+        await emit("l2", 10, true);
+        expect(await ledger.available(prisma, "pc1")).toBe(25);
+        expect(db.counters[0].unlabeledPortions).toBe(5);
+        const summary = await ledger.counterSummary(T, { productId: "p1" });
+        expect(summary?.recentLoad).toBeNull();
+      });
+
+      it("si son otras, suman y no avisa", async () => {
+        await emit("l1", 18, false);
+        expect(await ledger.available(prisma, "pc1")).toBe(41);
+        expect(pushed()).toBe(36);
+        expect(titles()).toEqual([]);
+      });
+
+      it("sin respuesta suman, pero avisa de una posible carga doble", async () => {
+        await emit("l1", 18);
+        expect(await ledger.available(prisma, "pc1")).toBe(41);
+        expect(titles()).toEqual(["¿Carga doble? Solomillo"]);
+      });
     });
 
     it("con enlace en vivo, lo cobrado no vuelve a descontar", async () => {
