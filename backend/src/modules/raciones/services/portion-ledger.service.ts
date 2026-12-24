@@ -48,12 +48,39 @@ function madridDay(d: Date): string {
   }).format(d);
 }
 
+/** Hora "HH:mm" de un instante en hora de Madrid. */
+function madridTime(d: Date): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
 /** Cargas hechas en ChefChek (para detectar una posible carga doble). */
 const CHEFCHEK_LOAD_TYPES: PortionMovementType[] = [
   PortionMovementType.LABEL_IN,
   PortionMovementType.RECOUNT,
   PortionMovementType.ADJUST,
 ];
+
+/** Entradas sin etiqueta: la misma tanda puede etiquetarse después. */
+const UNLABELED_LOAD_TYPES: PortionMovementType[] = [
+  PortionMovementType.ADJUST,
+  PortionMovementType.RECOUNT,
+  PortionMovementType.CUINER_LOAD,
+];
+
+/** Raciones ya contadas sin etiqueta que pasan a la etiqueta recién emitida. */
+export const MOVED_TO_LABEL_REASON =
+  "Ya estaban contadas sin etiqueta: pasan a la etiqueta";
+
+/** Raciones cargadas hace poco que podrían contarse por segunda vez. */
+export interface RecentPortionLoad {
+  quantity: number;
+  at: Date;
+  userName: string | null;
+}
 
 /** Cambios hechos en ChefChek: con el enlace en vivo se llevan a Cuiner. */
 const CHEFCHEK_ORIGIN = new Set<PortionMovementType>([
@@ -176,7 +203,12 @@ export class PortionLedgerService {
   async counterSummary(
     tenantId: string,
     target: { recipeId?: string | null; productId?: string | null },
-  ): Promise<{ id: string; name: string; available: number } | null> {
+  ): Promise<{
+    id: string;
+    name: string;
+    available: number;
+    recentLoad: RecentPortionLoad | null;
+  } | null> {
     if (!target.recipeId && !target.productId) {
       return null;
     }
@@ -202,10 +234,63 @@ export class PortionLedgerService {
     return {
       ...counter,
       available: await this.available(this.prisma, counter.id),
+      recentLoad: await this.recentUnlabeledLoad(
+        this.prisma,
+        tenantId,
+        counter.id,
+      ),
     };
   }
 
-  /** Registra la entrada de una etiqueta recién emitida (ya con sus raciones). */
+  /**
+   * Raciones que entraron sin etiqueta (a mano o en el TPV) dentro de la
+   * ventana de carga doble y que aún siguen sin etiqueta. null = ninguna.
+   */
+  private async recentUnlabeledLoad(
+    client: Tx | PrismaService,
+    tenantId: string,
+    counterId: string,
+  ): Promise<RecentPortionLoad | null> {
+    const { doubleLoadHours } = await this.settings.get(tenantId, client);
+    const [counter, movements] = await Promise.all([
+      client.portionCounter.findUniqueOrThrow({
+        where: { id: counterId },
+        select: { unlabeledPortions: true },
+      }),
+      client.portionMovement.findMany({
+        where: {
+          tenantId,
+          counterId,
+          foodLabelId: null,
+          shortfall: false,
+          type: { in: UNLABELED_LOAD_TYPES },
+          createdAt: {
+            gte: new Date(Date.now() - doubleLoadHours * 3_600_000),
+          },
+          OR: [{ quantity: { gt: 0 } }, { reason: MOVED_TO_LABEL_REASON }],
+        },
+        orderBy: { createdAt: "desc" },
+        select: { quantity: true, createdAt: true, userName: true },
+      }),
+    ]);
+    const latest = movements.find((m) => m.quantity > 0);
+    const quantity = roundPortions(
+      Math.min(
+        counter.unlabeledPortions,
+        movements.reduce((sum, m) => sum + m.quantity, 0),
+      ),
+    );
+    return latest && quantity > 0
+      ? { quantity, at: latest.createdAt, userName: latest.userName }
+      : null;
+  }
+
+  /**
+   * Registra la entrada de una etiqueta recién emitida (ya con sus raciones).
+   * `alreadyCounted`: son raciones que ya se sumaron sin etiqueta. Pasan a la
+   * etiqueta y solo cuenta lo que exceda. Sin respuesta (undefined) se suman
+   * todas y, si había una carga reciente, se avisa de una posible carga doble.
+   */
   async recordLabelIn(
     tenantId: string,
     label: {
@@ -214,17 +299,80 @@ export class PortionLedgerService {
       portionsRemaining: number | null;
     },
     actor: PortionActor,
+    alreadyCounted?: boolean,
   ) {
-    if (!label.portionCounterId || !label.portionsRemaining) {
+    const { portionCounterId: counterId, portionsRemaining: portions } = label;
+    if (!counterId || !portions) {
       return;
     }
-    await this.movement(this.prisma, tenantId, label.portionCounterId, {
-      type: PortionMovementType.LABEL_IN,
-      foodLabelId: label.id,
-      quantity: label.portionsRemaining,
-      actor,
+    const unanswered = await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, tenantId);
+      const load =
+        alreadyCounted === false
+          ? null
+          : await this.recentUnlabeledLoad(tx, tenantId, counterId);
+      const moved =
+        alreadyCounted && load ? Math.min(portions, load.quantity) : 0;
+      if (moved > 0) {
+        await tx.portionCounter.update({
+          where: { id: counterId },
+          data: { unlabeledPortions: { decrement: moved } },
+        });
+        await this.movement(tx, tenantId, counterId, {
+          type: PortionMovementType.ADJUST,
+          quantity: -moved,
+          reason: MOVED_TO_LABEL_REASON,
+          actor,
+          cuinerQuantity: 0,
+        });
+      }
+      await this.movement(tx, tenantId, counterId, {
+        type: PortionMovementType.LABEL_IN,
+        foodLabelId: label.id,
+        quantity: portions,
+        actor,
+        // Lo que ya estaba contado también está ya en Cuiner.
+        cuinerQuantity: portions - moved,
+        // Quien etiqueta ya ha respondido, o se avisa aquí debajo.
+        skipDoubleLoadCheck: true,
+      });
+      return alreadyCounted === undefined ? load : null;
     });
-    await this.refreshAlerts(tenantId, [label.portionCounterId]);
+    if (unanswered) {
+      await this.notifyLabelDoubleLoad(
+        tenantId,
+        counterId,
+        portions,
+        unanswered,
+      );
+    }
+    await this.refreshAlerts(tenantId, [counterId]);
+  }
+
+  private async notifyLabelDoubleLoad(
+    tenantId: string,
+    counterId: string,
+    portions: number,
+    load: RecentPortionLoad,
+  ) {
+    try {
+      const counter = await this.prisma.portionCounter.findUniqueOrThrow({
+        where: { id: counterId },
+        select: { name: true },
+      });
+      await this.notifications.createNotification(tenantId, {
+        type: "PORTIONS_DOUBLE_LOAD",
+        title: `¿Carga doble? ${counter.name}`,
+        message: `La etiqueta ha sumado +${portions} y a las ${madridTime(load.at)} ya se habían cargado +${load.quantity} sin etiqueta${load.userName ? ` (${load.userName})` : ""}. Si son las mismas, haz un recuento.`,
+        severity: "HIGH",
+        entityType: "portion-counter",
+        entityId: counterId,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Aviso de carga doble no enviado (${counterId}): ${(err as Error).message}`,
+      );
+    }
   }
 
   /**
@@ -692,19 +840,13 @@ export class PortionLedgerService {
         where: { id: counterId },
         select: { name: true },
       });
-      const hhmm = (d: Date) =>
-        new Intl.DateTimeFormat("es-ES", {
-          timeZone: "Europe/Madrid",
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(d);
       const otherWho = other.userName ?? other.reason ?? "";
       const here = side === "TPV" ? "Cuiner" : "ChefChek";
       const there = side === "TPV" ? "ChefChek" : "Cuiner";
       await this.notifications.createNotification(tenantId, {
         type: "PORTIONS_DOUBLE_LOAD",
         title: `¿Carga doble? ${counter.name}`,
-        message: `Se han cargado +${roundPortions(quantity)} en ${here} ahora y +${other.quantity} en ${there} a las ${hhmm(other.createdAt)}${otherWho ? ` (${otherWho})` : ""}. Si es la misma mercancía, haz un recuento.`,
+        message: `Se han cargado +${roundPortions(quantity)} en ${here} ahora y +${other.quantity} en ${there} a las ${madridTime(other.createdAt)}${otherWho ? ` (${otherWho})` : ""}. Si es la misma mercancía, haz un recuento.`,
         severity: "HIGH",
         entityType: "portion-counter",
         entityId: counterId,
@@ -967,9 +1109,13 @@ export class PortionLedgerService {
       shortfall?: boolean;
       reason?: string;
       actor?: PortionActor;
+      /** Lo que hay que llevar a Cuiner si no es `quantity`. */
+      cuinerQuantity?: number;
+      skipDoubleLoadCheck?: boolean;
     },
   ) {
     const quantity = roundPortions(data.quantity);
+    const cuinerQuantity = roundPortions(data.cuinerQuantity ?? quantity);
     const created = await tx.portionMovement.create({
       data: {
         tenantId,
@@ -986,8 +1132,19 @@ export class PortionLedgerService {
       },
     });
     // Un faltante no cambia lo disponible: no hay nada que llevar a Cuiner.
-    if (!data.shortfall && quantity !== 0 && CHEFCHEK_ORIGIN.has(data.type)) {
-      await this.queueCuinerPush(tx, tenantId, counterId, quantity, data.type);
+    if (
+      !data.shortfall &&
+      cuinerQuantity !== 0 &&
+      CHEFCHEK_ORIGIN.has(data.type)
+    ) {
+      await this.queueCuinerPush(
+        tx,
+        tenantId,
+        counterId,
+        cuinerQuantity,
+        data.type,
+        data.skipDoubleLoadCheck,
+      );
     }
     return created;
   }
@@ -1004,6 +1161,7 @@ export class PortionLedgerService {
     counterId: string,
     quantity: number,
     type: PortionMovementType,
+    skipDoubleLoadCheck = false,
   ) {
     if ((await this.loadSourceOf(tx, tenantId, counterId)) !== "BOTH") {
       return;
@@ -1011,7 +1169,11 @@ export class PortionLedgerService {
     await tx.portionCuinerPush.create({
       data: { tenantId, counterId, quantity, reason: type },
     });
-    if (quantity > 0 && CHEFCHEK_LOAD_TYPES.includes(type)) {
+    if (
+      !skipDoubleLoadCheck &&
+      quantity > 0 &&
+      CHEFCHEK_LOAD_TYPES.includes(type)
+    ) {
       // Fuera de la transacción: el aviso no debe bloquear la etiqueta.
       setImmediate(
         () =>

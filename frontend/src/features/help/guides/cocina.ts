@@ -70,8 +70,18 @@ export const COCINA_GUIDES: HelpGuide[] = [
         title: 'Cómo se mueve el número',
         items: [
           'Sube al etiquetar, con las raciones que pongas en la etiqueta.',
-          'Baja con las ventas de Cuiner de los platos enlazados al contador.',
+          'Baja con los platos de Cuiner enlazados: al pedirlos si el plato tiene contador en Cuiner, o al llegar la venta cobrada si no lo tiene.',
+          'Lo que sale de cocina sin pasar por el TPV no se resta solo: apúntalo con **Ajustar ±** o haz un **Recuento**.',
           'También puedes corregirlo a mano: **Recuento** pone la cantidad que hay y **Ajustar ±** suma o resta.',
+        ],
+      },
+      {
+        title: 'No contar dos veces la misma tanda',
+        items: [
+          'Si vas a etiquetar la tanda, no la sumes antes con **Ajustar ±**: la etiqueta ya la suma.',
+          'Si ya la sumaste a mano o en el TPV, al etiquetar ChefChek pregunta **¿Son las raciones que ya se sumaron?** Con **Sí, son las mismas** no se suman otra vez.',
+          'Si la etiqueta es reciente y sumas con **Ajustar ±**, tienes que marcar **Son otras raciones, sin etiqueta**.',
+          'Se tiene en cuenta lo cargado en las últimas 12 horas. Lo cambias en Configuración → Contador de platos.',
         ],
       },
       {
@@ -90,6 +100,7 @@ export const COCINA_GUIDES: HelpGuide[] = [
       {
         title: 'Si no cuadra',
         items: [
+          'Cuenta lo que hay y usa **Recuento**. Si cargas en ChefChek y en el TPV, el cambio pasa también a Cuiner.',
           '**Vendido sin raciones** muestra lo que se vendió de más. Suele ser una etiqueta sin raciones o un recuento pendiente.',
           'Si hay etiquetas caducadas con raciones, ChefChek pregunta si siguen disponibles o se han tirado.',
         ],
