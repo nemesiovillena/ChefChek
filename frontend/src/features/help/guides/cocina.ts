@@ -73,6 +73,7 @@ export const COCINA_GUIDES: HelpGuide[] = [
           'Baja con los platos de Cuiner enlazados: al pedirlos si el plato tiene contador en Cuiner, o al llegar la venta cobrada si no lo tiene.',
           'A veces el TPV apunta dos veces el mismo plato. Cuando llega el ticket cobrado, ChefChek compara lo pedido en la mesa con lo cobrado y devuelve lo que sobra, también en Cuiner. En el historial sale como «Pedido repetido en el TPV».',
           'Lo que sale de cocina sin pasar por el TPV no se resta solo: apúntalo con **Ajustar ±** o haz un **Recuento**. Los menús concertados tampoco restan, porque el ticket no dice qué platos llevan.',
+          'Baja también al marcar una etiqueta como **Consumida** o **Desechada**, o al anularla: se restan las raciones que le queden, no las ya vendidas. En el historial, las dos primeras salen como «Etiqueta retirada».',
           'También puedes corregirlo a mano: **Recuento** pone la cantidad que hay y **Ajustar ±** suma o resta.',
         ],
       },
