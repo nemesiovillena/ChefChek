@@ -37,7 +37,7 @@ export const HERRAMIENTAS_GUIDES: HelpGuide[] = [
       {
         title: '¿Receta o artículo?',
         items: [
-          'Un plato, un cóctel o cualquier compuesto va con su **receta**: cada venta gasta sus ingredientes.',
+          'Un plato, un cóctel o cualquier compuesto va con su **receta**: cada venta gasta sus ingredientes, o lo que ya contaste hecho en el inventario.',
           'Una botella o un refresco enteros van con su **artículo**, 1 unidad por venta.',
           'Una copa, un chupito o una caña van con el artículo y su medida en centilitros. La ficha necesita los **Litros por unidad**.',
           'Las notas como «sin salsa» van en **No descontar**.',
@@ -49,6 +49,7 @@ export const HERRAMIENTAS_GUIDES: HelpGuide[] = [
           'En **Ventas**, marca **Descontar las ventas automáticamente**. Se hace cada día a las 5:30 y a las 18:30.',
           'Con **Aplicar ventas** se descuentan en ese momento.',
           'Lo vendido antes del último recuento de un artículo no se resta, porque ya faltaba al contar.',
+          'Si contaste un plato ya hecho, sus ventas gastan primero esas raciones. Lo ves en **Sale de lo ya hecho**. Vale también para salsas y fondos que van dentro de otros platos.',
           'Cada venta sale del almacén donde se guarda el artículo. El almacén que se elige en **Conector y envíos** es solo para los que no tienen sitio asignado.',
           'Si enlazas un plato más tarde, sus ventas en espera se descuentan en la siguiente pasada.',
         ],

@@ -135,8 +135,18 @@ export default function InventoryCount({
     (r) => (!term || foldAccents(r.recipeName).includes(term)) && (!open || !onlyPending || r.counted === null),
   );
   const recipesText = countedRecipes === 1 ? '1 plato elaborado' : `${countedRecipes} platos elaborados`;
-  const zeroing = zeroUncounted && uncounted > 0 && inventory.countedCount > 0;
-  const uncountedText = uncounted === 1 ? '1 artículo sin contar' : `${uncounted} artículos sin contar`;
+  const uncountedRecipes = distribute ? 0 : (recipes ?? []).filter((r) => r.counted === null).length;
+  const canZero = inventory.countedCount > 0 && uncounted + uncountedRecipes > 0;
+  const zeroing = zeroUncounted && canZero;
+  const uncountedText = [
+    uncounted > 0 ? `${uncounted} ${uncounted === 1 ? 'artículo' : 'artículos'}` : null,
+    uncountedRecipes > 0
+      ? `${uncountedRecipes} ${uncountedRecipes === 1 ? 'plato elaborado' : 'platos elaborados'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' y ')
+    .concat(' sin contar');
 
   /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
   const countProduct = async (p: ComboboxProduct) => {
@@ -163,7 +173,7 @@ export default function InventoryCount({
         ? 'No has contado ningún artículo: su stock no cambia.'
         : distribute
           ? `Lo contado de ${articles} se traspasa desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
-          : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${articles}, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`;
+          : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${articles}, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted + uncountedRecipes === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`;
     const recipesNote =
       countedRecipes > 0 ? `${recipesText} ${countedRecipes === 1 ? 'suma' : 'suman'} su valor al inventario.` : '';
     const ok = await confirm({
@@ -254,7 +264,7 @@ export default function InventoryCount({
             {countedRecipes > 0 && <p className="text-xs text-[var(--on-surface-variant)]">y {recipesText}</p>}
           </div>
         </div>
-        {open && uncounted > 0 && inventory.countedCount > 0 && (
+        {open && canZero && (
           <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
             <input
               type="checkbox"

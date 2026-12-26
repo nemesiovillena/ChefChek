@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/common/services/prisma.service";
 import { InventoryService } from "../../src/modules/almacenes/inventory.service";
+import { CuinerStockService } from "../../src/modules/cuiner/cuiner-stock.service";
 import { InventoryRecipesService } from "../../src/modules/almacenes/inventory-recipes.service";
 
 /** Platos elaborados en el inventario, contra Postgres real. */
@@ -150,6 +151,101 @@ describe("E2E - Platos elaborados en el inventario", () => {
     expect(
       (await inventories.findOne(tenantId, inventory.id)).countedValue,
     ).toBe(6);
+  });
+
+  it("las ventas gastan primero lo contado hecho y luego ingredientes", async () => {
+    const sales = moduleRef.get(CuinerStockService, { strict: false });
+    await prisma.cuinerConfig.create({
+      data: { tenantId, centro: "02" } as any,
+    });
+    const supplier = await prisma.supplier.create({
+      data: { tenantId, name: "Carnes" } as any,
+    });
+    const meat = await prisma.product.create({
+      data: {
+        tenantId,
+        supplierId: supplier.id,
+        name: "Cordero",
+        purchaseFormat: "Kilo",
+        purchasePrice: 10,
+        referenceUnit: "kilo",
+        unitSize: 1,
+        netPrice: 10,
+      } as any,
+    });
+    const dish = await prisma.recipe.create({
+      data: {
+        tenantId,
+        name: "Cordero asado",
+        portions: 1,
+        portionSize: 500,
+        totalCost: 5,
+        ingredients: {
+          create: { productId: meat.id, quantity: 0.5, unit: "kg" },
+        } as any,
+      },
+    });
+    await prisma.cuinerDishMap.create({
+      data: { tenantId, tipo: "P", producto: "1", recipeId: dish.id } as any,
+    });
+    const open = await prisma.inventory.findFirstOrThrow({
+      where: { tenantId, warehouseId: fridge, status: "PENDING" },
+    });
+    await add(open.id, dish.id, { portions: 3 });
+    await prisma.inventoryItem.create({
+      data: {
+        inventoryId: open.id,
+        productId: meat.id,
+        quantity: 10,
+        actualQuantity: 10,
+        unit: "kilo",
+        countedAt: new Date(),
+      } as any,
+    });
+    await inventories.complete(tenantId, open.id);
+
+    const sell = (ticket: number, unidades: number) =>
+      prisma.cuinerSaleLine.create({
+        data: {
+          tenantId,
+          idVentasCab: ticket,
+          linea: 1,
+          fecha: new Date(Date.now() + 86_400_000),
+          tipo: "P",
+          producto: "1",
+          unidades,
+        },
+      });
+    const stock = async () =>
+      (
+        await prisma.stock.findFirstOrThrow({
+          where: { tenantId, productId: meat.id, warehouseId: fridge },
+        })
+      ).quantity;
+
+    await sell(1, 2);
+    expect(await sales.apply(tenantId)).toMatchObject({
+      applied: 1,
+      movements: 0,
+    });
+    expect(await stock()).toBe(10);
+    // Quedaba 1 hecha: de las 3 siguientes, 2 gastan medio kilo cada una.
+    await sell(2, 3);
+    const preview = await sales.preview(tenantId);
+    expect(preview.madeDishes).toEqual([
+      { recipeId: dish.id, name: "Cordero asado", portions: 1 },
+    ]);
+    await sales.apply(tenantId);
+    expect(await stock()).toBe(9);
+  });
+
+  it("un inventario abierto con solo elaborados detiene las ventas", async () => {
+    const sales = moduleRef.get(CuinerStockService, { strict: false });
+    const open = await prisma.inventory.findFirstOrThrow({
+      where: { tenantId, warehouseId: freezer, status: "PENDING" },
+    });
+    await add(open.id, jarrete, { portions: 1 });
+    await expect(sales.apply(tenantId)).rejects.toThrow("mientras se cuenta");
   });
 
   it("no toca inventarios ni recetas de otro restaurante", async () => {

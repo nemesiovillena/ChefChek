@@ -10,6 +10,13 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-27: Las ventas gastan primero lo ya hecho
+
+- Al descontar ventas de Cuiner, las raciones contadas como elaboradas en el último inventario se gastan antes que los ingredientes, también dentro de otros platos. Cuiner → Ventas lo muestra en «Sale de lo ya hecho».
+- Un inventario abierto con solo platos elaborados también detiene el descuento.
+
+---
+
 ## 2026-12-23: Ayuda por módulo
 
 - **Herramientas → Ayuda**: una guía por módulo, con buscador. Solo salen las de los módulos activos que la persona puede abrir (la misma regla que el menú, `use-visible-nav.ts`).

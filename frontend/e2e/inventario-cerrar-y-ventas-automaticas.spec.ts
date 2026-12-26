@@ -81,6 +81,18 @@ async function mock(page: Page, openCount: string | null = null) {
         countedCount: 1,
         countedValue: 80,
         lines: [line("carne", "Carne", 8), line("lomo", "Lomo", null)],
+        recipes: [
+          {
+            recipeId: "jarrete",
+            recipeName: "Jarrete de cordero",
+            portionGrams: 450,
+            unitCost: 9,
+            counted: null,
+            value: null,
+            entries: [],
+          },
+        ],
+        countedRecipes: 0,
       });
     if (path.endsWith("/sales/preview"))
       return ok({
@@ -93,6 +105,9 @@ async function mock(page: Page, openCount: string | null = null) {
         unmappedDishes: [],
         warnings: [],
         countedProducts: 2,
+        madeDishes: [
+          { recipeId: "jarrete", name: "Jarrete de cordero", portions: 40 },
+        ],
         openCount,
         autoApplySales: auto,
         salesAppliedAt: null,
@@ -137,11 +152,13 @@ test("al cerrar puede poner a 0 lo que no se ha contado", async ({ page }) => {
   await page.getByText("Inventario General").first().click();
   const zero = page.getByRole("checkbox", { name: /Poner a 0/ });
   await expect(zero).not.toBeChecked();
-  await expect(page.getByText(/1 artículo sin contar/)).toBeVisible();
+  await expect(page.getByText(/1 artículo y 1 plato elaborado sin contar/)).toBeVisible();
   await zero.check();
   await page.screenshot({ path: test.info().outputPath("cerrar-360.png") });
   await page.getByRole("button", { name: "Cerrar inventario" }).click();
-  await expect(page.getByText(/1 artículo sin contar pasa a 0/)).toBeVisible();
+  await expect(
+    page.getByText(/1 artículo y 1 plato elaborado sin contar pasan a 0/),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Cerrar y aplicar" }).click();
   await expect
     .poll(() => sent.find((s) => s.path.endsWith("/completar"))?.body)
@@ -158,6 +175,11 @@ test("activa el descuento automático tras avisar", async ({ page }) => {
   await page.getByRole("button", { name: "Activar", exact: true }).click();
   await expect(auto).toBeChecked();
   expect(sent.at(-1)?.body).toEqual({ autoApplySales: true });
+  // Lo contado hecho se gasta antes que los ingredientes, y se ve aparte.
+  await expect(
+    page.getByRole("heading", { name: "Sale de lo ya hecho" }),
+  ).toBeVisible();
+  await expect(page.getByText("Jarrete de cordero")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("ventas-360.png") });
 });
 

@@ -58,6 +58,7 @@ Lo que ya está hecho también es inventario. En el recuento, **Contar un elabor
 - Salen primero los que tienen contador de platos o etiquetas sin retirar.
 - Valen el coste de la receta completa, con su guarnición. Si se guarda solo una parte y tiene receta propia, se cuenta esa.
 - Suman valor al inventario y quedan fijos al cerrar. No cambian el stock de los artículos ni el contador de platos.
+- Las ventas posteriores gastan primero lo contado hecho. Conviene contar en el mismo inventario los platos hechos y sus ingredientes.
 
 ## 2. Enlazar los platos de Cuiner
 
@@ -84,7 +85,7 @@ En cada fila puedes:
 
 | Se vende | Se enlaza con |
 |---|---|
-| Un plato, un cóctel o cualquier compuesto | Su receta: cada venta gasta sus ingredientes |
+| Un plato, un cóctel o cualquier compuesto | Su receta: cada venta gasta sus ingredientes, o lo ya hecho si se contó en el inventario |
 | Una botella o un refresco enteros | El artículo, 1 unidad entera |
 | Una copa, un chupito o una caña | El artículo, con su medida en centilitros |
 
@@ -109,6 +110,14 @@ En **Cuiner (TPV) → Ventas**:
 - **Se descontará del stock** y **Vendido sin enlazar**: lo que bajará en la próxima pasada y lo que aún no puede bajar.
 
 Lo vendido antes de un recuento no se resta, porque ya faltaba al contar.
+
+### Platos que ya estaban hechos
+
+Si en el último inventario se contaron 40 jarretes hechos y se venden 45, los 40 primeros salen de lo ya hecho y los otros 5 gastan ingredientes. Se ve en **Sale de lo ya hecho**.
+
+- Vale también para salsas, fondos y otras bases que van dentro de un plato.
+- Un ingrediente que no se ha contado, o que se contó más de 7 días antes que el plato, sí se resta: el almacén aún lo tenía apuntado.
+- Un inventario nuevo del mismo almacén en el que se cuente el plato sustituye lo anterior. Con **Poner a 0 lo que no he contado**, los platos sin contar de ese almacén quedan a 0.
 
 ### De qué almacén sale cada venta
 
