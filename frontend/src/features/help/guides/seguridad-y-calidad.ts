@@ -68,7 +68,12 @@ export const SEGURIDAD_GUIDES: HelpGuide[] = [
       },
       {
         title: 'Caducidades',
-        items: ['Muestra las etiquetas activas y permite retirar varias a la vez. Todo queda en el registro sanitario.'],
+        items: [
+          'Muestra las etiquetas activas. Selecciona una o varias y pulsa **Consumidas** o **Desechadas** para retirarlas. No se borran: quedan en el registro sanitario.',
+          'Si la etiqueta suma en el contador de platos, al retirarla se restan las raciones que le queden. Da igual si se han consumido o desechado.',
+          'Las raciones sumadas sin etiqueta no salen aquí. Corrígelas en **Contador de platos** con **Ajustar ±** o **Recuento**.',
+          'Si te equivocas, abre la etiqueta el mismo día y pulsa **Deshacer retirada**. Las raciones vuelven al contador.',
+        ],
       },
     ],
   },
