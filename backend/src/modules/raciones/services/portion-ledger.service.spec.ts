@@ -16,6 +16,7 @@ function makeDb() {
     movements: [] as any[],
     dishes: [] as any[],
     saleLines: [] as any[],
+    tickets: [] as any[],
     pushes: [] as any[],
     config: null as any,
     settings: [] as { key: string; value: string }[],
@@ -99,22 +100,46 @@ function makeDb() {
         return data;
       }),
       findMany: jest.fn(async ({ where }: any) =>
-        where.cuinerSaleLineId
-          ? db.movements.filter((m) =>
-              where.cuinerSaleLineId.in.includes(m.cuinerSaleLineId),
-            )
-          : db.movements
-              .filter(
-                (m) =>
-                  m.counterId === where.counterId &&
-                  m.foodLabelId === where.foodLabelId &&
-                  m.shortfall === where.shortfall &&
-                  where.type.in.includes(m.type) &&
-                  (m.createdAt ?? new Date()) >= where.createdAt.gte &&
-                  (m.quantity > 0 || m.reason === where.OR[1].reason),
+        where.type === "ORDER"
+          ? db.movements
+              .filter((m) => m.type === "ORDER")
+              .map((m) => ({ cuinerTicketId: null, shortfall: false, ...m }))
+          : where.cuinerSaleLineId
+            ? db.movements.filter((m) =>
+                where.cuinerSaleLineId.in.includes(m.cuinerSaleLineId),
               )
-              .map((m) => ({ createdAt: new Date(), ...m }))
-              .reverse(),
+            : db.movements
+                .filter(
+                  (m) =>
+                    m.counterId === where.counterId &&
+                    m.foodLabelId === where.foodLabelId &&
+                    m.shortfall === where.shortfall &&
+                    where.type.in.includes(m.type) &&
+                    (m.createdAt ?? new Date()) >= where.createdAt.gte &&
+                    (m.quantity > 0 || m.reason === where.OR[1].reason),
+                )
+                .map((m) => ({ createdAt: new Date(), ...m }))
+                .reverse(),
+      ),
+      groupBy: jest.fn(async ({ where }: any) =>
+        where.counterId.in.flatMap((counterId: string) => {
+          const counts = db.movements
+            .filter(
+              (m) =>
+                m.counterId === counterId &&
+                (m.type === "RECOUNT" ||
+                  (m.type === "ADJUST" && /recuento/i.test(m.reason ?? ""))),
+            )
+            .map((m) => (m.createdAt ?? new Date()).getTime());
+          return counts.length
+            ? [
+                {
+                  counterId,
+                  _max: { createdAt: new Date(Math.max(...counts)) },
+                },
+              ]
+            : [];
+        }),
       ),
       findFirst: jest.fn(async ({ where }: any) => {
         const types = where.type?.in ?? [where.type];
@@ -165,6 +190,14 @@ function makeDb() {
         db.pushes.push(data);
         return data;
       }),
+    },
+    cuinerTicket: {
+      findMany: jest.fn(async ({ where }: any) =>
+        db.tickets.filter(
+          (t) =>
+            !where.idVentasCab || where.idVentasCab.in.includes(t.idVentasCab),
+        ),
+      ),
     },
     cuinerSaleLine: {
       // Sin `fecha` explícita, la venta es del día (Madrid) en que se recibió.
@@ -323,6 +356,21 @@ describe("PortionLedgerService", () => {
         userName: "Ana",
       });
     });
+
+    it("un recuento que coincide también queda registrado, sin mover nada", async () => {
+      db.counters.push(counter({ unlabeledPortions: 5 }));
+      db.config = { enabled: true, portionCursor: 100 };
+      await ledger.recount(T, "pc1", 5, undefined, { id: "u1", name: "Ana" });
+      expect(db.movements).toEqual([
+        expect.objectContaining({
+          type: "RECOUNT",
+          quantity: 0,
+          reason: "Recuento: 5 → 5",
+        }),
+      ]);
+      expect(db.counters[0].unlabeledPortions).toBe(5);
+      expect(db.pushes).toHaveLength(0);
+    });
   });
 
   describe("applySales", () => {
@@ -420,6 +468,71 @@ describe("PortionLedgerService", () => {
       });
       await ledger.applySales(T);
       expect(db.labels[0].portionsRemaining).toBe(3);
+    });
+
+    describe("ventas y último recuento", () => {
+      const NOW = new Date("2026-12-25T07:35:00Z");
+      const sale = (id: string, idVentasCab: number, over = {}) => ({
+        id,
+        idVentasCab,
+        tipo: "P",
+        producto: "00403",
+        unidades: 1,
+        fecha: new Date("2026-12-24T00:00:00Z"),
+        createdAt: NOW,
+        ...over,
+      });
+      const ticket = (
+        idVentasCab: number,
+        openedAt: string,
+        closedAt: string,
+      ) => ({
+        idVentasCab,
+        fecha: new Date("2026-12-24T00:00:00Z"),
+        openedAt,
+        closedAt,
+      });
+
+      beforeEach(() => {
+        jest.useFakeTimers({ now: NOW, doNotFake: ["setImmediate"] });
+        db.dishes[0].createdAt = new Date("2026-12-01T00:00:00Z");
+        db.counters[0].unlabeledPortions = 10;
+        // Contado el 24/12 a las 17:25 (hora de Madrid).
+        db.movements.push({
+          counterId: "pc1",
+          type: "ADJUST",
+          quantity: 10,
+          reason: "recuento",
+          createdAt: new Date("2026-12-24T16:25:00Z"),
+        });
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it("no resta lo servido antes de contar; lo de después, sí", async () => {
+        db.saleLines.push(sale("comida", 1), sale("cena", 2));
+        db.tickets.push(
+          ticket(1, "14:38", "17:43"),
+          ticket(2, "21:10", "22:40"),
+        );
+        await expect(ledger.applySales(T)).resolves.toBe(1);
+        expect(db.counters[0].unlabeledPortions).toBe(9);
+        expect(db.movements.at(-1)).toMatchObject({ cuinerSaleLineId: "cena" });
+      });
+
+      it("sin la hora del ticket espera; cuando llega, decide", async () => {
+        db.saleLines.push(sale("cena", 2));
+        await expect(ledger.applySales(T)).resolves.toBe(0);
+        db.tickets.push(ticket(2, "21:10", "22:40"));
+        await ledger.applyTickets(T);
+        expect(db.counters[0].unlabeledPortions).toBe(9);
+      });
+
+      it("si el ticket no llega en un día, la venta se resta", async () => {
+        db.saleLines.push(
+          sale("cena", 2, { createdAt: new Date(NOW.getTime() - 90_000_000) }),
+        );
+        await expect(ledger.applySales(T)).resolves.toBe(1);
+      });
     });
 
     it("con el módulo desactivado no hace nada", async () => {
@@ -570,6 +683,82 @@ describe("PortionLedgerService", () => {
         (c: any[]) => c[1].title,
       );
       expect(titles).toContain("¿Carga doble? Solomillo");
+    });
+
+    describe("pedidos repetidos en el TPV", () => {
+      const at = (hhmm: string) => new Date(`2026-12-25T${hhmm}:00+01:00`);
+      const order = (quantity: number, time: string, mesa = "101") => ({
+        counterId: "pc1",
+        type: "ORDER",
+        quantity,
+        reason: `Pedido en Cuiner · mesa ${mesa} · TPV1`,
+        createdAt: at(time),
+      });
+      const table = (id: number, mesa: string, charged: number) => {
+        db.tickets.push({
+          idVentasCab: id,
+          fecha: new Date("2026-12-25T00:00:00Z"),
+          mesa,
+          openedAt: "14:05",
+          closedAt: "18:03",
+        });
+        db.saleLines.push({
+          id: `l${id}`,
+          idVentasCab: id,
+          tipo: "P",
+          producto: "00745",
+          unidades: charged,
+          createdAt: at("18:10"),
+        });
+      };
+
+      beforeEach(() => {
+        jest.useFakeTimers({
+          now: new Date("2026-12-26T07:40:00Z"),
+          doNotFake: ["setImmediate"],
+        });
+        db.counters[0].cuinerAvailable = 5;
+        db.movements.push(
+          order(-3, "14:23"),
+          order(-1, "14:24"),
+          order(-1, "14:24"),
+          order(-3, "14:24"),
+          order(-1, "18:03"),
+          order(1, "18:03"),
+          order(-1, "18:03"),
+        );
+        table(1, "101", 3);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it("al cobrar devuelve lo pedido de más, también en Cuiner y una sola vez", async () => {
+        await expect(ledger.applyTickets(T)).resolves.toBe(1);
+        expect(db.counters[0].unlabeledPortions).toBe(11);
+        expect(db.pushes).toEqual([expect.objectContaining({ quantity: 6 })]);
+        expect(db.movements.at(-1)).toMatchObject({
+          type: "ORDER",
+          quantity: 6,
+          reason: "Pedido repetido en el TPV: mesa 101, 9 pedidas y 3 cobradas",
+        });
+        await expect(ledger.applyTickets(T)).resolves.toBe(0);
+        expect(db.pushes).toHaveLength(1);
+      });
+
+      it("un recuento posterior ya lo corrigió: no se toca", async () => {
+        db.movements.push({
+          counterId: "pc1",
+          type: "RECOUNT",
+          quantity: 0,
+          createdAt: at("19:00"),
+        });
+        await expect(ledger.applyTickets(T)).resolves.toBe(0);
+        expect(db.pushes).toHaveLength(0);
+      });
+
+      it("un plato que se carga solo en el TPV no se corrige", async () => {
+        db.settings.push({ key: "RACIONES_LOAD_SOURCE", value: "TPV" });
+        await expect(ledger.applyTickets(T)).resolves.toBe(0);
+      });
     });
 
     describe("raciones sumadas sin etiqueta y etiquetadas después", () => {

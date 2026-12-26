@@ -71,7 +71,8 @@ export const COCINA_GUIDES: HelpGuide[] = [
         items: [
           'Sube al etiquetar, con las raciones que pongas en la etiqueta.',
           'Baja con los platos de Cuiner enlazados: al pedirlos si el plato tiene contador en Cuiner, o al llegar la venta cobrada si no lo tiene.',
-          'Lo que sale de cocina sin pasar por el TPV no se resta solo: apúntalo con **Ajustar ±** o haz un **Recuento**.',
+          'A veces el TPV apunta dos veces el mismo plato. Cuando llega el ticket cobrado, ChefChek compara lo pedido en la mesa con lo cobrado y devuelve lo que sobra, también en Cuiner. En el historial sale como «Pedido repetido en el TPV».',
+          'Lo que sale de cocina sin pasar por el TPV no se resta solo: apúntalo con **Ajustar ±** o haz un **Recuento**. Los menús concertados tampoco restan, porque el ticket no dice qué platos llevan.',
           'También puedes corregirlo a mano: **Recuento** pone la cantidad que hay y **Ajustar ±** suma o resta.',
         ],
       },
@@ -101,6 +102,8 @@ export const COCINA_GUIDES: HelpGuide[] = [
         title: 'Si no cuadra',
         items: [
           'Cuenta lo que hay y usa **Recuento**. Si cargas en ChefChek y en el TPV, el cambio pasa también a Cuiner.',
+          'Haz el **Recuento** aunque la cifra coincida: queda en el historial. Las ventas de mesas servidas antes de contar ya no se restan después.',
+          'Cuenta sin servicio en marcha: mientras hay mesas pidiendo, el número sigue cambiando.',
           '**Vendido sin raciones** muestra lo que se vendió de más. Suele ser una etiqueta sin raciones o un recuento pendiente.',
           'Si hay etiquetas caducadas con raciones, ChefChek pregunta si siguen disponibles o se han tirado.',
         ],
