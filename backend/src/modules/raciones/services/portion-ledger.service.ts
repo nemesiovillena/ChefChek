@@ -19,6 +19,13 @@ import {
   type CuinerRegistroRow,
 } from "../util/cuiner-registro-change.util";
 import {
+  findOrderExcess,
+  normalizeTable,
+  servedAt,
+  tableOfOrder,
+  ticketWindow,
+} from "../util/portion-ticket-match.util";
+import {
   counterLoadSource,
   PortionLoadSource,
   PortionSettingsService,
@@ -33,6 +40,9 @@ export interface PortionActor {
 
 /** Ventas recientes que se revisan en cada pasada (cubre caídas de días). */
 const SALES_LOOKBACK_MS = 7 * 86_400_000;
+
+/** Cuánto se espera la hora del ticket antes de decidir solo por el día. */
+const TICKET_WAIT_MS = 86_400_000;
 
 export const RACIONES_MODULE_ID = "raciones";
 
@@ -550,15 +560,18 @@ export class PortionLedgerService {
       await this.assertLoadableHere(tx, tenantId, counterId);
       const before = await this.available(tx, counterId);
       const delta = roundPortions(actual - before);
-      if (delta === 0) {
-        return;
-      }
       const note = `Recuento: ${before} → ${roundPortions(actual)}`;
-      await this.applyDelta(tx, tenantId, counterId, delta, {
+      const meta = {
         type: PortionMovementType.RECOUNT,
         reason: reason?.trim() ? `${note}. ${reason.trim()}` : note,
         actor,
-      });
+      };
+      if (delta === 0) {
+        // También se guarda: dice cuándo se contó por última vez.
+        await this.movement(tx, tenantId, counterId, { ...meta, quantity: 0 });
+        return;
+      }
+      await this.applyDelta(tx, tenantId, counterId, delta, meta);
     });
     await this.refreshAlerts(tenantId, [counterId]);
   }
@@ -626,6 +639,7 @@ export class PortionLedgerService {
       orderBy: [{ idVentasCab: "asc" }, { linea: "asc" }],
       select: {
         id: true,
+        idVentasCab: true,
         tipo: true,
         producto: true,
         unidades: true,
@@ -662,11 +676,28 @@ export class PortionLedgerService {
           distinct: ["cuinerSaleLineId"],
         });
         const doneIds = new Set(done.map((m) => m.cuinerSaleLineId));
-        for (const line of candidates) {
-          if (doneIds.has(line.id)) {
+        const pending = candidates.filter((l) => !doneIds.has(l.id));
+        const dishOf = (line: (typeof pending)[number]) =>
+          dishByKey.get(`${line.tipo}|${line.producto}`)!;
+        const countedAt = await this.lastCounts(tx, tenantId, [
+          ...new Set(pending.map((l) => dishOf(l).counterId)),
+        ]);
+        const windows = countedAt.size
+          ? await this.ticketWindows(
+              tx,
+              tenantId,
+              pending.map((l) => l.idVentasCab),
+            )
+          : new Map();
+        for (const line of pending) {
+          const dish = dishOf(line);
+          const counted = countedAt.get(dish.counterId);
+          if (
+            counted &&
+            !this.soldAfterCount(line, windows.get(line.idVentasCab), counted)
+          ) {
             continue;
           }
-          const dish = dishByKey.get(`${line.tipo}|${line.producto}`)!;
           const portions = portionsForSale(
             line.unidades,
             dish.portionsPerSale,
@@ -687,6 +718,249 @@ export class PortionLedgerService {
     );
     await this.refreshAlerts(tenantId, [...touched]);
     return applied;
+  }
+
+  /**
+   * ¿Hay que restar esta venta después del último recuento? Lo servido antes
+   * ya no estaba en la cámara al contar. La hora llega con el ticket, un poco
+   * después que la venta: hasta entonces se espera (la siguiente entrada de
+   * tickets lo reintenta) y, si no llega, decide el día.
+   */
+  private soldAfterCount(
+    line: { fecha: Date; createdAt: Date },
+    window: { from: Date; to: Date } | null | undefined,
+    counted: Date,
+  ): boolean {
+    if (window) {
+      return servedAt(window) > counted;
+    }
+    const day = saleDay(line.fecha);
+    const countedDay = madridDay(counted);
+    if (day < countedDay) {
+      return false;
+    }
+    // Una mesa cerrada pasada la medianoche lleva la fecha del día siguiente.
+    const nextDay = madridDay(new Date(counted.getTime() + 86_400_000));
+    return (
+      day > nextDay || Date.now() - line.createdAt.getTime() > TICKET_WAIT_MS
+    );
+  }
+
+  /** Último recuento de cada contador (también el ajuste que se anota así). */
+  private async lastCounts(
+    tx: Tx,
+    tenantId: string,
+    counterIds: string[],
+  ): Promise<Map<string, Date>> {
+    if (!counterIds.length) {
+      return new Map();
+    }
+    const rows = await tx.portionMovement.groupBy({
+      by: ["counterId"],
+      where: {
+        tenantId,
+        counterId: { in: counterIds },
+        OR: [
+          { type: PortionMovementType.RECOUNT },
+          {
+            type: PortionMovementType.ADJUST,
+            reason: { contains: "recuento", mode: "insensitive" },
+          },
+        ],
+      },
+      _max: { createdAt: true },
+    });
+    return new Map(
+      rows.flatMap((r) =>
+        r._max.createdAt ? [[r.counterId, r._max.createdAt] as const] : [],
+      ),
+    );
+  }
+
+  private async ticketWindows(tx: Tx, tenantId: string, ids: number[]) {
+    const tickets = await tx.cuinerTicket.findMany({
+      where: { tenantId, idVentasCab: { in: [...new Set(ids)] } },
+      select: {
+        idVentasCab: true,
+        fecha: true,
+        openedAt: true,
+        closedAt: true,
+      },
+    });
+    return new Map(tickets.map((t) => [t.idVentasCab, ticketWindow(t)]));
+  }
+
+  /**
+   * Han llegado tickets con su mesa y sus horas: se aplican las ventas que
+   * esperaban la hora y se devuelven los pedidos que el TPV apuntó de más.
+   * Nunca lanza: si falla, lo repasa la siguiente entrada de tickets.
+   */
+  async applyTickets(tenantId: string): Promise<number> {
+    await this.applySales(tenantId);
+    try {
+      return await this.returnRepeatedOrders(tenantId);
+    } catch (err) {
+      this.logger.error(
+        `No se pudieron revisar los pedidos repetidos (${tenantId}): ${(err as Error).message}`,
+      );
+      return 0;
+    }
+  }
+
+  /**
+   * Solo contadores que descuentan al pedir y que ChefChek puede corregir en
+   * Cuiner (los de piezas al peso se llevan en el TPV). Un recuento posterior
+   * a la apertura de la mesa ya corrigió la cifra: no se toca.
+   */
+  private async returnRepeatedOrders(tenantId: string): Promise<number> {
+    if (!(await this.isEnabled(tenantId))) {
+      return 0;
+    }
+    const live = await this.prisma.cuinerConfig.findUnique({
+      where: { tenantId },
+      select: { portionCursor: true },
+    });
+    if (!live || live.portionCursor === null) {
+      return 0;
+    }
+    const [allDishes, settings] = await Promise.all([
+      this.prisma.portionCounterDish.findMany({
+        where: {
+          tenantId,
+          counter: { active: true, cuinerAvailable: { not: null } },
+        },
+      }),
+      this.settings.get(tenantId),
+    ]);
+    const dishes = allDishes.filter(
+      (d) =>
+        counterLoadSource(
+          settings,
+          allDishes.filter((o) => o.counterId === d.counterId),
+        ) !== "TPV",
+    );
+    if (!dishes.length) {
+      return 0;
+    }
+    const since = new Date(Date.now() - SALES_LOOKBACK_MS);
+    const tickets = await this.prisma.cuinerTicket.findMany({
+      where: { tenantId, fecha: { gte: since }, mesa: { not: null } },
+      select: {
+        idVentasCab: true,
+        fecha: true,
+        mesa: true,
+        openedAt: true,
+        closedAt: true,
+      },
+    });
+    const timed = tickets.flatMap((t) => {
+      const window = ticketWindow(t);
+      return window
+        ? [{ id: t.idVentasCab, mesa: normalizeTable(t.mesa!), ...window }]
+        : [];
+    });
+    if (!timed.length) {
+      return 0;
+    }
+    const lines = await this.prisma.cuinerSaleLine.findMany({
+      where: {
+        tenantId,
+        anulada: false,
+        idVentasCab: { in: timed.map((t) => t.id) },
+        OR: dishes.map((d) => ({ tipo: d.tipo, producto: d.producto })),
+      },
+      select: { idVentasCab: true, tipo: true, producto: true, unidades: true },
+    });
+
+    const touched = new Set<string>();
+    let returned = 0;
+    await this.prisma.$transaction(
+      async (tx) => {
+        await this.lock(tx, tenantId);
+        const counterIds = [...new Set(dishes.map((d) => d.counterId))];
+        const [orders, countedAt] = await Promise.all([
+          tx.portionMovement.findMany({
+            where: {
+              tenantId,
+              counterId: { in: counterIds },
+              type: PortionMovementType.ORDER,
+              // Un día más: la mesa pudo abrir antes de medianoche.
+              createdAt: { gte: new Date(since.getTime() - 86_400_000) },
+            },
+            select: {
+              counterId: true,
+              quantity: true,
+              shortfall: true,
+              reason: true,
+              createdAt: true,
+              cuinerTicketId: true,
+            },
+          }),
+          this.lastCounts(tx, tenantId, counterIds),
+        ]);
+        for (const counterId of counterIds) {
+          const own = orders.filter((o) => o.counterId === counterId);
+          const done = new Set(own.map((o) => o.cuinerTicketId));
+          const charged = new Map<number, number>();
+          for (const line of lines) {
+            const dish = dishes.find(
+              (d) =>
+                d.counterId === counterId &&
+                d.tipo === line.tipo &&
+                d.producto === line.producto,
+            );
+            if (dish) {
+              charged.set(
+                line.idVentasCab,
+                (charged.get(line.idVentasCab) ?? 0) +
+                  portionsForSale(
+                    line.unidades,
+                    dish.portionsPerSale,
+                    dish.perPiece,
+                  ),
+              );
+            }
+          }
+          const excesses = findOrderExcess(
+            timed.map((t) => ({ ...t, charged: charged.get(t.id) ?? 0 })),
+            own.flatMap((o) => {
+              const mesa = tableOfOrder(o.reason);
+              // Lo que faltaba no se restó aquí: tampoco se devuelve.
+              return mesa && !o.shortfall && o.cuinerTicketId === null
+                ? [{ mesa, at: o.createdAt, quantity: -o.quantity }]
+                : [];
+            }),
+          );
+          const counted = countedAt.get(counterId);
+          for (const item of excesses) {
+            if (
+              item.ticketIds.some((id) => done.has(id)) ||
+              (counted && counted >= item.from)
+            ) {
+              continue;
+            }
+            await this.applyDelta(tx, tenantId, counterId, item.excess, {
+              type: PortionMovementType.ORDER,
+              cuinerTicketId: item.ticketId,
+              reason: `Pedido repetido en el TPV: mesa ${item.mesa}, ${item.ordered} pedidas y ${item.charged} cobradas`,
+            });
+            await this.queueCuinerPush(
+              tx,
+              tenantId,
+              counterId,
+              item.excess,
+              PortionMovementType.ORDER,
+              true,
+            );
+            touched.add(counterId);
+            returned++;
+          }
+        }
+      },
+      { timeout: 30_000 },
+    );
+    await this.refreshAlerts(tenantId, [...touched]);
+    return returned;
   }
 
   // ── Contador de platos de Cuiner en vivo ──────────────────────────────
@@ -1019,6 +1293,7 @@ export class PortionLedgerService {
       type: PortionMovementType;
       cuinerSaleLineId?: string;
       cuinerRegistroId?: number;
+      cuinerTicketId?: number;
       reason?: string;
       actor?: PortionActor;
     },
@@ -1106,6 +1381,7 @@ export class PortionLedgerService {
       foodLabelId?: string | null;
       cuinerSaleLineId?: string;
       cuinerRegistroId?: number;
+      cuinerTicketId?: number;
       shortfall?: boolean;
       reason?: string;
       actor?: PortionActor;
@@ -1125,6 +1401,7 @@ export class PortionLedgerService {
         foodLabelId: data.foodLabelId ?? null,
         cuinerSaleLineId: data.cuinerSaleLineId ?? null,
         cuinerRegistroId: data.cuinerRegistroId ?? null,
+        cuinerTicketId: data.cuinerTicketId ?? null,
         shortfall: data.shortfall ?? false,
         reason: data.reason?.trim() || null,
         userId: data.actor?.id ?? null,
