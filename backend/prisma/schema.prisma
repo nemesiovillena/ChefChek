@@ -5032,6 +5032,8 @@ model PortionMovement {
   cuinerSaleLineId String?
   // Fila de es_registro (Contador de platos de Cuiner) que lo originó.
   cuinerRegistroId Int?
+  // Ticket (Id_VentasCab) cuyos pedidos repetidos en el TPV se devolvieron.
+  cuinerTicketId   Int?
   reason           String?
   userId           String?
   userName         String?
