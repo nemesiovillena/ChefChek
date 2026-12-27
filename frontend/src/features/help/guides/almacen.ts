@@ -17,6 +17,16 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Precio previsto del pedido',
+        items: [
+          '**Precio est.** es lo que se calcula que costará cada caja, saco o pieza que pides. Sale del precio de compra del artículo con ese proveedor.',
+          'Si las últimas entregas costaron bastante más o menos que eso, se usa lo que pagaste por cada una. Así, una caja de yogur sale por el precio de la caja aunque el proveedor facture por bote.',
+          'Para que esto funcione, el albarán tiene que estar vinculado a su pedido y el artículo, pedido antes en la misma unidad.',
+          'Lo que pides en kilos o litros, y lo que pides por primera vez, sale siempre con el precio de compra del artículo.',
+          'Mientras el pedido no esté enviado puedes cambiar el precio a mano. Si lo borras y guardas, se vuelve a calcular.',
+        ],
+      },
+      {
         title: 'Recibir la mercancía',
         items: [
           'Vincula el albarán al pedido: ChefChek compara lo pedido con lo recibido.',
