@@ -76,6 +76,69 @@ const round = (m: Map<string, number>) =>
   Object.fromEntries([...m].map(([k, v]) => [k, Math.round(v * 1e6) / 1e6]));
 
 describe("explodeRecipe", () => {
+  it("una sub-receta ya hecha no gasta sus ingredientes, y el plato sí el resto", () => {
+    const at = new Date("2026-12-20T10:00:00Z");
+    const product = (id: string) => ({
+      id,
+      name: id,
+      referenceUnit: "kilo",
+      unitSize: 1,
+      tracksInventory: true,
+    });
+    const stock = new Map(
+      ["huesos", "carne"].map((id) => [id, product(id)] as const),
+    );
+    const book = new Map([
+      [
+        "guiso",
+        {
+          id: "guiso",
+          name: "Guiso",
+          portions: 1,
+          portionSize: 500,
+          ingredients: [{ productId: "carne", quantity: 200, unit: "g" }],
+          subRecipes: [{ subRecipeId: "fondo", quantity: 500, unit: "g" }],
+        },
+      ],
+      [
+        "fondo",
+        {
+          id: "fondo",
+          name: "Fondo",
+          portions: 1,
+          portionSize: 5000,
+          ingredients: [{ productId: "huesos", quantity: 10, unit: "kg" }],
+          subRecipes: [],
+        },
+      ],
+    ]);
+    const asked: [string, number][] = [];
+    const { formats, made } = explodeRecipe(
+      "guiso",
+      2,
+      book,
+      stock,
+      (id, portions) => {
+        asked.push([id, Math.round(portions * 1e6) / 1e6]);
+        return id === "fondo" ? [{ portions: 0.05, countedAt: at }] : [];
+      },
+    );
+    // 2 guisos llevan 1 kg de fondo (0,2 raciones de 5 kg); 0,05 estaban hechas.
+    expect(asked).toEqual([
+      ["guiso", 2],
+      ["fondo", 0.2],
+    ]);
+    expect(formats.get("carne")).toBeCloseTo(0.4);
+    expect(formats.get("huesos")).toBeCloseTo(1.5);
+    expect(made).toEqual([
+      {
+        productId: "huesos",
+        formats: expect.closeTo(0.5),
+        dishCountedAt: at,
+      },
+    ]);
+  });
+
   it("descompone receta y sub-receta en formatos de compra", () => {
     const { formats, missing } = explodeRecipe("burger", 1, recipes, products);
     expect(missing).toEqual([]);

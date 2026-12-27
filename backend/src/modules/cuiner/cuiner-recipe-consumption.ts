@@ -42,6 +42,13 @@ export interface ConsumptionRecipe {
   subRecipes: { subRecipeId: string; quantity: number; unit: string }[];
 }
 
+/** Ingrediente que iba dentro de un plato contado ya hecho. */
+export interface MadeConsumption {
+  productId: string;
+  formats: number;
+  dishCountedAt: Date;
+}
+
 /** Profundidad máxima de anidamiento: corta ciclos y datos corruptos. */
 const MAX_DEPTH = 6;
 
@@ -76,17 +83,33 @@ export function subRecipeFraction(
  * Formatos de compra de cada artículo que consume vender `servings` raciones
  * de la receta. Los artículos sin control de stock (tracksInventory=false) o
  * desconocidos se ignoran. Las sub-recetas inexistentes se anotan en `missing`.
+ * `takeMade` dice qué raciones de una receta (o sub-receta) ya estaban hechas:
+ * sus ingredientes van aparte, en `made`.
  */
 export function explodeRecipe(
   recipeId: string,
   servings: number,
   recipes: Map<string, ConsumptionRecipe>,
   products: Map<string, ConsumptionProduct>,
-): { formats: Map<string, number>; missing: string[] } {
+  takeMade?: (
+    recipeId: string,
+    portions: number,
+  ) => { portions: number; countedAt: Date }[],
+): {
+  formats: Map<string, number>;
+  missing: string[];
+  made: MadeConsumption[];
+} {
   const formats = new Map<string, number>();
   const missing: string[] = [];
+  const made: MadeConsumption[] = [];
 
-  const walk = (id: string, fraction: number, depth: number) => {
+  const walk = (
+    id: string,
+    wanted: number,
+    depth: number,
+    dishCountedAt: Date | null = null,
+  ) => {
     const recipe = recipes.get(id);
     if (!recipe) {
       missing.push(id);
@@ -95,6 +118,18 @@ export function explodeRecipe(
     if (depth > MAX_DEPTH) {
       missing.push(`${recipe.name} (anidamiento > ${MAX_DEPTH})`);
       return;
+    }
+    let fraction = wanted;
+    // Dentro de un plato ya hecho, sus sub-recetas también lo están.
+    if (takeMade && !dishCountedAt) {
+      const perRecipe = recipe.portions > 0 ? recipe.portions : 1;
+      for (const part of takeMade(id, wanted * perRecipe)) {
+        fraction -= part.portions / perRecipe;
+        walk(id, part.portions / perRecipe, depth, part.countedAt);
+      }
+      if (Math.abs(fraction) < 1e-9) {
+        return;
+      }
     }
     for (const ing of recipe.ingredients) {
       const product = products.get(ing.productId);
@@ -111,10 +146,12 @@ export function explodeRecipe(
           )) /
         wasteYieldFactor(product.wastePercentage);
       const unitSize = product.unitSize > 0 ? product.unitSize : 1;
-      formats.set(
-        product.id,
-        (formats.get(product.id) ?? 0) + refQty / unitSize,
-      );
+      const qty = refQty / unitSize;
+      if (dishCountedAt) {
+        made.push({ productId: product.id, formats: qty, dishCountedAt });
+      } else {
+        formats.set(product.id, (formats.get(product.id) ?? 0) + qty);
+      }
     }
     for (const sub of recipe.subRecipes) {
       const subRecipe = recipes.get(sub.subRecipeId);
@@ -126,6 +163,7 @@ export function explodeRecipe(
         sub.subRecipeId,
         fraction * subRecipeFraction(sub.quantity, sub.unit, subRecipe),
         depth + 1,
+        dishCountedAt,
       );
     }
   };
@@ -133,7 +171,7 @@ export function explodeRecipe(
   const root = recipes.get(recipeId);
   const portions = root && root.portions > 0 ? root.portions : 1;
   walk(recipeId, servings / portions, 0);
-  return { formats, missing };
+  return { formats, missing, made };
 }
 
 /** Medida de servicio: lo que sale del artículo en cada venta (4 cl, 20 cl…). */

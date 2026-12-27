@@ -207,6 +207,8 @@ export interface CuinerSalesPreview {
   warnings: string[];
   /** Artículos con ventas anteriores a su último recuento, que no se restan. */
   countedProducts: number;
+  /** Raciones que salen de platos contados ya hechos (negativo = devolución). */
+  madeDishes?: { recipeId: string; name: string; portions: number }[];
   /** Inventario a medio contar: hasta cerrarlo no se descuentan ventas. */
   openCount: string | null;
   autoApplySales: boolean;
