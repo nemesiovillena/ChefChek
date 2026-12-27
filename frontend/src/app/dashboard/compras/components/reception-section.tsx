@@ -77,6 +77,22 @@ function isPriceMismatch(expected: number, received: number) {
   return Math.abs(received - expected) > PRICE_TOLERANCE_ABSOLUTE;
 }
 
+/**
+ * El proveedor factura por kilo o bote lo que se pidió por caja: 6 × 4,90 €
+ * frente a 1 × 29,40 €. Los precios difieren, pero lo pagado es lo previsto.
+ */
+function isBilledInSmallerUnits(line: {
+  quantity: number;
+  expectedPrice?: number | null;
+  receivedQuantity?: number | null;
+  receivedPrice?: number | null;
+}) {
+  const expected = line.quantity * (line.expectedPrice ?? 0);
+  const received = (line.receivedQuantity ?? 0) * (line.receivedPrice ?? 0);
+  if (expected <= 0 || received <= 0 || (line.receivedQuantity ?? 0) <= line.quantity) return false;
+  return Math.abs(Math.log(received / expected)) <= Math.log(1.35);
+}
+
 type ArrivalState =
   | { kind: 'none' }
   | { kind: 'pending-confirm' }
@@ -229,6 +245,7 @@ export function ReceptionSection({ order }: { order: PurchaseOrder }) {
                 comparable &&
                 line.receivedPrice != null &&
                 line.expectedPrice != null &&
+                !(quantityMismatch && isBilledInSmallerUnits(line)) &&
                 isPriceMismatch(line.expectedPrice, line.receivedPrice);
               const orderedLabel = unitLabel(line.unit);
               const state = arrivalState(line, hasAlbaran);

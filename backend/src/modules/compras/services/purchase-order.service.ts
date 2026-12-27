@@ -10,6 +10,11 @@ import {
   isQuantityComparable,
   LINE_HAS_PRODUCT,
 } from "../utils/order-shortfall.util";
+import {
+  expectedPricePerOrderedUnit,
+  orderedUnitKey,
+  type OrderedDelivery,
+} from "../utils/ordered-unit-cost.util";
 import { PrismaService } from "../../../common/services/prisma.service";
 import { PurchaseOrderNumberService } from "./purchase-order-number.service";
 import {
@@ -32,6 +37,8 @@ const EDITABLE_STATUSES: PurchaseOrderStatus[] = [
   PurchaseOrderStatus.BORRADOR,
   PurchaseOrderStatus.PENDIENTE_ENVIO,
 ];
+/** Pedidos anteriores del proveedor que se miran para saber qué cuesta cada unidad. */
+const DELIVERED_ORDERS_LOOKBACK = 40;
 const HISTORY_STATUSES: PurchaseOrderStatus[] = [
   PurchaseOrderStatus.RECIBIDO,
   PurchaseOrderStatus.CANCELADO,
@@ -328,7 +335,9 @@ export class PurchaseOrderService {
   /**
    * Resuelve el precio unitario esperado de cada línea: oferta del proveedor
    * para el producto (preferida primero) o, si el proveedor es el principal
-   * del producto, su purchasePrice. Sin dato → null (se rellena al conciliar).
+   * del producto, su purchasePrice; lo corrigen las entregas anteriores cuando
+   * ese precio no es el de la unidad pedida. Sin dato → null (se rellena al
+   * conciliar).
    */
   private async buildLines(
     tenantId: string,
@@ -361,20 +370,116 @@ export class PurchaseOrderService {
       );
     }
 
+    const deliveries = await this.findDeliveries(
+      tenantId,
+      supplierId,
+      inputs
+        .filter((l) => (l.expectedPrice ?? null) === null)
+        .map((l) => l.productId),
+    );
+
     return inputs.map((line, index) => {
       const product = byId.get(line.productId)!;
       const offerPrice = product.supplierOffers[0]?.purchasePrice;
       const fallbackPrice =
         product.supplierId === supplierId ? product.purchasePrice : null;
+      const unit =
+        line.unit ?? (product.purchaseFormat || product.referenceUnit);
       return {
         productId: line.productId,
         quantity: line.quantity,
-        unit: line.unit ?? (product.purchaseFormat || product.referenceUnit),
-        expectedPrice: line.expectedPrice ?? offerPrice ?? fallbackPrice,
+        unit,
+        expectedPrice:
+          line.expectedPrice ??
+          expectedPricePerOrderedUnit(
+            unit,
+            offerPrice ?? fallbackPrice,
+            deliveries.get(`${line.productId}|${orderedUnitKey(unit)}`) ?? [],
+          ),
         lineNotes: line.lineNotes,
         sortOrder: index,
       };
     });
+  }
+
+  /**
+   * Lo pedido y lo que costó en pedidos anteriores a este proveedor, por
+   * artículo y unidad de pedido, del más reciente al más antiguo. Se suma lo
+   * facturado en los albaranes del pedido, sin mirar su unidad: el papel dice
+   * «ud» también para kilos.
+   */
+  private async findDeliveries(
+    tenantId: string,
+    supplierId: string,
+    productIds: string[],
+  ): Promise<Map<string, OrderedDelivery[]>> {
+    const deliveries = new Map<string, OrderedDelivery[]>();
+    if (productIds.length === 0) {
+      return deliveries;
+    }
+    const albaranes = {
+      deletedAt: null,
+      status: { not: AlbaranStatus.PENDIENTE },
+    };
+    const orders = await this.prisma.purchaseOrder.findMany({
+      where: {
+        tenantId,
+        supplierId,
+        status: { not: PurchaseOrderStatus.CANCELADO },
+        lines: { some: { productId: { in: productIds } } },
+        albaranes: { some: albaranes },
+      },
+      orderBy: { createdAt: "desc" },
+      take: DELIVERED_ORDERS_LOOKBACK,
+      select: {
+        lines: {
+          where: { productId: { in: productIds } },
+          select: { productId: true, quantity: true, unit: true },
+        },
+        albaranes: {
+          where: albaranes,
+          select: {
+            lines: {
+              where: {
+                matchedProductId: { in: productIds },
+                lineStatus: { not: LineStatus.RECHAZADO },
+              },
+              select: {
+                matchedProductId: true,
+                totalPrice: true,
+                lineAmount: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    for (const order of orders) {
+      const paid = new Map<string, number>();
+      for (const line of order.albaranes.flatMap((a) => a.lines)) {
+        const productId = line.matchedProductId!;
+        paid.set(
+          productId,
+          (paid.get(productId) ?? 0) + (line.totalPrice ?? line.lineAmount),
+        );
+      }
+      for (const [productId, amount] of paid) {
+        const ordered = order.lines.filter((l) => l.productId === productId);
+        const units = new Set(ordered.map((l) => orderedUnitKey(l.unit)));
+        // Pedido en dos unidades a la vez: no se sabe qué importe es de cuál.
+        if (units.size !== 1) {
+          continue;
+        }
+        const key = `${productId}|${[...units][0]}`;
+        const quantity = ordered.reduce((sum, l) => sum + l.quantity, 0);
+        deliveries.set(key, [
+          ...(deliveries.get(key) ?? []),
+          { quantity, amount },
+        ]);
+      }
+    }
+    return deliveries;
   }
 
   private computeTotal(
