@@ -14,6 +14,7 @@ import {
 } from "./cuiner-recipe-consumption";
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
+import { isIngredientAlreadyOut, MadePortions } from "./made-portions";
 import { splitSaleByWarehouse } from "./sales-warehouse-split";
 import { isSoldAfterCount, ProductCounts } from "./sales-count-cutoff";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
@@ -52,6 +53,10 @@ export interface SalesConsumptionPlan {
   warnings: string[];
   /** Artículos con ventas anteriores a su último recuento, que no se restan. */
   countedProducts: number;
+  /** Raciones que salen de platos contados ya hechos, por receta. */
+  madeDishes: { recipeId: string; name: string; portions: number }[];
+  /** Lo mismo por recuento, para apuntarlo al aplicar. */
+  madeUsage: { entryId: string; recipeId: string; portions: number }[];
   /** Almacén del que sale cada artículo. */
   warehouseOf: Map<string, string>;
   sellFirstIds: string[];
@@ -66,6 +71,7 @@ export interface SalesConsumptionPlan {
  * con «Aplicar ventas» o solo (CuinerSalesSchedulerService): un movimiento por
  * artículo, almacén y tanda, y cada línea solo se aplica una vez. Lo vendido
  * antes del último recuento de un artículo no se le resta: ya estaba contado.
+ * Los platos que se contaron ya hechos se gastan antes que sus ingredientes.
  */
 @Injectable()
 export class CuinerStockService {
@@ -86,6 +92,7 @@ export class CuinerStockService {
       appliedLineIds,
       unmappedLineIds,
       ignoredLineIds,
+      madeUsage,
       warehouseOf,
       sellFirstIds,
       ...rest
@@ -173,6 +180,13 @@ export class CuinerStockService {
           },
           data: { status: CuinerSaleStatus.IGNORADA },
         });
+
+        for (const { entryId, portions } of plan.madeUsage) {
+          await tx.inventoryRecipeEntry.updateMany({
+            where: { id: entryId, tenantId },
+            data: { usedPortions: { increment: portions } },
+          });
+        }
 
         const movementIds: string[] = [];
         for (const item of plan.consumption) {
@@ -342,10 +356,46 @@ export class CuinerStockService {
   /** Inventario abierto con algo contado; null si no hay ninguno. */
   private async openCountName(tenantId: string): Promise<string | null> {
     const open = await this.prisma.inventory.findFirst({
-      where: { tenantId, status: "PENDING", items: { some: {} } },
+      where: {
+        tenantId,
+        status: "PENDING",
+        OR: [{ items: { some: {} } }, { recipeEntries: { some: {} } }],
+      },
       select: { name: true },
     });
     return open?.name ?? null;
+  }
+
+  /** Platos contados ya hechos en inventarios cerrados y lo que queda de ellos. */
+  private async madePortions(tenantId: string): Promise<MadePortions> {
+    const [entries, full] = await Promise.all([
+      this.prisma.inventoryRecipeEntry.findMany({
+        where: { tenantId, inventory: { status: "COMPLETED" } },
+        select: {
+          id: true,
+          recipeId: true,
+          quantity: true,
+          usedPortions: true,
+          createdAt: true,
+          inventoryId: true,
+          inventory: { select: { warehouseId: true, completedAt: true } },
+        },
+      }),
+      this.prisma.inventory.findMany({
+        where: { tenantId, status: "COMPLETED", fullCount: true },
+        select: { warehouseId: true, completedAt: true },
+      }),
+    ]);
+    return new MadePortions(
+      entries.map(({ inventory, ...e }) => ({
+        ...e,
+        warehouseId: inventory.warehouseId,
+        completedAt: inventory.completedAt ?? e.createdAt,
+      })),
+      full.flatMap(({ warehouseId, completedAt }) =>
+        completedAt ? [{ warehouseId, completedAt }] : [],
+      ),
+    );
   }
 
   private async productCounts(
@@ -414,6 +464,8 @@ export class CuinerStockService {
       unmappedDishes: [],
       warnings: [],
       countedProducts: 0,
+      madeDishes: [],
+      madeUsage: [],
       warehouseOf: new Map(),
       sellFirstIds: [],
       dateFrom: null,
@@ -423,24 +475,31 @@ export class CuinerStockService {
       return empty;
     }
 
-    const [maps, recipes, products, dishes, measureRows] = await Promise.all([
-      this.prisma.cuinerDishMap.findMany({ where: { tenantId } }),
-      this.loadRecipes(tenantId),
-      this.loadProducts(tenantId),
-      this.prisma.cuinerDish.findMany({ where: { tenantId } }),
-      this.prisma.servingMeasure.findMany({
-        where: { tenantId },
-        select: { id: true, quantity: true, unit: true },
-      }),
-    ]);
+    const [maps, recipes, products, dishes, measureRows, madePortions] =
+      await Promise.all([
+        this.prisma.cuinerDishMap.findMany({ where: { tenantId } }),
+        this.loadRecipes(tenantId),
+        this.loadProducts(tenantId),
+        this.prisma.cuinerDish.findMany({ where: { tenantId } }),
+        this.prisma.servingMeasure.findMany({
+          where: { tenantId },
+          select: { id: true, quantity: true, unit: true },
+        }),
+        this.madePortions(tenantId),
+      ]);
     const measures = new Map(measureRows.map((m) => [m.id, m]));
     const mapByKey = new Map(maps.map((m) => [`${m.tipo}-${m.producto}`, m]));
     const dishName = new Map(
       dishes.map((d) => [`${d.tipo}-${d.producto}`, d.nombre]),
     );
 
-    const consumed: { line: CuinerSaleLine; productId: string; qty: number }[] =
-      [];
+    const consumed: {
+      line: CuinerSaleLine;
+      productId: string;
+      qty: number;
+      /** Iba dentro de un plato contado ya hecho en ese momento. */
+      dishCountedAt?: Date;
+    }[] = [];
     const unmapped = new Map<
       string,
       { tipo: string; producto: string; unidades: number }
@@ -474,11 +533,15 @@ export class CuinerStockService {
       }
 
       if (recipe) {
-        const { formats, missing } = explodeRecipe(
+        const { formats, missing, made } = explodeRecipe(
           recipe.id,
           line.unidades,
           recipes,
           products,
+          (recipeId, portions) => madePortions.take(recipeId, portions, line),
+        );
+        made.forEach(({ productId, formats: qty, dishCountedAt }) =>
+          consumed.push({ line, productId, qty, dishCountedAt }),
         );
         missing.forEach((m) =>
           warnings.add(
@@ -543,12 +606,15 @@ export class CuinerStockService {
     }
     const totals = new Map<string, number>();
     const alreadyCounted = new Set<string>();
-    for (const { line, productId, qty } of consumed) {
+    for (const { line, productId, qty, dishCountedAt } of consumed) {
       const countedAt = counts.cutoff(
         productId,
         plan.warehouseOf.get(productId)!,
         plan.sellFirstIds,
       );
+      if (dishCountedAt && isIngredientAlreadyOut(countedAt, dishCountedAt)) {
+        continue;
+      }
       if (isSoldAfterCount(line, countedAt)) {
         totals.set(productId, (totals.get(productId) ?? 0) + qty);
       } else {
@@ -556,6 +622,18 @@ export class CuinerStockService {
       }
     }
     plan.countedProducts = alreadyCounted.size;
+    plan.madeUsage = madePortions.usage();
+    const madeByRecipe = new Map<string, number>();
+    for (const { recipeId, portions } of plan.madeUsage) {
+      madeByRecipe.set(recipeId, (madeByRecipe.get(recipeId) ?? 0) + portions);
+    }
+    plan.madeDishes = [...madeByRecipe.entries()]
+      .map(([recipeId, portions]) => ({
+        recipeId,
+        name: recipes.get(recipeId)?.name ?? recipeId,
+        portions,
+      }))
+      .sort((a, b) => b.portions - a.portions);
 
     plan.consumption = [...totals.entries()]
       .filter(([, formats]) => Math.abs(formats) > EPSILON)

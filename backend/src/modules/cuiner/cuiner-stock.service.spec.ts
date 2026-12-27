@@ -34,6 +34,8 @@ function makePrisma(opts: {
   fullCounts?: { warehouseId: string; completedAt: Date }[];
   /** Inventario a medio contar. */
   openCount?: string;
+  /** Platos contados ya hechos. */
+  made?: Record<string, unknown>[];
 }) {
   const lines = opts.lines ?? [
     line("l1"), // hamburguesa ×2 → receta
@@ -54,6 +56,10 @@ function makePrisma(opts: {
       findFirst: jest.fn(async () =>
         opts.openCount ? { name: opts.openCount } : null,
       ),
+    },
+    inventoryRecipeEntry: {
+      findMany: jest.fn(async () => opts.made ?? []),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
     inventoryItem: { findMany: jest.fn(async () => opts.counts ?? []) },
     cuinerConfig: {
@@ -446,6 +452,112 @@ describe("CuinerStockService (recuentos)", () => {
       }),
     ).preview("t1");
     expect(preview.consumption).toEqual([]);
+  });
+
+  describe("platos contados ya hechos", () => {
+    const COUNT = "2026-10-04T09:00:00Z";
+    const made = (quantity: number, over: Record<string, unknown> = {}) => ({
+      id: "e1",
+      recipeId: "burger",
+      quantity,
+      usedPortions: 0,
+      createdAt: new Date(COUNT),
+      inventoryId: "i1",
+      inventory: { warehouseId: "w1", completedAt: new Date(COUNT) },
+      ...over,
+    });
+    const meat = (preview: {
+      consumption: { productId: string; formats: number }[];
+    }) =>
+      preview.consumption.find((c) => c.productId === "carne")?.formats ?? 0;
+    const counts = [counted("carne", COUNT)];
+
+    it("gasta lo hecho antes que los ingredientes", async () => {
+      const prisma = makePrisma({
+        lines: [line("l1", { unidades: 5 })],
+        made: [made(3)],
+        counts,
+      });
+      const preview = await serviceWith(prisma).preview("t1");
+      // 5 vendidas, 3 ya hechas: solo 2 gastan 200 g de carne.
+      expect(meat(preview)).toBeCloseTo(0.4);
+      expect(preview.madeDishes).toEqual([
+        { recipeId: "burger", name: "Hamburguesa", portions: 3 },
+      ]);
+      await serviceWith(prisma).apply("t1");
+      expect(prisma.inventoryRecipeEntry.updateMany).toHaveBeenCalledWith({
+        where: { id: "e1", tenantId: "t1" },
+        data: { usedPortions: { increment: 3 } },
+      });
+    });
+
+    it("descuenta lo que ya se vendió en otra pasada", async () => {
+      const preview = await serviceWith(
+        makePrisma({
+          lines: [line("l1", { unidades: 5 })],
+          made: [made(3, { usedPortions: 2 })],
+          counts,
+        }),
+      ).preview("t1");
+      expect(meat(preview)).toBeCloseTo(0.8);
+    });
+
+    it("si el ingrediente no se ha contado, su stock aún lo incluye y se resta", async () => {
+      const preview = await serviceWith(
+        makePrisma({ lines: [line("l1")], made: [made(10)] }),
+      ).preview("t1");
+      expect(meat(preview)).toBeCloseTo(0.4);
+      expect(preview.madeDishes[0].portions).toBe(2);
+    });
+
+    it("lo vendido antes de contar no gasta lo hecho", async () => {
+      const preview = await serviceWith(
+        makePrisma({
+          lines: [line("l1", { createdAt: new Date("2026-10-04T08:00:00Z") })],
+          made: [made(10)],
+          counts,
+        }),
+      ).preview("t1");
+      expect(preview.madeDishes).toEqual([]);
+    });
+
+    it("una devolución repone solo lo que había salido de lo hecho", async () => {
+      const preview = await serviceWith(
+        makePrisma({
+          lines: [line("l1", { unidades: -3 })],
+          made: [made(10, { usedPortions: 1 })],
+          counts,
+        }),
+      ).preview("t1");
+      expect(preview.madeDishes[0].portions).toBe(-1);
+      expect(meat(preview)).toBeCloseTo(-0.4);
+    });
+
+    it("vale el último recuento del almacén, y contarlo entero sin el plato lo deja a 0", async () => {
+      const later = new Date("2026-10-04T12:00:00Z");
+      const recount = made(1, {
+        id: "e2",
+        inventoryId: "i2",
+        createdAt: later,
+        inventory: { warehouseId: "w1", completedAt: later },
+      });
+      const sale = [line("l1", { unidades: 5 })];
+      const again = await serviceWith(
+        makePrisma({ lines: sale, made: [made(10), recount], counts }),
+      ).preview("t1");
+      expect(again.madeDishes[0].portions).toBe(1);
+
+      const full = await serviceWith(
+        makePrisma({
+          lines: sale,
+          made: [made(10)],
+          counts,
+          fullCounts: [{ warehouseId: "w1", completedAt: later }],
+        }),
+      ).preview("t1");
+      expect(full.madeDishes).toEqual([]);
+      expect(meat(full)).toBeCloseTo(1);
+    });
   });
 
   it("cierra las líneas ya contadas sin mover stock", async () => {

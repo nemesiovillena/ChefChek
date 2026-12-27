@@ -2533,20 +2533,22 @@ model InventoryCountEntry {
 // Plato elaborado contado por una persona. Suma valor al inventario, pero no
 // mueve stock: el de sus ingredientes va aparte.
 model InventoryRecipeEntry {
-  id          String   @id @default(cuid())
-  tenantId    String
-  inventoryId String
-  recipeId    String
-  recipeName  String // snapshot: el inventario sigue legible si se borra la receta
+  id           String   @id @default(cuid())
+  tenantId     String
+  inventoryId  String
+  recipeId     String
+  recipeName   String // snapshot: el inventario sigue legible si se borra la receta
   // Lo que se escribió: raciones y/o kilos de elaborado.
-  portions    Float?
-  kilos       Float?
+  portions     Float?
+  kilos        Float?
   // Total en raciones de la receta.
-  quantity    Float
+  quantity     Float
+  // Raciones ya vendidas de lo contado aquí; las ventas gastan primero esto.
+  usedPortions Float    @default(0)
   // Coste por ración, congelado al cerrar.
-  unitCost    Float?
-  userId      String
-  createdAt   DateTime @default(now())
+  unitCost     Float?
+  userId       String
+  createdAt    DateTime @default(now())
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
