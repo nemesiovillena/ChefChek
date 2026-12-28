@@ -11,6 +11,7 @@ import { OrderSendingService } from "./services/order-sending.service";
 import { OrderReconciliationService } from "./services/order-reconciliation.service";
 import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
+import { AgreedPriceReviewService } from "./services/agreed-price-review.service";
 import { OfferResolutionService } from "./services/offer-resolution.service";
 import { CheaperSupplierService } from "./services/cheaper-supplier.service";
 import { DoubtfulOfferFormatAlertService } from "./services/doubtful-offer-format-alert.service";
@@ -57,6 +58,7 @@ import { OcrModule } from "../ocr/ocr.module";
     OrderReconciliationService,
     InvoiceService,
     PriceAgreementService,
+    AgreedPriceReviewService,
     OfferResolutionService,
     CheaperSupplierService,
     DoubtfulOfferFormatAlertService,

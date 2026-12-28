@@ -672,6 +672,39 @@ describe("ProductSupplierOffersService", () => {
         expect(data).not.toHaveProperty("agreedAt");
       });
 
+      it.each([
+        [true, 1.42],
+        [undefined, undefined],
+      ])(
+        "corregir el contenido de la caja (a mano: %s) deja el pactado en %s",
+        async (manualEdit, expected) => {
+          (prisma.product.findFirst as jest.Mock).mockResolvedValue(
+            baseProduct,
+          );
+          (
+            prisma.productSupplierOffer.findFirst as jest.Mock
+          ).mockResolvedValue({
+            ...existingOffer,
+            purchasePrice: 34.08,
+            agreedPrice: 34.08,
+          });
+          (prisma.productSupplierOffer.update as jest.Mock).mockResolvedValue(
+            {},
+          );
+
+          await service.upsertOffer(productId, supplierId, tenantId, {
+            purchasePrice: 34.08,
+            unitsPerFormat: 24,
+            referenceUnitSize: 1,
+            manualEdit,
+          });
+
+          const data = (prisma.productSupplierOffer.update as jest.Mock).mock
+            .calls[0][0].data;
+          expect(data.agreedPrice).toBe(expected);
+        },
+      );
+
       it("fijar un agreedPrice nuevo estampa agreedAt", async () => {
         (prisma.product.findFirst as jest.Mock).mockResolvedValue(baseProduct);
         (prisma.productSupplierOffer.findFirst as jest.Mock).mockResolvedValue(

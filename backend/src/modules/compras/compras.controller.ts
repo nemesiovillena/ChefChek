@@ -42,6 +42,8 @@ import { OrderSendingService } from "./services/order-sending.service";
 import { OrderReconciliationService } from "./services/order-reconciliation.service";
 import { InvoiceService } from "./services/invoice.service";
 import { PriceAgreementService } from "./services/price-agreement.service";
+import { AgreedPriceReviewService } from "./services/agreed-price-review.service";
+import { ReviewAgreedPricesDto } from "./dto/agreed-price-review.dto";
 import { OfferResolutionService } from "./services/offer-resolution.service";
 import { CatalogImportService } from "./services/catalog-import.service";
 import { CheaperSupplierService } from "./services/cheaper-supplier.service";
@@ -144,6 +146,7 @@ export class ComprasController {
     private readonly bunny: BunnyStorageService,
     private readonly purchaseListScope: PurchaseListScopeService,
     private readonly purchaseOrderIncidentService: PurchaseOrderIncidentService,
+    private readonly agreedPriceReviewService: AgreedPriceReviewService,
   ) {}
 
   /** Alcance de quien entra solo con «compras-pedidos»; null = sin límite. */
@@ -758,6 +761,32 @@ export class ComprasController {
       req.tenantId,
       id,
       dto,
+    );
+    return { success: true, data };
+  }
+
+  @Get("precios-pactados/repasar")
+  @Roles("ADMIN", "USER", "VIEWER")
+  @ApiOperation({
+    summary: "Pactados que no coinciden con el último precio pagado",
+  })
+  async listAgreedPricesToReview(@Req() req: any) {
+    const data = await this.agreedPriceReviewService.list(req.tenantId);
+    return { success: true, data };
+  }
+
+  @Post("precios-pactados/repasar")
+  @Roles("ADMIN")
+  @ApiOperation({
+    summary: "Decidir varios pactados: precio de ahora, mantener u otro precio",
+  })
+  async reviewAgreedPrices(
+    @Req() req: any,
+    @Body() dto: ReviewAgreedPricesDto,
+  ) {
+    const data = await this.agreedPriceReviewService.review(
+      req.tenantId,
+      dto.decisions,
     );
     return { success: true, data };
   }
