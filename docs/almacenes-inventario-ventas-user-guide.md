@@ -16,7 +16,7 @@ Los traspasos entre almacenes mueven existencias, pero no cambian el total.
 
 Hay dos caminos y los dos hacen lo mismo, un inventario de **un** almacén:
 
-- **Almacenes e inventario → Inventarios → Nuevo inventario.**
+- **Almacenes e inventario → Inventarios**, y **Contar** en el almacén. La lista dice cuáles faltan y deja el predeterminado para el final.
 - **Almacenes e inventario → Almacenes**, abrir uno y pulsar **Contar este almacén** o tocar un artículo de su lista.
 
 Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias personas pueden contar a la vez desde su móvil: los recuentos de un mismo artículo se suman.
@@ -27,21 +27,37 @@ Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias person
 - Si el artículo tiene contador de platos, al contarlo se ve lo que marca y, si se cuenta por piezas, un botón para usar esa cifra. Es el total de todos los sitios, no solo el de ese almacén.
 - El inventario no cambia el contador ni el contador cambia el stock.
 
-### Qué tipo elegir
+### Qué pasa al cerrar
 
-| Tipo | Qué hace al cerrar | Cuándo usarlo |
+No hay que elegir el tipo: depende de si ese almacén ya se ha contado alguna vez. Antes de empezar se explica, con un artículo de ejemplo.
+
+| Tipo | Qué hace al cerrar | Cuándo |
 |---|---|---|
-| **Reparto desde General** | Trae lo contado desde el almacén predeterminado | Primer recuento de un almacén que en ChefChek está vacío |
-| **Ajuste a lo contado** | El stock de ese almacén pasa a ser lo contado | Las demás veces. En el almacén predeterminado es el único posible |
+| **Primer recuento** | El almacén se queda con lo contado y la diferencia se resta del predeterminado | El almacén no se ha contado nunca |
+| **Recuento normal** | El almacén se queda con lo contado. Los demás no cambian | Las demás veces, y siempre en el predeterminado |
 
-El reparto **no corrige el total**. Ejemplo: el almacén general figura con 100 botellas y en la bodega hay 40. Con el reparto quedan 40 en la bodega y 60 en el general, aunque esas 60 no existan. Se corrigen al contar el general.
+Si el almacén ya se contó fuera de ChefChek y su stock es bueno, **Ya lo había contado antes** lo cambia a recuento normal.
+
+El primer recuento **no corrige el total**. Ejemplo: el almacén general figura con 100 botellas y en la bodega hay 40. Al cerrar quedan 40 en la bodega y 60 en el general, aunque esas 60 no existan. Se corrigen al contar el general.
 
 ### Orden recomendado la primera vez
 
-1. Cuenta cada almacén pequeño con **Reparto desde General** y ciérralo.
-2. Cuenta al final el almacén general con **Ajuste a lo contado**. Lo que figure y no esté, apúntalo a 0.
+1. Cuenta cada almacén pequeño y ciérralo.
+2. Cuenta al final el almacén general. Lo que figure y no esté, apúntalo a 0.
 
 Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recuento y otro.
+
+### Quitar lo que no va en ese almacén
+
+**Quitar lo que no va aquí** permite marcar varios artículos y decir en qué almacén se guardan. Vale para los próximos albaranes y ventas. Con **No lo sé todavía** quedan en **Dónde se guarda → Artículos sin sitio** y se cuentan en el predeterminado.
+
+- Si figuran existencias, se elige entre traspasarlas, apuntar 0 o dejarlas.
+- Un negativo pasa al almacén elegido o, si no se sabe, al predeterminado.
+- Lo ya contado no se puede quitar sin borrar antes su recuento.
+
+### Artículos en negativo
+
+**Sin constar aquí** indica que ha salido más de lo que figuraba en ese almacén, normalmente porque el albarán entró en otro. Se corrige contando lo que hay, o con **No queda nada**. Al cerrar, ChefChek avisa de los que falten.
 
 ### Cerrar o descartar
 
@@ -131,7 +147,7 @@ Por este orden:
 
 1. Los almacenes marcados con **Se vende primero de aquí**, como una cava, mientras les quede.
 2. El sitio del artículo o de su categoría en **Dónde se guarda**.
-3. El almacén donde se contó por última vez.
+3. El almacén donde se contó por última vez, salvo que el artículo esté en **Artículos sin sitio**.
 4. El almacén de ventas elegido en Cuiner o, si no hay, el predeterminado.
 
 El stock puede quedar en negativo. Suele indicar que falta un albarán por marcar como recibido, que alguna de sus líneas no tiene artículo o que toca contar ese artículo.

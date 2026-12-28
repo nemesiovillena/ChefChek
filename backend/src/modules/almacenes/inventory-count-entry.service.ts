@@ -45,6 +45,46 @@ export async function lockOpenInventory(
 }
 
 /**
+ * Deja la línea del inventario igual a la suma de sus entradas. Sin
+ * entradas, la línea se borra y el artículo vuelve a «sin contar».
+ */
+export async function syncInventoryItem(
+  tx: any,
+  inventoryId: string,
+  productId: string,
+  state: StockState,
+  unit: string,
+): Promise<number | null> {
+  const agg = await tx.inventoryCountEntry.aggregate({
+    where: { inventoryId, productId, state },
+    _sum: { quantity: true },
+    _count: { _all: true },
+  });
+  if (agg._count._all === 0) {
+    await tx.inventoryItem.deleteMany({
+      where: { inventoryId, productId, state },
+    });
+    return null;
+  }
+  const counted = agg._sum.quantity ?? 0;
+  await tx.inventoryItem.upsert({
+    where: {
+      inventoryId_productId_state: { inventoryId, productId, state },
+    },
+    create: {
+      inventoryId,
+      productId,
+      state,
+      quantity: counted,
+      actualQuantity: counted,
+      unit,
+    },
+    update: { quantity: counted, actualQuantity: counted },
+  });
+  return counted;
+}
+
+/**
  * Recuentos de un inventario abierto hechos por varias personas a la vez.
  * Cada recuento es una entrada con su usuario. La línea del inventario
  * (InventoryItem) guarda la suma de sus entradas, que es lo que se aplica al
@@ -152,7 +192,7 @@ export class InventoryCountEntryService {
           data: remember,
         });
       }
-      const counted = await this.syncItem(
+      const counted = await syncInventoryItem(
         tx,
         inventoryId,
         productId,
@@ -184,7 +224,7 @@ export class InventoryCountEntryService {
         },
         select: { unit: true },
       });
-      const counted = await this.syncItem(
+      const counted = await syncInventoryItem(
         tx,
         inventoryId,
         entry.productId,
@@ -231,45 +271,5 @@ export class InventoryCountEntryService {
       update: { shelf: dto.shelf },
     });
     return { productId, warehouseId, shelf: dto.shelf };
-  }
-
-  /**
-   * Deja la línea del inventario igual a la suma de sus entradas. Sin
-   * entradas, la línea se borra y el artículo vuelve a «sin contar».
-   */
-  private async syncItem(
-    tx: any,
-    inventoryId: string,
-    productId: string,
-    state: StockState,
-    unit: string,
-  ): Promise<number | null> {
-    const agg = await tx.inventoryCountEntry.aggregate({
-      where: { inventoryId, productId, state },
-      _sum: { quantity: true },
-      _count: { _all: true },
-    });
-    if (agg._count._all === 0) {
-      await tx.inventoryItem.deleteMany({
-        where: { inventoryId, productId, state },
-      });
-      return null;
-    }
-    const counted = agg._sum.quantity ?? 0;
-    await tx.inventoryItem.upsert({
-      where: {
-        inventoryId_productId_state: { inventoryId, productId, state },
-      },
-      create: {
-        inventoryId,
-        productId,
-        state,
-        quantity: counted,
-        actualQuantity: counted,
-        unit,
-      },
-      update: { quantity: counted, actualQuantity: counted },
-    });
-    return counted;
   }
 }

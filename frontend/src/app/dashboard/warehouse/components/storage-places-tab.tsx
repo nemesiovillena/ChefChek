@@ -74,7 +74,7 @@ function WarehousePicker({ label, value, warehouses, emptyLabel, disabled, onCha
  * línea y las ventas descuentan de él.
  */
 export default function StoragePlacesTab({ warehouses }: { warehouses: WarehouseResponse[] }) {
-  const { categories, products, isLoading, error, refetch, save } = useStoragePlaces();
+  const { categories, products, undecided, isLoading, error, refetch, save } = useStoragePlaces();
   const addNotification = useNotification();
   const [newProduct, setNewProduct] = useState<ComboboxProduct | null>(null);
   const active = warehouses.filter((w) => w.isActive);
@@ -118,6 +118,34 @@ export default function StoragePlacesTab({ warehouses }: { warehouses: Warehouse
           lo que ya hay guardado.
         </p>
       </div>
+
+      {undecided.length > 0 && (
+        <section aria-labelledby="storage-undecided">
+          <h3 id="storage-undecided" className="font-semibold text-text-strong">
+            Artículos sin sitio
+          </h3>
+          <p className="mt-1 text-sm text-text-muted">
+            Los quitaste de su almacén al contar. Mientras no elijas, se cuentan en el almacén predeterminado.
+          </p>
+          <ul className="mt-3 divide-y divide-line-soft border-y border-line-soft">
+            {undecided.map((p) => (
+              <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{p.name}</p>
+                  {p.categoryName && <p className="text-xs text-text-muted">{p.categoryName}</p>}
+                </div>
+                <WarehousePicker
+                  label={`Se guarda en, ${p.name}`}
+                  value={null}
+                  warehouses={active}
+                  disabled={savingId === p.id}
+                  onChange={(warehouseId) => store('articulos', p.id, warehouseId)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="storage-products">
         <h3 id="storage-products" className="font-semibold text-text-strong">

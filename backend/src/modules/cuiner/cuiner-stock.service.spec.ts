@@ -586,6 +586,21 @@ describe("CuinerStockService (recuentos)", () => {
     });
   });
 
+  it("quitado de su almacén sin decir dónde va, no sale de donde se contó", async () => {
+    const prisma = makePrisma({
+      lines: [line("l1")],
+      counts: [counted("carne", "2026-10-03T09:00:00Z", "w-congelador", 0)],
+    });
+    const rows = await prisma.product.findMany();
+    prisma.product.findMany = jest.fn(async () =>
+      rows.map((p) => ({ ...p, storageUndecided: p.id === "carne" })),
+    ) as any;
+    await serviceWith(prisma).apply("t1");
+    expect(prisma.stockMovement.create.mock.calls[0][0].data).toMatchObject({
+      warehouseId: "w1",
+    });
+  });
+
   it("contado el almacén entero, lo que ya estaba a 0 tampoco resta lo anterior", async () => {
     const preview = await serviceWith(
       makePrisma({

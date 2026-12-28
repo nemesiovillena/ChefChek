@@ -21,6 +21,8 @@ export interface StorageProduct {
 interface StoragePlaces {
   categories: StorageCategory[];
   products: StorageProduct[];
+  /** Quitados de su almacén sin decir aún dónde van. */
+  undecided?: Omit<StorageProduct, 'warehouseId'>[];
 }
 
 const KEY = ['storage-places'];
@@ -46,10 +48,17 @@ export function useStoragePlaces() {
       // Los albaranes sin confirmar proponen el sitio nuevo al abrirlos.
       queryClient.invalidateQueries({ queryKey: ['albaran'] });
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
       return queryClient.invalidateQueries({ queryKey: KEY });
     },
   });
-  return { ...query, categories: query.data?.categories ?? [], products: query.data?.products ?? [], save };
+  return {
+    ...query,
+    categories: query.data?.categories ?? [],
+    products: query.data?.products ?? [],
+    undecided: query.data?.undecided ?? [],
+    save,
+  };
 }
 
 export interface WarehouseArticle {

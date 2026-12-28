@@ -598,7 +598,7 @@ describe("InventoryService.create", () => {
       mode: "DISTRIBUTE",
     });
 
-    expect(created.name).toMatch(/^Reparto Barra /);
+    expect(created.name).toMatch(/^Primer recuento Barra /);
     expect(created.createdBy).toBe("u1");
     expect(created.mode).toBe("DISTRIBUTE");
   });
@@ -704,5 +704,77 @@ describe("InventoryService.findOne por almacén", () => {
       lines.find((l) => l.productId === id)!.counterPortions;
     expect(of("lomo")).toBe(59);
     expect(of("lubina")).toBeNull();
+  });
+});
+
+describe("InventoryService.findOne sin sitio decidido", () => {
+  it("lo que se quitó de su almacén se cuenta en el predeterminado aunque no figure", async () => {
+    const lubina = {
+      id: "lubina",
+      name: "lubina",
+      storageUndecided: true,
+      storedClean: false,
+      referenceUnit: "unidad",
+      purchaseFormat: "",
+      purchasePrice: 0,
+      unitSize: 1,
+      category: null,
+    };
+    const { prisma } = makePrisma({
+      inventory: {
+        id: "inv",
+        mode: "ADJUST",
+        status: "PENDING",
+        warehouseId: "w-general",
+        warehouse: { id: "w-general", name: "General", isDefault: true },
+        items: [],
+      },
+      stock: {},
+    });
+    prisma.product.findMany = jest.fn(async (a: any) =>
+      !a.where.id || a.where.id.in.includes("lubina") ? [lubina] : [],
+    );
+    prisma.stock.findMany = jest.fn(async () => []);
+    prisma.productShelf = { findMany: jest.fn(async () => []) };
+    prisma.user = { findMany: jest.fn(async () => []) };
+    prisma.recipeIngredient = { findMany: jest.fn(async () => []) };
+    const { lines } = await serviceOf(prisma).findOne("t1", "inv");
+    expect(lines).toMatchObject([{ productId: "lubina", here: true }]);
+  });
+});
+
+describe("InventoryService.warehouseStatus", () => {
+  it("dice cuáles no se han contado nunca y cuál está a medias", async () => {
+    const closedAt = new Date("2026-12-28T10:00:00Z");
+    const prisma: any = {
+      warehouse: {
+        findMany: jest.fn(async () => [
+          { id: "barra", name: "Barra", isDefault: false },
+          { id: "cong", name: "Congelador 1", isDefault: false },
+          { id: "gen", name: "General", isDefault: true },
+        ]),
+      },
+      inventory: {
+        groupBy: jest.fn(async () => [
+          { warehouseId: "barra", _max: { completedAt: closedAt } },
+        ]),
+        findMany: jest.fn(async () => [
+          {
+            id: "inv",
+            warehouseId: "cong",
+            items: [{ productId: "a" }, { productId: "a" }],
+            recipeEntries: [{ recipeId: "r" }],
+          },
+        ]),
+      },
+    };
+    expect(await serviceOf(prisma).warehouseStatus("t1")).toEqual([
+      expect.objectContaining({ lastCountedAt: closedAt, openInventory: null }),
+      expect.objectContaining({
+        lastCountedAt: null,
+        openInventory: { id: "inv", counted: 2 },
+      }),
+      expect.objectContaining({ isDefault: true, lastCountedAt: null }),
+    ]);
   });
 });

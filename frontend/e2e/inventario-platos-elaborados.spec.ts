@@ -80,6 +80,16 @@ async function openInventory(page: Page, withRecipes = true) {
         candidate("tarta", "Tarta sin peso", { portionGrams: null, unitCost: 2, labels: 1 }),
       ]);
     }
+    if (path.endsWith("/inventarios/almacenes"))
+      return ok([
+        {
+          id: "w",
+          name: "Congelador 1",
+          isDefault: true,
+          lastCountedAt: null,
+          openInventory: summary.status === "PENDING" ? { id: "inv", counted: 0 } : null,
+        },
+      ]);
     if (path.endsWith("/inventarios")) return ok([{ ...summary, _count: { items: 0, recipes: 0 } }]);
     if (path.endsWith("/inventarios/inv")) {
       return ok({
@@ -100,7 +110,9 @@ async function openInventory(page: Page, withRecipes = true) {
     localStorage.setItem("tenant_id", user.tenantId);
   }, USER);
   await page.goto("/dashboard/warehouse?tab=inventarios");
-  await page.getByText("Inventario Congelador 1").first().click();
+  await page
+    .getByRole("button", { name: /^Seguir contando|^Inventario Congelador 1/ })
+    .click();
   return posts;
 }
 

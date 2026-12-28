@@ -196,6 +196,8 @@ model Product {
   categoryId         String?
   // Dónde se guarda, si no va donde el resto de su categoría.
   storageWarehouseId String?
+  // Aún no se sabe dónde va: tampoco sigue a su categoría.
+  storageUndecided   Boolean @default(false)
   supplierId         String?
 
   // Unidad de referencia (simplificado: UC + referencia)
