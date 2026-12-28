@@ -114,3 +114,66 @@ describe("StorageWarehouseService", () => {
     );
   });
 });
+
+describe("StorageWarehouseService.listArticles", () => {
+  const stock = (warehouseId: string, quantity: number, state = "RAW") => ({
+    warehouseId,
+    quantity,
+    state,
+    warehouse: { name: WAREHOUSES.find((w) => w.id === warehouseId)!.name },
+  });
+  const product = (id: string, categoryId: string, stocks: unknown[]) => ({
+    id,
+    name: id,
+    categoryId,
+    storageWarehouseId: null,
+    referenceUnit: "kilo",
+    purchaseFormat: "",
+    category: { name: "Pescado" },
+    stocks,
+    shelves: [],
+  });
+
+  function setup() {
+    const { prisma, service } = makeService();
+    prisma.product.findMany = jest.fn(async () => [
+      product("bacalao", "pescado", [stock("w-general", 12)]),
+      product("lubina", "pescado", [
+        stock("w-cong", 3),
+        stock("w-cong", 1.5, "CLEAN"),
+      ]),
+      product("polo", "helado", [stock("w-cong", 4)]),
+      product("otro", "helado", [stock("w-general", 2)]),
+    ]) as any;
+    (prisma.warehouse as any).findFirst = jest.fn(
+      async (a: any) => WAREHOUSES.find((w) => w.id === a.where.id) ?? null,
+    );
+    return service;
+  }
+
+  it("lista lo que se guarda aquí, aunque el stock figure en otro almacén", async () => {
+    const list = await setup().listArticles("t1", "w-cong");
+    expect(list.map((a) => a.id)).toEqual(["bacalao", "lubina", "polo"]);
+    expect(list[0]).toMatchObject({
+      quantity: 0,
+      storedIn: null,
+      elsewhere: [{ warehouseName: "General", quantity: 12, state: "RAW" }],
+    });
+    // Sucio y limpio van por separado.
+    expect(list[1]).toMatchObject({ quantity: 3, cleanQuantity: 1.5 });
+  });
+
+  it("incluye lo que hay aquí y se guarda en otro sitio, y dice en cuál", async () => {
+    const list = await setup().listArticles("t1", "w-general");
+    expect(list.map((a) => [a.id, a.storedIn])).toEqual([
+      ["bacalao", "Congelador General"],
+      ["otro", null],
+    ]);
+  });
+
+  it("rechaza un almacén que no es del local", async () => {
+    await expect(setup().listArticles("t1", "ajeno")).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});

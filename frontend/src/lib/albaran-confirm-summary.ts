@@ -18,7 +18,11 @@ export interface PriceChange {
 }
 
 export interface AlbaranConfirmSummary {
-  /** Líneas confirmadas: son las que entran en stock y actualizan precios. */
+  /** La cantidad ya entró al recibir la mercancía: confirmar solo pone precios. */
+  alreadyInStock: boolean;
+  /** Líneas recibidas que esperan a tener artículo o a aclarar qué es «1 ud». */
+  notInStock: number;
+  /** Líneas confirmadas: son las que actualizan precios. */
   stockLines: number;
   /** Cuántas líneas entran en cada almacén, el que más primero. */
   destinations: { name: string; lines: number }[];
@@ -67,7 +71,14 @@ export function buildAlbaranConfirmSummary(albaran: Albaran, lines: AlbaranLine[
   priceChanges.sort((a, b) => b.percent - a.percent);
   const bigChanges = priceChanges.filter((c) => Math.abs(c.percent) > BIG_PRICE_CHANGE_PERCENT);
 
+  const alreadyInStock = !!albaran.receivedAt;
   return {
+    alreadyInStock,
+    notInStock: alreadyInStock
+      ? lines.filter(
+          (l) => l.lineStatus !== 'RECHAZADO' && (!l.matchedProduct || (l.pricePreview?.needsBasis && !l.unitBasis)),
+        ).length
+      : 0,
     stockLines: confirmed.length,
     destinations: [...byWarehouse].map(([name, count]) => ({ name, lines: count })).sort((a, b) => b.lines - a.lines),
     priceChanges,

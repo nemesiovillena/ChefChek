@@ -1,5 +1,7 @@
 import { CuinerTicketsService } from "./cuiner-tickets.service";
 
+const portionLedger = { applyTickets: jest.fn().mockResolvedValue(0) };
+
 function makeTx() {
   return {
     $executeRaw: jest.fn().mockResolvedValue(1),
@@ -13,10 +15,15 @@ function makeTx() {
 }
 
 describe("CuinerTicketsService.ingest", () => {
+  beforeEach(() => portionLedger.applyTickets.mockClear());
+
   it("guarda cabeceras, reemplaza los cobros de esos tickets y avanza el cursor", async () => {
     const tx = makeTx();
     const prisma = { $transaction: jest.fn((fn: any) => fn(tx)) };
-    const service = new CuinerTicketsService(prisma as any);
+    const service = new CuinerTicketsService(
+      prisma as any,
+      portionLedger as any,
+    );
     const result = await service.ingest("t1", {
       cursor: 3342386,
       tickets: [
@@ -68,24 +75,32 @@ describe("CuinerTicketsService.ingest", () => {
       data: { ticketCursor: 3342386 },
     });
     expect(result).toEqual({ ticketCursor: 3342386, tickets: 2, payments: 2 });
+    expect(portionLedger.applyTickets).toHaveBeenCalledWith("t1");
   });
 
   it("un lote vacío (tickets de otros centros) solo avanza el cursor", async () => {
     const tx = makeTx();
-    const service = new CuinerTicketsService({
-      $transaction: jest.fn((fn: any) => fn(tx)),
-    } as any);
+    const service = new CuinerTicketsService(
+      {
+        $transaction: jest.fn((fn: any) => fn(tx)),
+      } as any,
+      portionLedger as any,
+    );
     await service.ingest("t1", { cursor: 10, tickets: [], payments: [] });
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.cuinerTicketPayment.deleteMany).not.toHaveBeenCalled();
     expect(tx.cuinerConfig.update).toHaveBeenCalled();
+    expect(portionLedger.applyTickets).not.toHaveBeenCalled();
   });
 
   it("un id repetido en el lote se guarda una vez (gana el último)", async () => {
     const tx = makeTx();
-    const service = new CuinerTicketsService({
-      $transaction: jest.fn((fn: any) => fn(tx)),
-    } as any);
+    const service = new CuinerTicketsService(
+      {
+        $transaction: jest.fn((fn: any) => fn(tx)),
+      } as any,
+      portionLedger as any,
+    );
     const res = await service.ingest("t1", {
       cursor: 5,
       tickets: [
@@ -129,9 +144,12 @@ describe("CuinerTicketsService.ingest", () => {
 
   it("guarda los camareros con el código sin ceros a la izquierda", async () => {
     const tx = makeTx();
-    const service = new CuinerTicketsService({
-      $transaction: jest.fn((fn: any) => fn(tx)),
-    } as any);
+    const service = new CuinerTicketsService(
+      {
+        $transaction: jest.fn((fn: any) => fn(tx)),
+      } as any,
+      portionLedger as any,
+    );
     await service.ingest("t1", {
       cursor: 1,
       tickets: [],

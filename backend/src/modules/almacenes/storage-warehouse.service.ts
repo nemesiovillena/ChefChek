@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import { STOCK_CLEAN, STOCK_RAW } from "../../common/utils/stock-state.util";
 
 /** De dónde sale el almacén: del propio artículo o de su categoría. */
 export interface StorageWarehouse {
@@ -128,6 +129,76 @@ export class StorageWarehouseService {
           warehouseId: p.storageWarehouseId!,
         })),
     };
+  }
+
+  /**
+   * Artículos de un almacén: los que se guardan en él y los que tienen stock
+   * en él aunque se guarden en otro sitio. Cada uno con lo que hay aquí y en
+   * qué otros almacenes figura.
+   */
+  async listArticles(tenantId: string, warehouseId: string) {
+    const warehouse = await this.prisma.warehouse.findFirst({
+      where: { id: warehouseId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!warehouse) {
+      throw new NotFoundException("Almacén no encontrado");
+    }
+    const products = await this.prisma.product.findMany({
+      where: { tenantId, deletedAt: null, tracksInventory: true },
+      select: {
+        id: true,
+        name: true,
+        referenceUnit: true,
+        purchaseFormat: true,
+        category: { select: { name: true } },
+        stocks: {
+          where: { tenantId, quantity: { not: 0 } },
+          select: {
+            warehouseId: true,
+            quantity: true,
+            state: true,
+            warehouse: { select: { name: true } },
+          },
+        },
+        shelves: { where: { warehouseId }, select: { shelf: true } },
+      },
+      orderBy: { name: "asc" },
+    });
+    const homes = await this.resolveForProducts(
+      tenantId,
+      products.map((p) => p.id),
+    );
+    return products.flatMap((p) => {
+      const home = homes.get(p.id);
+      const here = p.stocks.filter((s) => s.warehouseId === warehouseId);
+      const storedHere = home?.warehouseId === warehouseId;
+      if (!storedHere && here.length === 0) {
+        return [];
+      }
+      const quantityOf = (state: string) =>
+        here.find((s) => s.state === state)?.quantity ?? 0;
+      return [
+        {
+          id: p.id,
+          name: p.name,
+          categoryName: p.category?.name ?? null,
+          unit: p.referenceUnit || p.purchaseFormat || "ud",
+          shelf: p.shelves[0]?.shelf ?? null,
+          quantity: quantityOf(STOCK_RAW),
+          cleanQuantity: quantityOf(STOCK_CLEAN),
+          /** Dónde se guarda si no es aquí; null si es aquí o sin decidir. */
+          storedIn: storedHere ? null : (home?.warehouseName ?? null),
+          elsewhere: p.stocks
+            .filter((s) => s.warehouseId && s.warehouseId !== warehouseId)
+            .map((s) => ({
+              warehouseName: s.warehouse?.name ?? "",
+              quantity: s.quantity,
+              state: s.state,
+            })),
+        },
+      ];
+    });
   }
 
   async setCategory(

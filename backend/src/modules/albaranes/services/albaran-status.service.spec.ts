@@ -18,6 +18,7 @@ describe("AlbaranStatusService", () => {
     albaranReturn: { count: jest.fn().mockResolvedValue(0) },
   };
   const stockService = {
+    syncReceivedStock: jest.fn(),
     processStockOnConfirmation: jest.fn(),
     findLinesNeedingUnitBasis: jest.fn().mockResolvedValue([]),
   };
@@ -100,7 +101,7 @@ describe("AlbaranStatusService", () => {
           tenantId: "t1",
           status: AlbaranStatus.PENDIENTE,
         },
-        data: { status: AlbaranStatus.REVISADO },
+        data: { status: AlbaranStatus.REVISADO, receivedAt: expect.any(Date) },
       });
       expect(stockService.processStockOnConfirmation).not.toHaveBeenCalled();
     });
@@ -143,7 +144,32 @@ describe("AlbaranStatusService", () => {
       prisma.albaran.updateMany.mockResolvedValue({ count: 1 });
       await service.transitionStatus("alb-1", "t1", AlbaranStatus.REVISADO);
       expect(prisma.albaran.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: AlbaranStatus.REVISADO } }),
+        expect.objectContaining({
+          data: {
+            status: AlbaranStatus.REVISADO,
+            receivedAt: expect.any(Date),
+          },
+        }),
+      );
+    });
+
+    it("al recibir entra el stock; si falla, no se queda recibido", async () => {
+      prisma.albaran.findFirst.mockResolvedValue(buildAlbaran());
+      prisma.albaran.updateMany.mockResolvedValue({ count: 1 });
+      await service.transitionStatus("alb-1", "t1", AlbaranStatus.REVISADO);
+      expect(stockService.syncReceivedStock).toHaveBeenCalledWith(
+        "alb-1",
+        "t1",
+      );
+
+      stockService.syncReceivedStock.mockRejectedValueOnce(new Error("sin BD"));
+      await expect(
+        service.transitionStatus("alb-1", "t1", AlbaranStatus.REVISADO),
+      ).rejects.toThrow("sin BD");
+      expect(prisma.albaran.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: { status: AlbaranStatus.PENDIENTE, receivedAt: null },
+        }),
       );
     });
 

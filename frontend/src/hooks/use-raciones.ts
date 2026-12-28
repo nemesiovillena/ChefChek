@@ -29,6 +29,8 @@ export interface PortionCounter {
   active: boolean;
   available: number;
   activeLabels: number;
+  /** Lo que han sumado las etiquetas emitidas hace poco. */
+  recentLabelLoad?: { quantity: number; at: string } | null;
   state: PortionState;
   /** Lo que marca el Contador de platos de Cuiner (enlace en vivo). */
   cuinerAvailable: number | null;
@@ -100,6 +102,15 @@ export interface PortionMovement {
   reason: string | null;
   userName: string | null;
   createdAt: string;
+}
+
+/** «hoy a las 16:37» o «el 9/12 a las 16:37». */
+export function fmtLoadMoment(iso: string): string {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? `hoy a las ${time}`
+    : `el ${d.getDate()}/${d.getMonth() + 1} a las ${time}`;
 }
 
 export interface PortionCounterLabel {

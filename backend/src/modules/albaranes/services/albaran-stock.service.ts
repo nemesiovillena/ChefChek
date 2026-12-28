@@ -15,7 +15,7 @@ import {
   detectChargeChange,
   previousChargeAmounts,
 } from "./service-charge-price";
-import { LineStatus, LineMatchStatus } from "@prisma/client";
+import { AlbaranStatus, LineStatus, LineMatchStatus } from "@prisma/client";
 import { resolveAlbaranLineCost } from "../../../common/utils/albaran-line-cost.util";
 import { normalizeProductNameCase } from "../../../common/utils/product-name-case.util";
 import { resolveDefaultWarehouseId } from "../../almacenes/default-warehouse";
@@ -28,7 +28,11 @@ import {
   toReferenceQuantity,
   toStockEntry,
 } from "../../../common/utils/stock-units.util";
-import { STOCK_RAW } from "../../../common/utils/stock-state.util";
+import {
+  LineStockTarget,
+  moveReceivedStock,
+  syncLineStock,
+} from "./line-stock-ledger";
 
 /**
  * Normaliza cualquier variante de unidad leída del OCR (kg, Kg, kilo, L,
@@ -81,6 +85,14 @@ function stockEntry(
     basis,
   );
 }
+
+/** Dos cambios a la vez en un albarán no pueden mover su stock dos veces. */
+async function lockAlbaran(tx: any, albaranId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "albaranes" WHERE "id" = ${albaranId} FOR UPDATE`;
+}
+
+const returnReason = (albaran: { id: string; internalNumber: string }) =>
+  `Devolución al proveedor en albarán ${albaran.internalNumber} (${albaran.id})`;
 
 /** Lo que dejaría una línea en la ficha si se confirma (ver linePricePreviews). */
 export interface LinePricePreview {
@@ -166,23 +178,16 @@ export class AlbaranStockService {
   ) {}
 
   /**
-   * Process stock entry when albaran transitions to CONFIRMADO.
-   * Idempotent: skips if stock movements already exist for this albaran.
+   * Confirmación de oficina: precios, ofertas y lotes de cada línea. El stock
+   * ya entró con «Mercancía recibida» y aquí solo se mueve la diferencia; los
+   * albaranes anteriores a esa regla entran ahora. Repetirla no hace nada.
    */
   async processStockOnConfirmation(
     albaranId: string,
     tenantId: string,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      // Idempotency check
-      const existingMovements = await tx.stockMovement.findFirst({
-        where: { reason: { contains: albaranId } },
-      });
-      if (existingMovements) {
-        this.logger.log(`Albarán ${albaranId}: stock ya procesado, omitiendo`);
-        return;
-      }
-
+      await lockAlbaran(tx, albaranId);
       const found = await tx.albaran.findFirst({
         where: { id: albaranId, tenantId },
         include: { lines: true, supplier: true },
@@ -190,6 +195,18 @@ export class AlbaranStockService {
 
       if (!found) {
         this.logger.warn(`Albarán ${albaranId} no encontrado`);
+        return;
+      }
+      // Los recibidos con fecha ya tienen movimientos de la recepción; en los
+      // anteriores y en los manuales, tenerlos significa que ya se asentó todo.
+      const settled =
+        found.costsAppliedAt ||
+        (!found.receivedAt &&
+          (await tx.stockMovement.findFirst({
+            where: { reason: { contains: albaranId } },
+          })));
+      if (settled) {
+        this.logger.log(`Albarán ${albaranId}: ya asentado, omitiendo`);
         return;
       }
       const albaran = await this.withWarehouse(tx, found, tenantId);
@@ -218,6 +235,10 @@ export class AlbaranStockService {
       for (const line of ordered) {
         await this.processConfirmedLine(tx, albaran, line, tenantId);
       }
+      await tx.albaran.update({
+        where: { id: albaranId },
+        data: { costsAppliedAt: new Date() },
+      });
 
       this.logger.log(
         `Albarán ${albaranId}: procesadas ${confirmedLines.length} líneas`,
@@ -228,6 +249,178 @@ export class AlbaranStockService {
         await this.generateSupplierHints(tx, albaran, confirmedLines, tenantId);
       }
     });
+  }
+
+  /**
+   * Pone el stock al día con un albarán recibido y aún sin confirmar: entra lo
+   * que tiene artículo y, tras cada cambio, se mueve solo la diferencia. No toca
+   * precios. No hace nada en los demás estados ni en los albaranes que se
+   * recibieron antes de que la cantidad entrara al recibir.
+   */
+  async syncReceivedStock(albaranId: string, tenantId: string): Promise<void> {
+    await this.prisma.$transaction(
+      async (tx: any) => {
+        await lockAlbaran(tx, albaranId);
+        const found = await tx.albaran.findFirst({
+          where: { id: albaranId, tenantId },
+          include: { lines: true },
+        });
+        if (found?.status !== AlbaranStatus.REVISADO || !found.receivedAt) {
+          return;
+        }
+        const albaran = await this.withWarehouse(tx, found, tenantId);
+        const lines = await this.fixLineWarehouses(
+          tx,
+          albaran,
+          albaran.lines,
+          tenantId,
+          false,
+        );
+        for (const line of lines) {
+          const receipt = await this.receiptOf(tx, albaran, line, tenantId);
+          if (receipt !== undefined) {
+            await syncLineStock(
+              tx,
+              tenantId,
+              albaran,
+              line,
+              receipt?.target ?? null,
+              { reason: receipt?.reason },
+            );
+          }
+        }
+      },
+      { timeout: 30000 },
+    );
+  }
+
+  /** Saca del stock lo que metió un albarán sin confirmar que se va a borrar. */
+  async releaseReceivedStock(
+    albaranId: string,
+    tenantId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(
+      async (tx: any) => {
+        await lockAlbaran(tx, albaranId);
+        const albaran = await tx.albaran.findFirst({
+          where: { id: albaranId, tenantId },
+          include: { lines: true },
+        });
+        for (const line of albaran?.lines ?? []) {
+          await syncLineStock(tx, tenantId, albaran, line, null, {
+            reason: `Eliminado el albarán ${albaran.internalNumber} (${albaran.id})`,
+          });
+        }
+      },
+      { timeout: 30000 },
+    );
+  }
+
+  /**
+   * Lo que una línea recibida mete en stock. null = nada (rechazada, sin
+   * artículo, cargo sin inventario, abono de una devolución o «ud» sin aclarar);
+   * undefined = el artículo ya no existe y no se toca.
+   */
+  private async receiptOf(
+    tx: any,
+    albaran: any,
+    line: any,
+    tenantId: string,
+  ): Promise<{ target: LineStockTarget; reason?: string } | null | undefined> {
+    if (line.lineStatus === LineStatus.RECHAZADO || !line.matchedProductId) {
+      return null;
+    }
+    const albaranReturn = await tx.albaranReturn.findFirst({
+      where: {
+        OR: [{ appliedLineId: line.id }, { creditNoteLineId: line.id }],
+      },
+    });
+    if (albaranReturn?.creditNoteLineId === line.id) {
+      return null;
+    }
+    const product = await tx.product.findFirst({
+      where: { id: line.matchedProductId, tenantId },
+      select: {
+        id: true,
+        tracksInventory: true,
+        discountPercentage: true,
+        ...STOCK_UNIT_PRODUCT_FIELDS,
+      },
+    });
+    if (!product) {
+      return undefined;
+    }
+    const quantity = Number(line.quantity);
+    if (!product.tracksInventory || quantity === 0) {
+      return null;
+    }
+    const stockProduct = await withSupplierFormat(
+      tx,
+      product,
+      albaran.supplierId,
+      tenantId,
+    );
+    const cost = albaranReturn
+      ? Number(line.unitPrice)
+      : resolveAlbaranLineCost({
+          applyDiscountToCost: !!albaran.applyDiscountToCost,
+          quantity,
+          unitPrice: Number(line.unitPrice),
+          totalPrice:
+            line.totalPrice === null || line.totalPrice === undefined
+              ? null
+              : Number(line.totalPrice),
+          discountPercentage: product.discountPercentage,
+        });
+    if (
+      quantity > 0 &&
+      cost > 0 &&
+      !line.unitBasis &&
+      toReferenceQuantity(stockProduct, quantity, line.unit, cost).needsBasis
+    ) {
+      return null;
+    }
+    const entry = stockEntry(
+      stockProduct,
+      quantity,
+      line.unit || "kilo",
+      cost,
+      line.unitBasis,
+    );
+    return {
+      target: {
+        productId: product.id,
+        warehouseId: albaranReturn
+          ? await this.returnWarehouseId(tx, albaran, line, albaranReturn)
+          : (line.warehouseId ?? albaran.warehouseId),
+        ...entry,
+      },
+      reason: albaranReturn ? returnReason(albaran) : undefined,
+    };
+  }
+
+  /** El género devuelto sale de donde entró: el almacén de la línea original. */
+  private async returnWarehouseId(
+    tx: any,
+    albaran: { warehouseId: string | null },
+    line: { warehouseId?: string | null },
+    albaranReturn: { lineId: string | null },
+  ): Promise<string | null> {
+    const original = albaranReturn.lineId
+      ? await tx.albaranLine.findUnique({
+          where: { id: albaranReturn.lineId },
+          select: {
+            warehouseId: true,
+            albaran: { select: { warehouseId: true } },
+          },
+        })
+      : null;
+    return (
+      original?.warehouseId ??
+      original?.albaran?.warehouseId ??
+      line.warehouseId ??
+      albaran.warehouseId
+    );
   }
 
   /**
@@ -409,13 +602,16 @@ export class AlbaranStockService {
    * Decide el almacén de cada línea (el elegido en ella, el de su artículo o
    * categoría, o el de la cabecera) y lo deja guardado si no es el de la
    * cabecera: correcciones y devoluciones posteriores van al mismo sitio aunque
-   * después se cambie dónde se guarda esa categoría.
+   * después se cambie dónde se guarda esa categoría. Al recibir no se guarda
+   * (`save` false): oficina aún puede cambiarlo, y la pantalla lo mostraría como
+   * elegido a mano.
    */
   private async fixLineWarehouses(
     tx: any,
     albaran: { warehouseId: string | null },
     lines: any[],
     tenantId: string,
+    save = true,
   ): Promise<any[]> {
     const destinations = await this.storageWarehouses.resolveForLines(
       tenantId,
@@ -426,7 +622,7 @@ export class AlbaranStockService {
     for (const line of lines) {
       const warehouseId =
         destinations.get(line.id)?.warehouseId ?? albaran.warehouseId;
-      if (warehouseId !== (line.warehouseId ?? albaran.warehouseId)) {
+      if (save && warehouseId !== (line.warehouseId ?? albaran.warehouseId)) {
         await tx.albaranLine.update({
           where: { id: line.id },
           data: { warehouseId },
@@ -478,9 +674,12 @@ export class AlbaranStockService {
       internalNumber: string;
       warehouseId: string | null;
       supplierId: string | null;
+      receivedAt?: Date | null;
+      createdAt?: Date;
     },
     line: {
       id: string;
+      stockedProductId?: string | null;
       matchedProductId: string | null;
       unit: string | null;
       unitPrice?: number | null;
@@ -520,38 +719,19 @@ export class AlbaranStockService {
       });
     }
 
-    await tx.stockMovement.create({
-      data: {
-        productId: product.id,
-        warehouseId,
-        lotId: lot?.id,
-        type: "ADJUSTMENT",
-        ...entry.movement,
-        reason: `Corrección de cantidad en albarán ${albaran.internalNumber} (${albaran.id}): ${oldQuantity} → ${newQuantity}`,
-      },
-    });
-
-    const existingStock = await tx.stock.findFirst({
-      where: {
-        productId: product.id,
-        warehouseId: warehouseId || null,
-        tenantId,
-        state: STOCK_RAW,
-      },
-    });
-    if (existingStock) {
-      await tx.stock.update({
-        where: { id: existingStock.id },
-        data: { quantity: { increment: entry.quantity } },
-      });
-    } else {
-      await tx.stock.create({
-        data: {
-          tenantId,
-          productId: product.id,
-          warehouseId,
-          quantity: entry.quantity,
-        },
+    await moveReceivedStock(
+      tx,
+      tenantId,
+      albaran,
+      { productId: product.id, warehouseId, ...entry },
+      "ADJUSTMENT",
+      `Corrección de cantidad en albarán ${albaran.internalNumber} (${albaran.id}): ${oldQuantity} → ${newQuantity}`,
+      lot?.id,
+    );
+    if (line.stockedProductId) {
+      await tx.albaranLine.update({
+        where: { id: line.id },
+        data: { stockedQuantity: { increment: entry.quantity } },
       });
     }
   }
@@ -585,21 +765,12 @@ export class AlbaranStockService {
       return;
     }
 
-    // El género sale de donde entró: el almacén de la línea original.
-    const original = albaranReturn.lineId
-      ? await tx.albaranLine.findUnique({
-          where: { id: albaranReturn.lineId },
-          select: {
-            warehouseId: true,
-            albaran: { select: { warehouseId: true } },
-          },
-        })
-      : null;
-    const warehouseId =
-      original?.warehouseId ??
-      original?.albaran?.warehouseId ??
-      line.warehouseId ??
-      albaran.warehouseId;
+    const warehouseId = await this.returnWarehouseId(
+      tx,
+      albaran,
+      line,
+      albaranReturn,
+    );
 
     const quantity = Number(line.quantity); // negativa
     const product = line.matchedProductId
@@ -634,40 +805,14 @@ export class AlbaranStockService {
         });
       }
 
-      await tx.stockMovement.create({
-        data: {
-          productId: product.id,
-          warehouseId,
-          lotId: lot?.id,
-          type: "ADJUSTMENT",
-          ...entry.movement,
-          reason: `Devolución al proveedor en albarán ${albaran.internalNumber} (${albaran.id})`,
-        },
-      });
-
-      const existingStock = await tx.stock.findFirst({
-        where: {
-          productId: product.id,
-          warehouseId: warehouseId || null,
-          tenantId,
-          state: STOCK_RAW,
-        },
-      });
-      if (existingStock) {
-        await tx.stock.update({
-          where: { id: existingStock.id },
-          data: { quantity: { increment: entry.quantity } },
-        });
-      } else {
-        await tx.stock.create({
-          data: {
-            tenantId,
-            productId: product.id,
-            warehouseId,
-            quantity: entry.quantity,
-          },
-        });
-      }
+      await syncLineStock(
+        tx,
+        tenantId,
+        albaran,
+        line,
+        { productId: product.id, warehouseId, ...entry },
+        { reason: returnReason(albaran), lotId: lot?.id },
+      );
       this.logger.log(`Devolución: ${product.name} ${quantity} ${line.unit}`);
     }
 
@@ -949,45 +1094,17 @@ export class AlbaranStockService {
           lineUnitPrice,
           line.unitBasis,
         );
-        await tx.stockMovement.create({
-          data: {
-            productId: product.id,
-            warehouseId,
-            lotId: lot?.id,
-            type: "ENTRANCE",
-            ...entry.movement,
-            reason: `Entrada desde albarán ${albaran.internalNumber} (${albaran.id})`,
-          },
-        });
-
-        // Upsert stock
-        const existingStock = await tx.stock.findFirst({
-          where: {
-            productId: product.id,
-            warehouseId: warehouseId || null,
-            tenantId,
-            state: STOCK_RAW,
-          },
-        });
-
-        if (existingStock) {
-          await tx.stock.update({
-            where: { id: existingStock.id },
-            data: { quantity: { increment: entry.quantity } },
-          });
-        } else {
-          await tx.stock.create({
-            data: {
-              tenantId,
-              productId: product.id,
-              warehouseId,
-              quantity: entry.quantity,
-            },
-          });
-        }
+        await syncLineStock(
+          tx,
+          tenantId,
+          albaran,
+          line,
+          { productId: product.id, warehouseId, ...entry },
+          { lotId: lot?.id },
+        );
 
         this.logger.log(
-          `Stock actualizado: ${product.name} +${entry.quantity} ${entry.movement.unit} (${lineQuantity} ${lineUnit})`,
+          `Stock actualizado: ${product.name} ${entry.quantity} ${entry.movement.unit} (${lineQuantity} ${lineUnit})`,
         );
       }
     } else {

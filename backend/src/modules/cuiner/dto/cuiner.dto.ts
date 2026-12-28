@@ -117,6 +117,22 @@ export class SetDishMapsBulkDto {
   items!: SetDishMapDto[];
 }
 
+export class DishKeyDto {
+  @IsIn(["P", "I", "M"])
+  tipo!: "P" | "I" | "M";
+
+  @Matches(CUINER_CODE)
+  producto!: string;
+}
+
+export class DeleteDishMapsBulkDto {
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => DishKeyDto)
+  items!: DishKeyDto[];
+}
+
 export class CreateServingMeasureDto {
   @IsString()
   @MaxLength(60)

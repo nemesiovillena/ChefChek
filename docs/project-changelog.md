@@ -10,6 +10,44 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-27: Las ventas gastan primero lo ya hecho
+
+- Al descontar ventas de Cuiner, las raciones contadas como elaboradas en el último inventario se gastan antes que los ingredientes, también dentro de otros platos. Cuiner → Ventas lo muestra en «Sale de lo ya hecho».
+- Un inventario abierto con solo platos elaborados también detiene el descuento.
+
+---
+
+## 2026-12-23: Ayuda por módulo
+
+- **Herramientas → Ayuda**: una guía por módulo, con buscador. Solo salen las de los módulos activos que la persona puede abrir (la misma regla que el menú, `use-visible-nav.ts`).
+- Enlace «Ayuda» junto al título de las pantallas que usan `PageHeader`, entre ellas Almacenes y Cuiner.
+- Los textos están en `frontend/src/features/help/guides/`. La comprobación «Ayuda al día» de GitHub falla si un PR cambia pantallas o módulos sin tocar su guía; un módulo nuevo en el menú sin guía hace fallar `e2e/ayuda-por-modulo.spec.ts`.
+
+---
+
+## 2026-12-23: Platos elaborados en el inventario
+
+- El recuento de cada almacén incluye platos elaborados, por raciones o por kilos ya hechos, valorados con el coste de su receta. El valor queda fijo al cerrar.
+- Propone los que tienen contador de platos o etiquetas sin retirar y avisa de lo ya contado en otro almacén. No mueve el stock de los ingredientes.
+
+---
+
+## 2026-12-23: La mercancía entra en el almacén al recibirla
+
+- «Mercancía recibida» suma las cantidades al stock; la confirmación de oficina fija precios y lotes y mueve solo diferencias.
+- Lo recibido antes de contar un artículo no se suma de nuevo, y lo que llega a medio contar se conserva al cerrar el inventario.
+
+---
+
+## 2026-12-23: Stock al día con las ventas de Cuiner
+
+- **Enlazar platos**: Cuiner → Platos → «Por enlazar» propone receta o artículo para cada plato, bebida o extra vendido. Sustituye al enlace rápido por marca.
+- **Descuento automático** de las ventas a las 5:30 y a las 18:30, opcional por cliente. No resta lo vendido antes del último recuento y espera si hay un inventario a medio contar.
+- **Inventario por almacén**: cada almacén se cuenta con sus artículos, también desde su propia lista.
+- Ver `almacenes-inventario-ventas-user-guide.md`.
+
+---
+
 ## 2026-10-13 — Check-In, Turnos y Portal del empleado (módulos `check-in`, `turnos`, `rrhh`)
 
 - **`check-in`**: fichaje personal, kiosco (contraseña de Equipo o PIN) y sin conexión; registro de jornada inalterable con correcciones documentadas, hojas de horas e informes para la Inspección.

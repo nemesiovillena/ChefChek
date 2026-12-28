@@ -47,43 +47,65 @@ export class PortionCounterService {
     const ids = counters.map((c) => c.id);
     const settings = await this.settings.get(tenantId);
 
-    const [labelSums, expiredLabels, shortfalls, lastSale, dishNames] =
-      await Promise.all([
-        this.prisma.foodLabel.groupBy({
-          by: ["portionCounterId"],
-          where: {
-            portionCounterId: { in: ids },
-            voidedAt: null,
-            retiredAt: null,
-          },
-          _sum: { portionsRemaining: true },
-          _count: { _all: true },
-        }),
-        this.expiredLabelsWithPortions(tenantId),
-        this.prisma.portionMovement.findMany({
-          where: {
-            tenantId,
-            shortfall: true,
-            createdAt: { gte: new Date(Date.now() - SHORTFALL_WINDOW_MS) },
-          },
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            counterId: true,
-            quantity: true,
-            createdAt: true,
-          },
-        }),
-        this.prisma.cuinerSaleLine.findFirst({
-          where: { tenantId, status: { not: "HISTORICO" } },
-          orderBy: { createdAt: "desc" },
-          select: { createdAt: true },
-        }),
-        this.dishNames(
+    const [
+      labelSums,
+      expiredLabels,
+      shortfalls,
+      lastSale,
+      dishNames,
+      recentLabels,
+    ] = await Promise.all([
+      this.prisma.foodLabel.groupBy({
+        by: ["portionCounterId"],
+        where: {
+          portionCounterId: { in: ids },
+          voidedAt: null,
+          retiredAt: null,
+        },
+        _sum: { portionsRemaining: true },
+        _count: { _all: true },
+      }),
+      this.expiredLabelsWithPortions(tenantId),
+      this.prisma.portionMovement.findMany({
+        where: {
           tenantId,
-          counters.flatMap((c) => c.dishes),
-        ),
-      ]);
+          shortfall: true,
+          createdAt: { gte: new Date(Date.now() - SHORTFALL_WINDOW_MS) },
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          counterId: true,
+          quantity: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.cuinerSaleLine.findFirst({
+        where: { tenantId, status: { not: "HISTORICO" } },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      }),
+      this.dishNames(
+        tenantId,
+        counters.flatMap((c) => c.dishes),
+      ),
+      this.prisma.foodLabel.findMany({
+        where: {
+          portionCounterId: { in: ids },
+          voidedAt: null,
+          retiredAt: null,
+          createdAt: {
+            gte: new Date(Date.now() - settings.doubleLoadHours * 3_600_000),
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          portionCounterId: true,
+          portions: true,
+          createdAt: true,
+        },
+      }),
+    ]);
 
     const sumByCounter = new Map(
       labelSums.map((s) => [
@@ -95,6 +117,7 @@ export class PortionCounterService {
     const items = counters.map((c) => {
       const labels = sumByCounter.get(c.id) ?? { sum: 0, count: 0 };
       const available = roundPortions(c.unlabeledPortions + labels.sum);
+      const recent = recentLabels.filter((l) => l.portionCounterId === c.id);
       return {
         id: c.id,
         name: c.name,
@@ -106,6 +129,15 @@ export class PortionCounterService {
         active: c.active,
         available,
         activeLabels: labels.count,
+        // Para no sumar a mano lo que una etiqueta reciente ya ha sumado.
+        recentLabelLoad: recent.length
+          ? {
+              quantity: roundPortions(
+                recent.reduce((sum, l) => sum + (l.portions ?? 0), 0),
+              ),
+              at: recent[0].createdAt,
+            }
+          : null,
         state: c.active ? thresholdState(available, c.minPortions) : "ok",
         // Lo que marca el Contador de platos de Cuiner y si no cuadra.
         cuinerAvailable: c.cuinerAvailable,

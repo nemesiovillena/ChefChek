@@ -34,7 +34,12 @@ const PRODUCT = {
   stocks: [],
 };
 
-const offer = (id: string, supplierId: string, name: string, price: number) => ({
+const offer = (
+  id: string,
+  supplierId: string,
+  name: string,
+  price: number,
+) => ({
   id,
   productId: "p1",
   supplierId,
@@ -51,7 +56,7 @@ const offer = (id: string, supplierId: string, name: string, price: number) => (
 
 type Patch = { path: string; body: Record<string, unknown> };
 
-async function openSuppliersTab(page: Page): Promise<Patch[]> {
+async function openSuppliersTab(page: Page, extraQuery = ""): Promise<Patch[]> {
   const patches: Patch[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -101,7 +106,9 @@ async function openSuppliersTab(page: Page): Promise<Patch[]> {
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("tenant_id", user.tenantId);
   }, USER);
-  await page.goto("/dashboard/articulos?productId=p1&tab=proveedor-stock");
+  await page.goto(
+    `/dashboard/articulos?productId=p1&tab=proveedor-stock${extraQuery}`,
+  );
   await expect(page.getByText("Otro proveedor")).toBeVisible();
   return patches;
 }
@@ -141,7 +148,9 @@ test("abrir el lápiz sin cambiar nada no toca la oferta", async ({ page }) => {
   expect(patches.map((p) => p.path)).toEqual(["/products/p1"]);
 });
 
-test("un precio de proveedor vacío avisa y no guarda nada", async ({ page }) => {
+test("un precio de proveedor vacío avisa y no guarda nada", async ({
+  page,
+}) => {
   const patches = await openSuppliersTab(page);
   await page.getByTitle("Editar formato/precio").nth(1).click();
   await page.getByPlaceholder("Ej: 12.50").fill("");
@@ -186,10 +195,26 @@ test("caja de 6 botes con el precio de un bote: guarda el de la caja y la ficha 
   });
 });
 
-test("guardar otra cosa de la ficha no reenvía el formato", async ({ page }) => {
+test("guardar otra cosa de la ficha no reenvía el formato", async ({
+  page,
+}) => {
   const patches = await openSuppliersTab(page);
   await generalSave(page).click();
   await expect.poll(() => patches.length).toBe(1);
   expect(patches[0].body).not.toHaveProperty("unitsPerFormat");
   expect(patches[0].body).not.toHaveProperty("purchaseFormat");
+});
+
+test("al cerrar vuelve a la pantalla desde la que se abrió, si es de la app", async ({
+  page,
+}) => {
+  const close = page.getByRole("button", { name: "Cerrar", exact: true });
+  const back = encodeURIComponent("/dashboard/warehouse?tab=revisar");
+  await openSuppliersTab(page, `&volver=${back}`);
+  await close.last().click();
+  await expect(page).toHaveURL(/\/dashboard\/warehouse\?tab=revisar$/);
+
+  await openSuppliersTab(page, `&volver=${encodeURIComponent("//otra.web/")}`);
+  await close.last().click();
+  await expect(page).toHaveURL(/\/dashboard\/articulos$/);
 });

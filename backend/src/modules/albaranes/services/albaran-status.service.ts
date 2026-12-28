@@ -98,7 +98,12 @@ export class AlbaranStatusService {
     // por duplicado.
     const claimed = await this.prisma.albaran.updateMany({
       where: { id: albaranId, tenantId, status: albaran.status },
-      data: { status: newStatus },
+      data: {
+        status: newStatus,
+        ...(newStatus === AlbaranStatus.REVISADO
+          ? { receivedAt: new Date() }
+          : {}),
+      },
     });
     if (claimed.count === 0) {
       throw new ConflictException(
@@ -107,6 +112,20 @@ export class AlbaranStatusService {
     }
 
     this.logger.log(`Albarán ${albaranId}: ${albaran.status} → ${newStatus}`);
+
+    // La cantidad entra ya en el almacén; oficina pondrá los precios al
+    // confirmar. Si falla, no se queda recibido sin su stock.
+    if (newStatus === AlbaranStatus.REVISADO) {
+      try {
+        await this.stockService.syncReceivedStock(albaranId, tenantId);
+      } catch (err) {
+        await this.prisma.albaran.updateMany({
+          where: { id: albaranId, tenantId, status: newStatus },
+          data: { status: albaran.status, receivedAt: null },
+        });
+        throw err;
+      }
+    }
 
     // «Mercancía recibida»: el pedido vinculado queda recibido ya, sin
     // esperar a la confirmación de oficina.

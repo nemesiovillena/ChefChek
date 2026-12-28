@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api-client';
+import type { StockState } from '@/lib/stock-state';
 
 export interface StorageCategory {
   id: string;
@@ -44,8 +45,33 @@ export function useStoragePlaces() {
     onSuccess: () => {
       // Los albaranes sin confirmar proponen el sitio nuevo al abrirlos.
       queryClient.invalidateQueries({ queryKey: ['albaran'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
       return queryClient.invalidateQueries({ queryKey: KEY });
     },
   });
   return { ...query, categories: query.data?.categories ?? [], products: query.data?.products ?? [], save };
+}
+
+export interface WarehouseArticle {
+  id: string;
+  name: string;
+  categoryName: string | null;
+  unit: string;
+  shelf: number | null;
+  /** Lo que hay en este almacén, sucio y limpio (nunca se suman). */
+  quantity: number;
+  cleanQuantity: number;
+  /** Almacén donde se guarda, si no es este. */
+  storedIn: string | null;
+  elsewhere: { warehouseName: string; quantity: number; state: StockState }[];
+}
+
+/** Artículos que se guardan en un almacén o tienen stock en él. */
+export function useWarehouseArticles(warehouseId: string) {
+  return useQuery({
+    // Bajo «warehouses»: contar, mover o traspasar stock también la refresca.
+    queryKey: ['warehouses', warehouseId, 'articles'],
+    queryFn: async () =>
+      (await apiClient.get<WarehouseArticle[]>(`/v1/almacenes/${warehouseId}/articulos`)).data,
+  });
 }

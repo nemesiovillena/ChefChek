@@ -154,6 +154,8 @@ export interface PrepPortionCounter {
   id: string;
   name: string;
   available: number;
+  /** Raciones sumadas hace poco sin etiqueta: pueden ser las que se etiquetan. */
+  recentLoad?: { quantity: number; at: string; userName: string | null } | null;
 }
 
 /** Compra confirmada de un artículo sin nº de lote (típico de Makro). */
@@ -200,6 +202,8 @@ export interface CreateFoodLabelInput {
   quantity?: number;
   quantityUnit?: string;
   portions?: number;
+  /** true = estas raciones ya se sumaron sin etiqueta; false = son otras. */
+  portionsAlreadyCounted?: boolean;
   notes?: string;
   /** Responsable real de la elaboración/manipulación (ver ResponsibleField). */
   responsibleUserId?: string;

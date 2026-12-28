@@ -226,6 +226,21 @@ export class AddInventoryCountEntryDto {
   state?: StockState;
 }
 
+// Un recuento de un plato elaborado: raciones y/o kilos ya hechos.
+export class AddInventoryRecipeEntryDto {
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  portions?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  kilos?: number;
+}
+
 // Código de barras del envase que se guarda en un artículo
 export class SetProductBarcodeDto {
   @IsString()

@@ -4,6 +4,7 @@ import { StorageWarehouseService } from "./storage-warehouse.service";
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
+import { InventoryRecipesService } from "./inventory-recipes.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { ProductBarcodeService } from "./product-barcode.service";
 import { AuthGuard } from "../../guards/auth.guard";
@@ -44,6 +45,7 @@ describe("AlmacenesController", () => {
         { provide: InventoryService, useValue: {} },
         { provide: StockUnitReviewService, useValue: {} },
         { provide: InventoryCountEntryService, useValue: {} },
+        { provide: InventoryRecipesService, useValue: {} },
         { provide: ProductBarcodeService, useValue: {} },
       ],
     })

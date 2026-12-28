@@ -143,3 +143,23 @@ export function detectUnitMixup(input: {
   }
   return null;
 }
+
+/** Texto del campo → número; null si está vacío, undefined si no es válido. */
+export const parseQty = (raw: string) => {
+  const t = raw.trim().replace(',', '.');
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+/** «12 raciones» de un plato elaborado. */
+export const portionsText = (n: number) => `${formatQuantity(n)} ${n === 1 ? 'ración' : 'raciones'}`;
+
+/** Lo que escribió quien contó un elaborado: «12 raciones + 4,5 kilos». */
+export const recipeEntryText = (e: { portions: number | null; kilos: number | null }) =>
+  [
+    e.portions !== null ? portionsText(e.portions) : null,
+    e.kilos !== null ? `${formatQuantity(e.kilos)} ${e.kilos === 1 ? 'kilo' : 'kilos'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' + ');

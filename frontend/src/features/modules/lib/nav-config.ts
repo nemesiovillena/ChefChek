@@ -6,7 +6,7 @@ import { GESTION_SECTIONS } from '@/features/gestion/gestion-sections';
  *
  * Each link may declare a `moduleId`. When the tenant has that module disabled,
  * the link is hidden from the dashboard navigation and its route redirects to
- * /dashboard (see dashboard/layout.tsx). Items without `moduleId` are always
+ * /dashboard (see use-visible-nav.ts and dashboard/layout.tsx). Items without `moduleId` are always
  * visible (transversal features: settings, trash, backups, sprint, price history...).
  *
  * The source of truth for module ids is the backend MODULE_REGISTRY
@@ -164,6 +164,8 @@ export const NAV_GROUPS: NavSection[] = [
       { label: 'Correo', href: '/dashboard/correo', moduleId: 'correo', icon: Mail, hiddenForRoles: ['SUPERADMIN'] },
       { label: 'Notas', href: '/dashboard/notas', moduleId: 'notas', icon: StickyNote },
       { label: 'Sprint', href: '/dashboard/sprint-tracker', sectionKey: 'sprint', icon: Target, onlyRoles: ['SUPERADMIN'] },
+      // Siempre visible: dentro solo salen las guías de lo que la persona puede abrir.
+      { label: 'Ayuda', href: '/dashboard/ayuda', icon: CircleHelp },
       { label: 'Papelera', href: '/dashboard/papelera', sectionKey: 'papelera', icon: Trash2 },
       { label: 'Copias de seguridad', href: '/dashboard/backups', sectionKey: 'backups', icon: DatabaseBackup },
     ],

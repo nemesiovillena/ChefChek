@@ -1,0 +1,33 @@
+name: Ayuda al día
+
+# Solo en los PR a develop: el de release reúne cambios ya comprobados.
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guides:
+    name: Ayuda al día
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # La descripción se lee ahora y no del evento: así basta con relanzar la
+      # comprobación después de editarla.
+      - name: Comprobar que la Ayuda acompaña al cambio
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          PR_BODY=$(gh pr view "$PR" --json body --jq .body)
+          export PR_BODY
+          scripts/check-help-guides-updated.sh "$BASE" "$HEAD"

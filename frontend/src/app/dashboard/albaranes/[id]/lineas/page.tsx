@@ -141,8 +141,8 @@ export default function AlbaranLineasPage() {
         title: nextStatus === 'CONFIRMADO' ? 'Albarán confirmado' : 'Mercancía recibida',
         message:
           nextStatus === 'CONFIRMADO'
-            ? 'Stock actualizado y productos nuevos creados en el catálogo'
-            : 'Ya puedes confirmar el albarán para asentar el stock',
+            ? 'Precios actualizados. La mercancía ya cuenta en el almacén.'
+            : 'La mercancía ya cuenta en el almacén. La oficina pondrá los precios al confirmar.',
         // Confirmar no se deshace y la pantalla vuelve al listado: el aviso se
         // queda con un enlace para revisar lo que se asentó.
         ...(nextStatus === 'CONFIRMADO' && {
@@ -522,7 +522,9 @@ export default function AlbaranLineasPage() {
       const ok = await confirm({
         title: 'Revisa antes de confirmar',
         variant: 'warning',
-        description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
+        description: confirmSummary.alreadyInStock
+          ? 'Confirmar actualiza los precios, y no se puede deshacer.'
+          : 'Confirmar actualiza precios y stock, y no se puede deshacer.',
         confirmText: 'Confirmar igualmente',
         cancelText: 'Revisar líneas',
         children: <AlbaranConfirmReviewDetails summary={confirmSummary} />,

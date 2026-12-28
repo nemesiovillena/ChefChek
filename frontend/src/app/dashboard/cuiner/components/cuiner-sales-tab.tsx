@@ -90,6 +90,7 @@ export function CuinerSalesTab() {
   if (!data) return null;
 
   const nothingPending = data.pendingLines === 0;
+  const madeDishes = data.madeDishes ?? [];
 
   return (
     <div className="space-y-5">
@@ -171,6 +172,24 @@ export function CuinerSalesTab() {
             ))}
             {data.consumption.length === 0 && <li className="py-3 text-text-muted">Nada que descontar.</li>}
           </ul>
+          {madeDishes.length > 0 && (
+            <>
+              <h3 className="mb-2 mt-6 font-semibold">Sale de lo ya hecho</h3>
+              <p className="mb-2 text-xs text-text-muted">
+                En raciones. Se contaron hechos en el inventario, así que no gastan otra vez sus ingredientes contados.
+              </p>
+              <ul className="divide-y divide-line-soft text-sm">
+                {madeDishes.map((d) => (
+                  <li key={d.recipeId} className="flex justify-between gap-3 py-2">
+                    <span>{d.name}</span>
+                    <span className={`font-mono ${d.portions < 0 ? 'text-success' : ''}`}>
+                      {d.portions < 0 ? `+${fmtQty(-d.portions)}` : `−${fmtQty(d.portions)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
         <section>
           <h3 className="mb-2 font-semibold">Vendido sin enlazar (no descontará)</h3>

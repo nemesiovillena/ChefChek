@@ -168,6 +168,14 @@ export class CreateFoodLabelDto {
   @IsNumber()
   portions?: number;
 
+  /**
+   * Con contador de platos: true si estas raciones ya se sumaron sin etiqueta
+   * (a mano o en el TPV) y no deben contarse otra vez; false si son otras.
+   */
+  @IsOptional()
+  @IsBoolean()
+  portionsAlreadyCounted?: boolean;
+
   @IsOptional()
   @IsString()
   notes?: string;

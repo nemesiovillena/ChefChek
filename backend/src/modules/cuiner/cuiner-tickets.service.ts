@@ -1,16 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/services/prisma.service";
+import { PortionLedgerService } from "../raciones/services/portion-ledger.service";
 import { UploadTicketsDto } from "./dto/cuiner.dto";
 
 /**
  * Cabeceras de ticket y cobros que manda el conector para Gestión (mesa,
- * comensales, turno, horas, camarero, forma de pago). Solo informes: no toca
- * ventas ni stock. Idempotente: reenviar un lote deja el mismo resultado.
+ * comensales, turno, horas, camarero, forma de pago). No toca ventas ni stock;
+ * el contador de platos usa la mesa y las horas para corregirse. Idempotente: reenviar un lote deja el mismo resultado.
  */
 @Injectable()
 export class CuinerTicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly portionLedger: PortionLedgerService,
+  ) {}
 
   async ingest(
     tenantId: string,
@@ -86,6 +90,9 @@ export class CuinerTicketsService {
         data: { ticketCursor: dto.cursor },
       });
     });
+    if (tickets.length > 0) {
+      await this.portionLedger.applyTickets(tenantId);
+    }
     return {
       ticketCursor: dto.cursor,
       tickets: tickets.length,

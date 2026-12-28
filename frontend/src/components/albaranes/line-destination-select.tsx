@@ -39,7 +39,7 @@ function reason(destination: LineDestination): string {
 }
 
 /**
- * Almacén en el que entra la línea al confirmar. Llega propuesto por el
+ * Almacén en el que entra la línea al recibir la mercancía. Llega propuesto por el
  * artículo o su categoría y se cambia aquí si esta vez va a otro lado.
  */
 export function LineDestinationSelect({ albaranId, line, editable, onSaved }: LineDestinationSelectProps) {

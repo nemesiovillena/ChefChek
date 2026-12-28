@@ -121,6 +121,13 @@ export default function AlbaranResumenPage() {
         router.push(backHref);
         return;
       }
+      if (newStatus === 'REVISADO') {
+        addNotification({
+          type: 'success',
+          title: 'Mercancía recibida',
+          message: 'La mercancía ya cuenta en el almacén. La oficina pondrá los precios al confirmar.',
+        });
+      }
       refetch();
     } catch (err) {
       console.error('Error updating status:', err);
@@ -229,7 +236,9 @@ export default function AlbaranResumenPage() {
       const ok = await confirm({
         title: 'Revisa antes de confirmar',
         variant: 'warning',
-        description: 'Confirmar actualiza precios y stock, y no se puede deshacer.',
+        description: confirmSummary.alreadyInStock
+          ? 'Confirmar actualiza los precios, y no se puede deshacer.'
+          : 'Confirmar actualiza precios y stock, y no se puede deshacer.',
         confirmText: 'Confirmar igualmente',
         cancelText: 'Revisar',
         children: <AlbaranConfirmReviewDetails summary={confirmSummary} />,

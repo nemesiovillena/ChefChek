@@ -4,7 +4,7 @@ import { AuthModule } from "../auth/auth.module";
 import { RacionesModule } from "../raciones/raciones.module";
 import { CuinerController } from "./cuiner.controller";
 import { CuinerConnectorController } from "./cuiner-connector.controller";
-import { CuinerBulkLinkService } from "./cuiner-bulk-link.service";
+import { CuinerLinkSuggestionsService } from "./cuiner-link-suggestions.service";
 import { CuinerConfigService } from "./cuiner-config.service";
 import { CuinerExportService } from "./cuiner-export.service";
 import { CuinerMappingService } from "./cuiner-mapping.service";
@@ -24,7 +24,7 @@ import { CuinerTenantRequiredGuard } from "./guards/cuiner-tenant-required.guard
   imports: [PrismaModule, AuthModule, RacionesModule],
   controllers: [CuinerController, CuinerConnectorController],
   providers: [
-    CuinerBulkLinkService,
+    CuinerLinkSuggestionsService,
     CuinerConfigService,
     CuinerMappingService,
     CuinerOverviewService,

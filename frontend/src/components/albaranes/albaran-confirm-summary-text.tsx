@@ -12,6 +12,17 @@ function PriceChangeItem({ change }: { change: PriceChange }) {
   );
 }
 
+/** Líneas recibidas que todavía no han podido entrar en el almacén. */
+function NotInStockNotice({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="mb-1 text-sm text-warning">
+      {count === 1 ? '1 línea aún no está' : `${count} líneas aún no están`} en el almacén: falta enlazar su artículo o
+      aclarar qué es «1 ud».
+    </p>
+  );
+}
+
 /** Resumen corto, siempre visible encima del botón de confirmar. */
 export function AlbaranConfirmSummaryLine({
   summary,
@@ -21,10 +32,14 @@ export function AlbaranConfirmSummaryLine({
   // Sin líneas confirmadas, confirmar no mete nada en el almacén ni toca precios.
   if (summary.stockLines === 0) {
     return (
-      <p className="text-sm text-warning">
-        Ninguna línea está confirmada: al confirmar no entrará nada en el almacén ni cambiará ningún
-        precio. Revisa las líneas antes.
-      </p>
+      <div>
+        <NotInStockNotice count={summary.notInStock} />
+        <p className="text-sm text-warning">
+          Ninguna línea está confirmada: al confirmar{' '}
+          {summary.alreadyInStock ? 'no cambiará ningún precio' : 'no entrará nada en el almacén ni cambiará ningún precio'}
+          . Revisa las líneas antes.
+        </p>
+      </div>
     );
   }
   const parts = [
@@ -39,12 +54,15 @@ export function AlbaranConfirmSummaryLine({
   }
   return (
     <div className="text-sm text-text-default">
+      <NotInStockNotice count={summary.notInStock} />
       <p>
         <span className="font-medium text-text-strong">Al confirmar:</span> {parts.join(' · ')}. No se puede deshacer.
       </p>
       {summary.destinations.length > 0 && (
         <p className="mt-1">
-          <span className="font-medium text-text-strong">Entrará:</span>{' '}
+          <span className="font-medium text-text-strong">
+            {summary.alreadyInStock ? 'Ya en el almacén:' : 'Entrará:'}
+          </span>{' '}
           {summary.destinations
             .map((d) => `${d.lines} ${d.lines === 1 ? 'línea' : 'líneas'} en ${d.name}`)
             .join(' · ')}

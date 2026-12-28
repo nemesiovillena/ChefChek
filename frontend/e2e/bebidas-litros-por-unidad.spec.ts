@@ -128,9 +128,10 @@ async function mockBackend(page: Page, avgUnitWeight: number | null) {
 
 async function pickWineForDish(page: Page) {
   await page.goto("/dashboard/cuiner?tab=platos");
+  await page.getByRole("button", { name: "Toda la carta" }).click();
   await expect(page.getByText("VINO PRUEBA COPA")).toBeVisible();
   await page
-    .getByRole("button", { name: /^Enlazar/ })
+    .getByRole("button", { name: "Enlazar", exact: true })
     .first()
     .click();
   await page.getByRole("tab", { name: /venta directa/ }).click();

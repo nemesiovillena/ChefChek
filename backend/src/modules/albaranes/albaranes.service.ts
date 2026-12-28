@@ -506,6 +506,7 @@ export class AlbaranesService {
       },
       include: { lines: true, supplier: true, purchaseOrder: true },
     });
+    await this.stockService.syncReceivedStock(id, tenantId);
 
     if (purchaseOrderId !== undefined) {
       await this.statusService.syncOrderLink(
@@ -697,6 +698,7 @@ export class AlbaranesService {
       }
     }
 
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
     return updated;
   }
 
@@ -1193,6 +1195,7 @@ export class AlbaranesService {
       });
     }
 
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
     return updatedLine;
   }
 
@@ -1229,7 +1232,7 @@ export class AlbaranesService {
       });
     }
 
-    return this.prisma.albaranLine.update({
+    const updated = await this.prisma.albaranLine.update({
       where: { id: lineId },
       data: {
         matchedProductId: null,
@@ -1244,6 +1247,8 @@ export class AlbaranesService {
           : {}),
       },
     });
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
+    return updated;
   }
 
   /**
@@ -1326,6 +1331,7 @@ export class AlbaranesService {
       });
     }
 
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
     return updated;
   }
 
@@ -1366,6 +1372,7 @@ export class AlbaranesService {
       );
     }
 
+    await this.stockService.releaseReceivedStock(id, tenantId);
     const deleted = await this.prisma.albaran.delete({ where: { id } });
     if (albaran.purchaseOrderId) {
       await this.statusService.syncOrderLink(
@@ -1605,6 +1612,9 @@ export class AlbaranesService {
           );
         });
 
+      // Pudo marcarse como recibida mientras se reconocían las líneas.
+      await this.stockService.syncReceivedStock(albaran.id, tenantId);
+
       const matchedAlbaran = await this.prisma.albaran.findFirst({
         where: { id: albaran.id, tenantId },
         include: { lines: true, supplier: true },
@@ -1792,6 +1802,7 @@ export class AlbaranesService {
     });
 
     await this.addLineToTotals(this.prisma, albaran, lineAmount, vatPercent);
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
 
     return { success: true, data: line };
   }

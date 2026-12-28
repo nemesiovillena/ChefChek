@@ -7,30 +7,29 @@ import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
-import {
-  MODE_LABEL,
-  fetchPieceCounting,
-  useInventory,
-  type InventoryLine,
-  type PieceCounting,
-} from '@/hooks/use-inventory';
-import { formatEuro } from '@/lib/utils';
+import { MODE_LABEL, fetchPieceCounting, useInventory, type InventoryLine } from '@/hooks/use-inventory';
+import { foldAccents, formatEuro } from '@/lib/utils';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
 import { InventoryCountCard } from './inventory-count-card';
 import { InventoryCountDialog } from './inventory-count-dialog';
+import { InventoryRecipesSection } from './inventory-recipes-section';
 import { InventoryScanFlow } from './inventory-scan-flow';
 
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
 
+type CountingInfo = Pick<InventoryLine, 'pieces' | 'counterPortions'>;
+
 /** Línea vacía para un artículo que no salía en la lista (a 0 en el sistema). */
-const extraLine = (p: ComboboxProduct, pieces: PieceCounting | null): InventoryLine => ({
+const extraLine = (p: ComboboxProduct, counting: CountingInfo): InventoryLine => ({
   productId: p.id,
   productName: p.name,
+  categoryName: null,
+  here: true,
   unit: p.referenceUnit ?? '',
   purchaseFormat: p.purchaseFormat ?? '',
   formatSize: p.unitSize && p.unitSize > 0 ? p.unitSize : 1,
   wastePercentage: p.wastePercentage ?? 0,
-  pieces,
+  ...counting,
   shelf: null,
   // El precio llega del servidor al apuntar el primer recuento.
   counts: (p.storedClean ? (['RAW', 'CLEAN'] as const) : (['RAW'] as const)).map((state) => ({
@@ -45,33 +44,44 @@ const extraLine = (p: ComboboxProduct, pieces: PieceCounting | null): InventoryL
   })),
 });
 
-/** Agrupa por balda, en el orden en que llegan (ya vienen ordenadas por balda). */
-function groupByShelf(lines: InventoryLine[]) {
-  const groups: { shelf: number | null; lines: InventoryLine[] }[] = [];
+/** Agrupa por balda y, lo que no tiene, por categoría. Ya vienen en ese orden. */
+function groupLines(lines: InventoryLine[]) {
+  const groups: { title: string; lines: InventoryLine[] }[] = [];
   for (const line of lines) {
-    const last = groups[groups.length - 1];
-    if (last && last.shelf === line.shelf) last.lines.push(line);
-    else groups.push({ shelf: line.shelf, lines: [line] });
+    const title = line.shelf === null ? (line.categoryName ?? 'Sin categoría') : `Balda ${line.shelf}`;
+    const group = groups.find((g) => g.title === title);
+    if (group) group.lines.push(line);
+    else groups.push({ title, lines: [line] });
   }
   return groups;
 }
 
 /**
  * Recuento de un inventario, con el aspecto del contador de platos: tarjetas
- * agrupadas por balda del almacén. Varias personas cuentan a la vez, cada una
+ * agrupadas por balda o categoría, solo con lo que se guarda en el almacén. Varias personas cuentan a la vez, cada una
  * desde su móvil; sus recuentos se suman. Al cerrar se aplica todo de una vez
  * (ajuste o reparto desde General) y el valor queda fijo.
  */
-export default function InventoryCount({ inventoryId, onBack }: { inventoryId: string; onBack: () => void }) {
+export default function InventoryCount({
+  inventoryId,
+  startProductId = null,
+  onBack,
+}: {
+  inventoryId: string;
+  /** Artículo cuyo recuento se abre al entrar. */
+  startProductId?: string | null;
+  onBack: () => void;
+}) {
   const { inventory, isLoading, isError, refetch, complete, discard } = useInventory(inventoryId);
   const confirm = useConfirm();
   const addNotification = useNotification();
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [extra, setExtra] = useState<InventoryLine[]>([]);
-  const [countingId, setCountingId] = useState<string | null>(null);
+  const [countingId, setCountingId] = useState<string | null>(startProductId);
   const [scanning, setScanning] = useState(false);
   const [zeroUncounted, setZeroUncounted] = useState(false);
+  const [showOthers, setShowOthers] = useState(false);
 
   if (isError && !inventory) {
     return (
@@ -96,29 +106,54 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
   const sourceName = inventory.sourceWarehouse?.name ?? 'General';
   const known = new Set(inventory.lines.map((l) => l.productId));
   const allLines = [...extra.filter((l) => !known.has(l.productId)), ...inventory.lines];
-  const term = search.trim().toLowerCase();
-  const lines = allLines.filter(
+  const ownLines = allLines.filter((l) => l.here);
+  const otherCount = allLines.length - ownLines.length;
+  const term = foldAccents(search.trim());
+  // Al buscar sale todo: puede haber algo que se guarda en otro sitio.
+  const lines = (term || showOthers ? allLines : ownLines).filter(
     (l) =>
-      (!term || l.productName.toLowerCase().includes(term)) &&
-      (open ? !onlyPending || !isCounted(l) : isCounted(l)),
+      (!term || foldAccents(l.productName).includes(term)) && (open ? !onlyPending || !isCounted(l) : isCounted(l)),
   );
-  const groups = groupByShelf(lines);
+  const groups = groupLines(lines);
   // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
 
   // Figuran en este almacén y no se han contado: solo en ajuste pueden pasar a 0.
-  const uncounted = distribute
-    ? 0
-    : inventory.lines.filter((l) => l.counts.some((c) => c.counted === null && c.systemQuantity !== 0)).length;
-  const zeroing = zeroUncounted && uncounted > 0;
-  const uncountedText = uncounted === 1 ? '1 artículo sin contar' : `${uncounted} artículos sin contar`;
+  const uncountedLines = distribute
+    ? []
+    : inventory.lines.filter((l) => l.counts.some((c) => c.counted === null && c.systemQuantity !== 0));
+  const uncounted = uncountedLines.length;
+  // Contar este almacén antes que los demás dejaría a 0 lo que falta por repartir.
+  const uncountedOthers = uncountedLines.filter((l) => !l.here).length;
+  const othersWarning =
+    uncountedOthers === 0
+      ? ''
+      : ` ${uncountedOthers === 1 ? '1 se guarda' : `${uncountedOthers} se guardan`} en otro almacén: cuenta antes los demás almacenes.`;
+  const recipes = inventory.recipes;
+  const countedRecipes = inventory.countedRecipes ?? 0;
+  const shownRecipes = (recipes ?? []).filter(
+    (r) => (!term || foldAccents(r.recipeName).includes(term)) && (!open || !onlyPending || r.counted === null),
+  );
+  const recipesText = countedRecipes === 1 ? '1 plato elaborado' : `${countedRecipes} platos elaborados`;
+  const uncountedRecipes = distribute ? 0 : (recipes ?? []).filter((r) => r.counted === null).length;
+  const canZero = inventory.countedCount > 0 && uncounted + uncountedRecipes > 0;
+  const zeroing = zeroUncounted && canZero;
+  const uncountedText = [
+    uncounted > 0 ? `${uncounted} ${uncounted === 1 ? 'artículo' : 'artículos'}` : null,
+    uncountedRecipes > 0
+      ? `${uncountedRecipes} ${uncountedRecipes === 1 ? 'plato elaborado' : 'platos elaborados'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' y ')
+    .concat(' sin contar');
 
   /** Abre el recuento de un artículo; si no salía en la lista, lo añade. */
   const countProduct = async (p: ComboboxProduct) => {
     if (!allLines.some((l) => l.productId === p.id)) {
-      let pieces: PieceCounting | null = null;
+      let counting: CountingInfo = { pieces: null, counterPortions: null };
       try {
-        pieces = await fetchPieceCounting(p.id);
+        counting = await fetchPieceCounting(p.id);
       } catch (err) {
         addNotification({
           type: 'warning',
@@ -126,17 +161,24 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
           message: resolveErrorMessage(err, 'Puedes apuntarlo en su unidad.'),
         });
       }
-      setExtra((prev) => [extraLine(p, pieces), ...prev.filter((l) => l.productId !== p.id)]);
+      setExtra((prev) => [extraLine(p, counting), ...prev.filter((l) => l.productId !== p.id)]);
     }
     setCountingId(p.id);
   };
 
   const handleComplete = async () => {
+    const articles = inventory.countedCount === 1 ? '1 artículo' : `${inventory.countedCount} artículos`;
+    const stockText =
+      inventory.countedCount === 0
+        ? 'No has contado ningún artículo: su stock no cambia.'
+        : distribute
+          ? `Lo contado de ${articles} se traspasa desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
+          : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${articles}, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted + uncountedRecipes === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`;
+    const recipesNote =
+      countedRecipes > 0 ? `${recipesText} ${countedRecipes === 1 ? 'suma' : 'suman'} su valor al inventario.` : '';
     const ok = await confirm({
       title: `Cerrar «${inventory.name}»`,
-      description: distribute
-        ? `Las ${inventory.countedCount} cantidades contadas se traspasan desde ${sourceName} a ${inventory.warehouse.name}. Lo que no hayas contado no se toca.`
-        : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${inventory.countedCount} artículos, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted === 1 ? 'pasa' : 'pasan'} a 0.` : 'Lo que no hayas contado no se toca.'}`,
+      description: [stockText, recipesNote].filter(Boolean).join(' '),
       confirmText: 'Cerrar y aplicar',
       variant: 'warning',
     });
@@ -197,7 +239,9 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       <div className="space-y-3 rounded-lg border border-[var(--outline-variant)] p-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-[var(--on-surface-variant)]">{open ? 'Valor de lo contado' : 'Valor del inventario'}</p>
+            <p className="text-xs text-[var(--on-surface-variant)]">
+              {open ? 'Valor de lo contado' : 'Valor del inventario'}
+            </p>
             <p className="text-2xl font-bold">
               {open
                 ? formatEuro(inventory.countedValue)
@@ -206,18 +250,21 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
                   : 'Sin valorar'}
             </p>
             {!open && inventory.totalValue === null && (
-              <p className="text-xs text-[var(--on-surface-variant)]">Se cerró antes de que los inventarios guardaran precios.</p>
+              <p className="text-xs text-[var(--on-surface-variant)]">
+                Se cerró antes de que los inventarios guardaran precios.
+              </p>
             )}
           </div>
           <div className="text-right">
             <p className="text-xs text-[var(--on-surface-variant)]">Contados</p>
             <p className="text-sm font-semibold">
               {inventory.countedCount}
-              {open && ` de ${allLines.length}`}
+              {open && ` de ${ownLines.length}`}
             </p>
+            {countedRecipes > 0 && <p className="text-xs text-[var(--on-surface-variant)]">y {recipesText}</p>}
           </div>
         </div>
-        {open && uncounted > 0 && inventory.countedCount > 0 && (
+        {open && canZero && (
           <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
             <input
               type="checkbox"
@@ -228,7 +275,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
             <span>
               Poner a 0 lo que no he contado
               <span className="block text-xs text-[var(--on-surface-variant)]">
-                {uncountedText}. Márcalo solo si has contado todo el almacén.
+                {uncountedText}. Márcalo solo si has contado todo el almacén.{othersWarning}
               </span>
             </span>
           </label>
@@ -240,7 +287,7 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
             </Button>
             <Button
               onClick={handleComplete}
-              disabled={inventory.countedCount === 0 || complete.isPending}
+              disabled={(inventory.countedCount === 0 && countedRecipes === 0) || complete.isPending}
               className="min-h-[44px]"
             >
               {complete.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -291,18 +338,24 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
       {open && (
         <div>
           <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
-          <ProductCombobox
-            value=""
-            onSelect={countProduct}
-          />
+          <ProductCombobox value="" onSelect={countProduct} />
         </div>
+      )}
+
+      {recipes && (open ? !term || shownRecipes.length > 0 : shownRecipes.length > 0) && (
+        <InventoryRecipesSection
+          inventoryId={inventoryId}
+          warehouseName={inventory.warehouse.name}
+          lines={shownRecipes}
+          open={open}
+        />
       )}
 
       {lines.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--outline-variant)] p-8 text-center text-sm text-[var(--on-surface-variant)]">
-          {allLines.length === 0
+          {ownLines.length === 0 && !term
             ? open
-              ? 'Este almacén no tiene stock. Añade los artículos que veas.'
+              ? 'Ninguna categoría se guarda en este almacén. Busca o añade los artículos que veas.'
               : 'En este inventario no se contó nada.'
             : onlyPending && !term
               ? 'Ya está todo contado.'
@@ -313,11 +366,9 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
           {groups.map((g) => {
             const done = g.lines.filter(isCounted).length;
             return (
-              <section key={g.shelf ?? 'sin-balda'} aria-label={g.shelf === null ? 'Sin balda' : `Balda ${g.shelf}`}>
+              <section key={g.title} aria-label={g.title}>
                 <h3 className="sticky top-0 z-10 mb-2 flex items-baseline gap-2 border-b border-[var(--outline-variant)] bg-background pb-1 pt-1">
-                  <span className="text-base font-semibold text-primary">
-                    {g.shelf === null ? 'Sin balda' : `Balda ${g.shelf}`}
-                  </span>
+                  <span className="text-base font-semibold text-primary">{g.title}</span>
                   <span className="text-sm text-[var(--on-surface-variant)]">
                     {open ? `${done} de ${g.lines.length} contados` : g.lines.length}
                   </span>
@@ -338,6 +389,12 @@ export default function InventoryCount({ inventoryId, onBack }: { inventoryId: s
             );
           })}
         </div>
+      )}
+
+      {open && otherCount > 0 && !term && (
+        <Button variant="outline" onClick={() => setShowOthers((v) => !v)} className="min-h-[44px] max-sm:w-full">
+          {showOthers ? 'Ver solo lo de este almacén' : `Ver también lo que se guarda en otro sitio (${otherCount})`}
+        </Button>
       )}
 
       {open && scanning && (

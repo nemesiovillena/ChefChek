@@ -19,6 +19,13 @@ import {
   type CuinerRegistroRow,
 } from "../util/cuiner-registro-change.util";
 import {
+  findOrderExcess,
+  normalizeTable,
+  servedAt,
+  tableOfOrder,
+  ticketWindow,
+} from "../util/portion-ticket-match.util";
+import {
   counterLoadSource,
   PortionLoadSource,
   PortionSettingsService,
@@ -34,6 +41,9 @@ export interface PortionActor {
 /** Ventas recientes que se revisan en cada pasada (cubre caídas de días). */
 const SALES_LOOKBACK_MS = 7 * 86_400_000;
 
+/** Cuánto se espera la hora del ticket antes de decidir solo por el día. */
+const TICKET_WAIT_MS = 86_400_000;
+
 export const RACIONES_MODULE_ID = "raciones";
 
 /** Día de venta de Cuiner ("AAAA-MM-DD" guardado como medianoche UTC). */
@@ -48,12 +58,39 @@ function madridDay(d: Date): string {
   }).format(d);
 }
 
+/** Hora "HH:mm" de un instante en hora de Madrid. */
+function madridTime(d: Date): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
 /** Cargas hechas en ChefChek (para detectar una posible carga doble). */
 const CHEFCHEK_LOAD_TYPES: PortionMovementType[] = [
   PortionMovementType.LABEL_IN,
   PortionMovementType.RECOUNT,
   PortionMovementType.ADJUST,
 ];
+
+/** Entradas sin etiqueta: la misma tanda puede etiquetarse después. */
+const UNLABELED_LOAD_TYPES: PortionMovementType[] = [
+  PortionMovementType.ADJUST,
+  PortionMovementType.RECOUNT,
+  PortionMovementType.CUINER_LOAD,
+];
+
+/** Raciones ya contadas sin etiqueta que pasan a la etiqueta recién emitida. */
+export const MOVED_TO_LABEL_REASON =
+  "Ya estaban contadas sin etiqueta: pasan a la etiqueta";
+
+/** Raciones cargadas hace poco que podrían contarse por segunda vez. */
+export interface RecentPortionLoad {
+  quantity: number;
+  at: Date;
+  userName: string | null;
+}
 
 /** Cambios hechos en ChefChek: con el enlace en vivo se llevan a Cuiner. */
 const CHEFCHEK_ORIGIN = new Set<PortionMovementType>([
@@ -176,7 +213,12 @@ export class PortionLedgerService {
   async counterSummary(
     tenantId: string,
     target: { recipeId?: string | null; productId?: string | null },
-  ): Promise<{ id: string; name: string; available: number } | null> {
+  ): Promise<{
+    id: string;
+    name: string;
+    available: number;
+    recentLoad: RecentPortionLoad | null;
+  } | null> {
     if (!target.recipeId && !target.productId) {
       return null;
     }
@@ -202,10 +244,63 @@ export class PortionLedgerService {
     return {
       ...counter,
       available: await this.available(this.prisma, counter.id),
+      recentLoad: await this.recentUnlabeledLoad(
+        this.prisma,
+        tenantId,
+        counter.id,
+      ),
     };
   }
 
-  /** Registra la entrada de una etiqueta recién emitida (ya con sus raciones). */
+  /**
+   * Raciones que entraron sin etiqueta (a mano o en el TPV) dentro de la
+   * ventana de carga doble y que aún siguen sin etiqueta. null = ninguna.
+   */
+  private async recentUnlabeledLoad(
+    client: Tx | PrismaService,
+    tenantId: string,
+    counterId: string,
+  ): Promise<RecentPortionLoad | null> {
+    const { doubleLoadHours } = await this.settings.get(tenantId, client);
+    const [counter, movements] = await Promise.all([
+      client.portionCounter.findUniqueOrThrow({
+        where: { id: counterId },
+        select: { unlabeledPortions: true },
+      }),
+      client.portionMovement.findMany({
+        where: {
+          tenantId,
+          counterId,
+          foodLabelId: null,
+          shortfall: false,
+          type: { in: UNLABELED_LOAD_TYPES },
+          createdAt: {
+            gte: new Date(Date.now() - doubleLoadHours * 3_600_000),
+          },
+          OR: [{ quantity: { gt: 0 } }, { reason: MOVED_TO_LABEL_REASON }],
+        },
+        orderBy: { createdAt: "desc" },
+        select: { quantity: true, createdAt: true, userName: true },
+      }),
+    ]);
+    const latest = movements.find((m) => m.quantity > 0);
+    const quantity = roundPortions(
+      Math.min(
+        counter.unlabeledPortions,
+        movements.reduce((sum, m) => sum + m.quantity, 0),
+      ),
+    );
+    return latest && quantity > 0
+      ? { quantity, at: latest.createdAt, userName: latest.userName }
+      : null;
+  }
+
+  /**
+   * Registra la entrada de una etiqueta recién emitida (ya con sus raciones).
+   * `alreadyCounted`: son raciones que ya se sumaron sin etiqueta. Pasan a la
+   * etiqueta y solo cuenta lo que exceda. Sin respuesta (undefined) se suman
+   * todas y, si había una carga reciente, se avisa de una posible carga doble.
+   */
   async recordLabelIn(
     tenantId: string,
     label: {
@@ -214,17 +309,80 @@ export class PortionLedgerService {
       portionsRemaining: number | null;
     },
     actor: PortionActor,
+    alreadyCounted?: boolean,
   ) {
-    if (!label.portionCounterId || !label.portionsRemaining) {
+    const { portionCounterId: counterId, portionsRemaining: portions } = label;
+    if (!counterId || !portions) {
       return;
     }
-    await this.movement(this.prisma, tenantId, label.portionCounterId, {
-      type: PortionMovementType.LABEL_IN,
-      foodLabelId: label.id,
-      quantity: label.portionsRemaining,
-      actor,
+    const unanswered = await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, tenantId);
+      const load =
+        alreadyCounted === false
+          ? null
+          : await this.recentUnlabeledLoad(tx, tenantId, counterId);
+      const moved =
+        alreadyCounted && load ? Math.min(portions, load.quantity) : 0;
+      if (moved > 0) {
+        await tx.portionCounter.update({
+          where: { id: counterId },
+          data: { unlabeledPortions: { decrement: moved } },
+        });
+        await this.movement(tx, tenantId, counterId, {
+          type: PortionMovementType.ADJUST,
+          quantity: -moved,
+          reason: MOVED_TO_LABEL_REASON,
+          actor,
+          cuinerQuantity: 0,
+        });
+      }
+      await this.movement(tx, tenantId, counterId, {
+        type: PortionMovementType.LABEL_IN,
+        foodLabelId: label.id,
+        quantity: portions,
+        actor,
+        // Lo que ya estaba contado también está ya en Cuiner.
+        cuinerQuantity: portions - moved,
+        // Quien etiqueta ya ha respondido, o se avisa aquí debajo.
+        skipDoubleLoadCheck: true,
+      });
+      return alreadyCounted === undefined ? load : null;
     });
-    await this.refreshAlerts(tenantId, [label.portionCounterId]);
+    if (unanswered) {
+      await this.notifyLabelDoubleLoad(
+        tenantId,
+        counterId,
+        portions,
+        unanswered,
+      );
+    }
+    await this.refreshAlerts(tenantId, [counterId]);
+  }
+
+  private async notifyLabelDoubleLoad(
+    tenantId: string,
+    counterId: string,
+    portions: number,
+    load: RecentPortionLoad,
+  ) {
+    try {
+      const counter = await this.prisma.portionCounter.findUniqueOrThrow({
+        where: { id: counterId },
+        select: { name: true },
+      });
+      await this.notifications.createNotification(tenantId, {
+        type: "PORTIONS_DOUBLE_LOAD",
+        title: `¿Carga doble? ${counter.name}`,
+        message: `La etiqueta ha sumado +${portions} y a las ${madridTime(load.at)} ya se habían cargado +${load.quantity} sin etiqueta${load.userName ? ` (${load.userName})` : ""}. Si son las mismas, haz un recuento.`,
+        severity: "HIGH",
+        entityType: "portion-counter",
+        entityId: counterId,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Aviso de carga doble no enviado (${counterId}): ${(err as Error).message}`,
+      );
+    }
   }
 
   /**
@@ -402,15 +560,18 @@ export class PortionLedgerService {
       await this.assertLoadableHere(tx, tenantId, counterId);
       const before = await this.available(tx, counterId);
       const delta = roundPortions(actual - before);
-      if (delta === 0) {
-        return;
-      }
       const note = `Recuento: ${before} → ${roundPortions(actual)}`;
-      await this.applyDelta(tx, tenantId, counterId, delta, {
+      const meta = {
         type: PortionMovementType.RECOUNT,
         reason: reason?.trim() ? `${note}. ${reason.trim()}` : note,
         actor,
-      });
+      };
+      if (delta === 0) {
+        // También se guarda: dice cuándo se contó por última vez.
+        await this.movement(tx, tenantId, counterId, { ...meta, quantity: 0 });
+        return;
+      }
+      await this.applyDelta(tx, tenantId, counterId, delta, meta);
     });
     await this.refreshAlerts(tenantId, [counterId]);
   }
@@ -478,6 +639,7 @@ export class PortionLedgerService {
       orderBy: [{ idVentasCab: "asc" }, { linea: "asc" }],
       select: {
         id: true,
+        idVentasCab: true,
         tipo: true,
         producto: true,
         unidades: true,
@@ -514,11 +676,28 @@ export class PortionLedgerService {
           distinct: ["cuinerSaleLineId"],
         });
         const doneIds = new Set(done.map((m) => m.cuinerSaleLineId));
-        for (const line of candidates) {
-          if (doneIds.has(line.id)) {
+        const pending = candidates.filter((l) => !doneIds.has(l.id));
+        const dishOf = (line: (typeof pending)[number]) =>
+          dishByKey.get(`${line.tipo}|${line.producto}`)!;
+        const countedAt = await this.lastCounts(tx, tenantId, [
+          ...new Set(pending.map((l) => dishOf(l).counterId)),
+        ]);
+        const windows = countedAt.size
+          ? await this.ticketWindows(
+              tx,
+              tenantId,
+              pending.map((l) => l.idVentasCab),
+            )
+          : new Map();
+        for (const line of pending) {
+          const dish = dishOf(line);
+          const counted = countedAt.get(dish.counterId);
+          if (
+            counted &&
+            !this.soldAfterCount(line, windows.get(line.idVentasCab), counted)
+          ) {
             continue;
           }
-          const dish = dishByKey.get(`${line.tipo}|${line.producto}`)!;
           const portions = portionsForSale(
             line.unidades,
             dish.portionsPerSale,
@@ -539,6 +718,249 @@ export class PortionLedgerService {
     );
     await this.refreshAlerts(tenantId, [...touched]);
     return applied;
+  }
+
+  /**
+   * ¿Hay que restar esta venta después del último recuento? Lo servido antes
+   * ya no estaba en la cámara al contar. La hora llega con el ticket, un poco
+   * después que la venta: hasta entonces se espera (la siguiente entrada de
+   * tickets lo reintenta) y, si no llega, decide el día.
+   */
+  private soldAfterCount(
+    line: { fecha: Date; createdAt: Date },
+    window: { from: Date; to: Date } | null | undefined,
+    counted: Date,
+  ): boolean {
+    if (window) {
+      return servedAt(window) > counted;
+    }
+    const day = saleDay(line.fecha);
+    const countedDay = madridDay(counted);
+    if (day < countedDay) {
+      return false;
+    }
+    // Una mesa cerrada pasada la medianoche lleva la fecha del día siguiente.
+    const nextDay = madridDay(new Date(counted.getTime() + 86_400_000));
+    return (
+      day > nextDay || Date.now() - line.createdAt.getTime() > TICKET_WAIT_MS
+    );
+  }
+
+  /** Último recuento de cada contador (también el ajuste que se anota así). */
+  private async lastCounts(
+    tx: Tx,
+    tenantId: string,
+    counterIds: string[],
+  ): Promise<Map<string, Date>> {
+    if (!counterIds.length) {
+      return new Map();
+    }
+    const rows = await tx.portionMovement.groupBy({
+      by: ["counterId"],
+      where: {
+        tenantId,
+        counterId: { in: counterIds },
+        OR: [
+          { type: PortionMovementType.RECOUNT },
+          {
+            type: PortionMovementType.ADJUST,
+            reason: { contains: "recuento", mode: "insensitive" },
+          },
+        ],
+      },
+      _max: { createdAt: true },
+    });
+    return new Map(
+      rows.flatMap((r) =>
+        r._max.createdAt ? [[r.counterId, r._max.createdAt] as const] : [],
+      ),
+    );
+  }
+
+  private async ticketWindows(tx: Tx, tenantId: string, ids: number[]) {
+    const tickets = await tx.cuinerTicket.findMany({
+      where: { tenantId, idVentasCab: { in: [...new Set(ids)] } },
+      select: {
+        idVentasCab: true,
+        fecha: true,
+        openedAt: true,
+        closedAt: true,
+      },
+    });
+    return new Map(tickets.map((t) => [t.idVentasCab, ticketWindow(t)]));
+  }
+
+  /**
+   * Han llegado tickets con su mesa y sus horas: se aplican las ventas que
+   * esperaban la hora y se devuelven los pedidos que el TPV apuntó de más.
+   * Nunca lanza: si falla, lo repasa la siguiente entrada de tickets.
+   */
+  async applyTickets(tenantId: string): Promise<number> {
+    await this.applySales(tenantId);
+    try {
+      return await this.returnRepeatedOrders(tenantId);
+    } catch (err) {
+      this.logger.error(
+        `No se pudieron revisar los pedidos repetidos (${tenantId}): ${(err as Error).message}`,
+      );
+      return 0;
+    }
+  }
+
+  /**
+   * Solo contadores que descuentan al pedir y que ChefChek puede corregir en
+   * Cuiner (los de piezas al peso se llevan en el TPV). Un recuento posterior
+   * a la apertura de la mesa ya corrigió la cifra: no se toca.
+   */
+  private async returnRepeatedOrders(tenantId: string): Promise<number> {
+    if (!(await this.isEnabled(tenantId))) {
+      return 0;
+    }
+    const live = await this.prisma.cuinerConfig.findUnique({
+      where: { tenantId },
+      select: { portionCursor: true },
+    });
+    if (!live || live.portionCursor === null) {
+      return 0;
+    }
+    const [allDishes, settings] = await Promise.all([
+      this.prisma.portionCounterDish.findMany({
+        where: {
+          tenantId,
+          counter: { active: true, cuinerAvailable: { not: null } },
+        },
+      }),
+      this.settings.get(tenantId),
+    ]);
+    const dishes = allDishes.filter(
+      (d) =>
+        counterLoadSource(
+          settings,
+          allDishes.filter((o) => o.counterId === d.counterId),
+        ) !== "TPV",
+    );
+    if (!dishes.length) {
+      return 0;
+    }
+    const since = new Date(Date.now() - SALES_LOOKBACK_MS);
+    const tickets = await this.prisma.cuinerTicket.findMany({
+      where: { tenantId, fecha: { gte: since }, mesa: { not: null } },
+      select: {
+        idVentasCab: true,
+        fecha: true,
+        mesa: true,
+        openedAt: true,
+        closedAt: true,
+      },
+    });
+    const timed = tickets.flatMap((t) => {
+      const window = ticketWindow(t);
+      return window
+        ? [{ id: t.idVentasCab, mesa: normalizeTable(t.mesa!), ...window }]
+        : [];
+    });
+    if (!timed.length) {
+      return 0;
+    }
+    const lines = await this.prisma.cuinerSaleLine.findMany({
+      where: {
+        tenantId,
+        anulada: false,
+        idVentasCab: { in: timed.map((t) => t.id) },
+        OR: dishes.map((d) => ({ tipo: d.tipo, producto: d.producto })),
+      },
+      select: { idVentasCab: true, tipo: true, producto: true, unidades: true },
+    });
+
+    const touched = new Set<string>();
+    let returned = 0;
+    await this.prisma.$transaction(
+      async (tx) => {
+        await this.lock(tx, tenantId);
+        const counterIds = [...new Set(dishes.map((d) => d.counterId))];
+        const [orders, countedAt] = await Promise.all([
+          tx.portionMovement.findMany({
+            where: {
+              tenantId,
+              counterId: { in: counterIds },
+              type: PortionMovementType.ORDER,
+              // Un día más: la mesa pudo abrir antes de medianoche.
+              createdAt: { gte: new Date(since.getTime() - 86_400_000) },
+            },
+            select: {
+              counterId: true,
+              quantity: true,
+              shortfall: true,
+              reason: true,
+              createdAt: true,
+              cuinerTicketId: true,
+            },
+          }),
+          this.lastCounts(tx, tenantId, counterIds),
+        ]);
+        for (const counterId of counterIds) {
+          const own = orders.filter((o) => o.counterId === counterId);
+          const done = new Set(own.map((o) => o.cuinerTicketId));
+          const charged = new Map<number, number>();
+          for (const line of lines) {
+            const dish = dishes.find(
+              (d) =>
+                d.counterId === counterId &&
+                d.tipo === line.tipo &&
+                d.producto === line.producto,
+            );
+            if (dish) {
+              charged.set(
+                line.idVentasCab,
+                (charged.get(line.idVentasCab) ?? 0) +
+                  portionsForSale(
+                    line.unidades,
+                    dish.portionsPerSale,
+                    dish.perPiece,
+                  ),
+              );
+            }
+          }
+          const excesses = findOrderExcess(
+            timed.map((t) => ({ ...t, charged: charged.get(t.id) ?? 0 })),
+            own.flatMap((o) => {
+              const mesa = tableOfOrder(o.reason);
+              // Lo que faltaba no se restó aquí: tampoco se devuelve.
+              return mesa && !o.shortfall && o.cuinerTicketId === null
+                ? [{ mesa, at: o.createdAt, quantity: -o.quantity }]
+                : [];
+            }),
+          );
+          const counted = countedAt.get(counterId);
+          for (const item of excesses) {
+            if (
+              item.ticketIds.some((id) => done.has(id)) ||
+              (counted && counted >= item.from)
+            ) {
+              continue;
+            }
+            await this.applyDelta(tx, tenantId, counterId, item.excess, {
+              type: PortionMovementType.ORDER,
+              cuinerTicketId: item.ticketId,
+              reason: `Pedido repetido en el TPV: mesa ${item.mesa}, ${item.ordered} pedidas y ${item.charged} cobradas`,
+            });
+            await this.queueCuinerPush(
+              tx,
+              tenantId,
+              counterId,
+              item.excess,
+              PortionMovementType.ORDER,
+              true,
+            );
+            touched.add(counterId);
+            returned++;
+          }
+        }
+      },
+      { timeout: 30_000 },
+    );
+    await this.refreshAlerts(tenantId, [...touched]);
+    return returned;
   }
 
   // ── Contador de platos de Cuiner en vivo ──────────────────────────────
@@ -692,19 +1114,13 @@ export class PortionLedgerService {
         where: { id: counterId },
         select: { name: true },
       });
-      const hhmm = (d: Date) =>
-        new Intl.DateTimeFormat("es-ES", {
-          timeZone: "Europe/Madrid",
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(d);
       const otherWho = other.userName ?? other.reason ?? "";
       const here = side === "TPV" ? "Cuiner" : "ChefChek";
       const there = side === "TPV" ? "ChefChek" : "Cuiner";
       await this.notifications.createNotification(tenantId, {
         type: "PORTIONS_DOUBLE_LOAD",
         title: `¿Carga doble? ${counter.name}`,
-        message: `Se han cargado +${roundPortions(quantity)} en ${here} ahora y +${other.quantity} en ${there} a las ${hhmm(other.createdAt)}${otherWho ? ` (${otherWho})` : ""}. Si es la misma mercancía, haz un recuento.`,
+        message: `Se han cargado +${roundPortions(quantity)} en ${here} ahora y +${other.quantity} en ${there} a las ${madridTime(other.createdAt)}${otherWho ? ` (${otherWho})` : ""}. Si es la misma mercancía, haz un recuento.`,
         severity: "HIGH",
         entityType: "portion-counter",
         entityId: counterId,
@@ -717,6 +1133,53 @@ export class PortionLedgerService {
   }
 
   // ── Disponible y avisos ───────────────────────────────────────────────
+
+  /**
+   * Lo que marca el contador de cada artículo que tiene uno activo. Vacío si el
+   * local no usa el contador de platos: sus cifras estarían sin actualizar.
+   */
+  async availableByProduct(
+    tenantId: string,
+    productIds: string[],
+  ): Promise<Map<string, number>> {
+    if (productIds.length === 0 || !(await this.isEnabled(tenantId))) {
+      return new Map();
+    }
+    const counters = await this.prisma.portionCounter.findMany({
+      where: { tenantId, active: true, productId: { in: productIds } },
+      select: { id: true, productId: true },
+    });
+    return new Map(
+      await Promise.all(
+        counters.map(
+          async (c) =>
+            [c.productId!, await this.available(this.prisma, c.id)] as const,
+        ),
+      ),
+    );
+  }
+
+  /** Lo mismo por receta: raciones disponibles de cada elaborado con contador. */
+  async availableByRecipe(
+    tenantId: string,
+    recipeIds: string[],
+  ): Promise<Map<string, number>> {
+    if (recipeIds.length === 0 || !(await this.isEnabled(tenantId))) {
+      return new Map();
+    }
+    const counters = await this.prisma.portionCounter.findMany({
+      where: { tenantId, active: true, recipeId: { in: recipeIds } },
+      select: { id: true, recipeId: true },
+    });
+    return new Map(
+      await Promise.all(
+        counters.map(
+          async (c) =>
+            [c.recipeId!, await this.available(this.prisma, c.id)] as const,
+        ),
+      ),
+    );
+  }
 
   /** Raciones disponibles: sin etiqueta + lo que queda en etiquetas activas. */
   async available(client: Tx | PrismaService, counterId: string) {
@@ -830,6 +1293,7 @@ export class PortionLedgerService {
       type: PortionMovementType;
       cuinerSaleLineId?: string;
       cuinerRegistroId?: number;
+      cuinerTicketId?: number;
       reason?: string;
       actor?: PortionActor;
     },
@@ -917,12 +1381,17 @@ export class PortionLedgerService {
       foodLabelId?: string | null;
       cuinerSaleLineId?: string;
       cuinerRegistroId?: number;
+      cuinerTicketId?: number;
       shortfall?: boolean;
       reason?: string;
       actor?: PortionActor;
+      /** Lo que hay que llevar a Cuiner si no es `quantity`. */
+      cuinerQuantity?: number;
+      skipDoubleLoadCheck?: boolean;
     },
   ) {
     const quantity = roundPortions(data.quantity);
+    const cuinerQuantity = roundPortions(data.cuinerQuantity ?? quantity);
     const created = await tx.portionMovement.create({
       data: {
         tenantId,
@@ -932,6 +1401,7 @@ export class PortionLedgerService {
         foodLabelId: data.foodLabelId ?? null,
         cuinerSaleLineId: data.cuinerSaleLineId ?? null,
         cuinerRegistroId: data.cuinerRegistroId ?? null,
+        cuinerTicketId: data.cuinerTicketId ?? null,
         shortfall: data.shortfall ?? false,
         reason: data.reason?.trim() || null,
         userId: data.actor?.id ?? null,
@@ -939,8 +1409,19 @@ export class PortionLedgerService {
       },
     });
     // Un faltante no cambia lo disponible: no hay nada que llevar a Cuiner.
-    if (!data.shortfall && quantity !== 0 && CHEFCHEK_ORIGIN.has(data.type)) {
-      await this.queueCuinerPush(tx, tenantId, counterId, quantity, data.type);
+    if (
+      !data.shortfall &&
+      cuinerQuantity !== 0 &&
+      CHEFCHEK_ORIGIN.has(data.type)
+    ) {
+      await this.queueCuinerPush(
+        tx,
+        tenantId,
+        counterId,
+        cuinerQuantity,
+        data.type,
+        data.skipDoubleLoadCheck,
+      );
     }
     return created;
   }
@@ -957,6 +1438,7 @@ export class PortionLedgerService {
     counterId: string,
     quantity: number,
     type: PortionMovementType,
+    skipDoubleLoadCheck = false,
   ) {
     if ((await this.loadSourceOf(tx, tenantId, counterId)) !== "BOTH") {
       return;
@@ -964,7 +1446,11 @@ export class PortionLedgerService {
     await tx.portionCuinerPush.create({
       data: { tenantId, counterId, quantity, reason: type },
     });
-    if (quantity > 0 && CHEFCHEK_LOAD_TYPES.includes(type)) {
+    if (
+      !skipDoubleLoadCheck &&
+      quantity > 0 &&
+      CHEFCHEK_LOAD_TYPES.includes(type)
+    ) {
       // Fuera de la transacción: el aviso no debe bloquear la etiqueta.
       setImmediate(
         () =>

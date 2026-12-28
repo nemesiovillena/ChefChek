@@ -379,6 +379,7 @@ export class ManualAlbaranService {
           warehouseId,
           lotId: lot?.id,
           type: "ENTRANCE",
+          arrivedAt: new Date(),
           ...entry.movement,
           reason: `Entrada albarán manual ${internalNumber} [${albaran.id}]`,
         },

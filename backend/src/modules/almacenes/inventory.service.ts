@@ -4,9 +4,15 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/services/prisma.service";
+import { PortionLedgerService } from "../raciones/services/portion-ledger.service";
+import {
+  StorageWarehouse,
+  StorageWarehouseService,
+} from "./storage-warehouse.service";
 import { resolveDefaultWarehouseId } from "./default-warehouse";
 import { CreateInventoryDto, InventoryMode } from "./dto/almacenes.dto";
 import { formatSizeOf } from "./inventory-count-entry.service";
+import { InventoryRecipesService } from "./inventory-recipes.service";
 import { pieceUnitOf, suggestPieceWeight } from "./inventory-piece-weight";
 import {
   STOCK_CLEAN,
@@ -57,7 +63,12 @@ export interface PieceCounting {
  */
 @Injectable()
 export class InventoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageWarehouseService,
+    private readonly portions: PortionLedgerService,
+    private readonly recipes: InventoryRecipesService,
+  ) {}
 
   async create(tenantId: string, userId: string, dto: CreateInventoryDto) {
     const warehouse = await this.prisma.warehouse.findFirst({
@@ -106,14 +117,18 @@ export class InventoryService {
       include: {
         warehouse: { select: { id: true, name: true } },
         items: { select: { productId: true } },
+        recipeEntries: { select: { recipeId: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
     // Artículos contados: uno contado sucio y limpio cuenta una vez.
-    return inventories.map(({ items, ...inv }) => ({
+    return inventories.map(({ items, recipeEntries, ...inv }) => ({
       ...inv,
-      _count: { items: new Set(items.map((i) => i.productId)).size },
+      _count: {
+        items: new Set(items.map((i) => i.productId)).size,
+        recipes: new Set(recipeEntries.map((e) => e.recipeId)).size,
+      },
     }));
   }
 
@@ -133,8 +148,14 @@ export class InventoryService {
     if (!product) {
       throw new NotFoundException("Artículo no encontrado");
     }
-    const counting = await this.pieceCounting(tenantId, [product]);
-    return { pieces: counting.get(product.id) ?? null };
+    const [counting, counters] = await Promise.all([
+      this.pieceCounting(tenantId, [product]),
+      this.portions.availableByProduct(tenantId, [product.id]),
+    ]);
+    return {
+      pieces: counting.get(product.id) ?? null,
+      counterPortions: counters.get(product.id) ?? null,
+    };
   }
 
   /**
@@ -187,14 +208,16 @@ export class InventoryService {
   }
 
   /**
-   * Detalle para la pantalla de recuento: una línea por artículo con stock en
-   * el almacén (o en General, si es un reparto) más los ya contados.
+   * Detalle para la pantalla de recuento: una línea por artículo que se guarda
+   * en el almacén o tiene stock en él (o en General, si es un reparto), más los
+   * ya contados. `here` separa lo que toca contar aquí de lo que solo figura en
+   * los papeles y se guarda en otro sitio.
    */
   async findOne(tenantId: string, inventoryId: string) {
     const inventory = await this.prisma.inventory.findFirst({
       where: { id: inventoryId, tenantId },
       include: {
-        warehouse: { select: { id: true, name: true } },
+        warehouse: { select: { id: true, name: true, isDefault: true } },
         items: true,
         entries: { orderBy: { createdAt: "asc" } },
       },
@@ -232,7 +255,24 @@ export class InventoryService {
           s.state === state,
       )?.quantity ?? 0;
 
+    const open = inventory.status === "PENDING";
+    // Dónde se guarda cada artículo; cerrado ya solo salen los contados.
+    const homes = open
+      ? await this.storage.resolveForProducts(
+          tenantId,
+          (
+            await this.prisma.product.findMany({
+              where: { tenantId, tracksInventory: true, deletedAt: null },
+              select: { id: true },
+            })
+          ).map((p) => p.id),
+        )
+      : new Map<string, StorageWarehouse>();
+
     const productIds = new Set<string>([
+      ...[...homes]
+        .filter(([, home]) => home.warehouseId === inventory.warehouseId)
+        .map(([id]) => id),
       ...stocks
         .filter((s) => s.warehouseId === sourceWarehouseId && s.quantity !== 0)
         .map((s) => s.productId),
@@ -249,6 +289,7 @@ export class InventoryService {
         portionWeight: true,
         countedClean: true,
         avgUnitWeight: true,
+        category: { select: { name: true } },
         ...STOCK_VALUATION_PRODUCT_FIELDS,
       },
       orderBy: { name: "asc" },
@@ -256,12 +297,17 @@ export class InventoryService {
     const itemOf = new Map(
       inventory.items.map((i) => [`${i.productId}:${i.state}`, i]),
     );
-    const open = inventory.status === "PENDING";
 
     // Cerrado ya no se cuenta: sobra buscar de dónde proponer el peso.
     const pieces = open
       ? await this.pieceCounting(tenantId, products)
       : new Map<string, PieceCounting>();
+    const counters = open
+      ? await this.portions.availableByProduct(
+          tenantId,
+          products.map((p) => p.id),
+        )
+      : new Map<string, number>();
 
     // Balda de cada artículo en el almacén que se cuenta.
     const shelves = await this.prisma.productShelf.findMany({
@@ -334,9 +380,21 @@ export class InventoryService {
           entries: entriesOf(p.id, state),
         };
       });
+      const home = homes.get(p.id);
+      const { isDefault } = inventory.warehouse;
       return {
         productId: p.id,
         productName: p.name,
+        categoryName: p.category?.name ?? null,
+        // Toca contarlo aquí: se guarda aquí (lo que no tiene sitio decidido, en
+        // el predeterminado), ya se ha contado o el almacén tiene existencias.
+        // En el predeterminado las existencias no bastan: ahí figura todo lo que
+        // aún no se ha repartido.
+        here:
+          !open ||
+          countedProducts.has(p.id) ||
+          (home ? home.warehouseId === inventory.warehouseId : isDefault) ||
+          (!isDefault && counts.some((c) => c.systemQuantity !== 0)),
         unit: p.referenceUnit || p.purchaseFormat || "",
         // Formato de compra para contar en cajas: nombre y cuántas unidades
         // de referencia lleva (1 si se compra suelto).
@@ -345,25 +403,40 @@ export class InventoryService {
         wastePercentage: p.wastePercentage,
         // Contar por piezas ya porcionadas; null si el artículo va por unidades.
         pieces: pieces.get(p.id) ?? null,
+        // Lo que marca su contador de platos, sumando todos los sitios.
+        counterPortions: counters.get(p.id) ?? null,
         shelf: shelfOf.get(p.id) ?? null,
         counts,
       };
     });
-    // Orden del recorrido: por balda, y lo que no tiene balda al final.
+    // Orden del recorrido: por balda y, lo que no tiene, al final por categoría.
     lines.sort(
       (a, b) =>
         (a.shelf ?? Number.MAX_SAFE_INTEGER) -
           (b.shelf ?? Number.MAX_SAFE_INTEGER) ||
+        (a.shelf === null
+          ? (a.categoryName ?? "\uffff").localeCompare(
+              b.categoryName ?? "\uffff",
+              "es",
+            )
+          : 0) ||
         a.productName.localeCompare(b.productName, "es"),
     );
+
+    const recipes = await this.recipes.linesOf(tenantId, inventory);
+    for (const r of recipes) {
+      countedValue += r.value ?? 0;
+    }
 
     const { items, entries, ...rest } = inventory;
     return {
       ...rest,
       sourceWarehouse,
       countedCount: countedProducts.size,
+      countedRecipes: recipes.filter((r) => r.counted !== null).length,
       countedValue: roundMoney(countedValue),
       lines,
+      recipes,
     };
   }
 
@@ -418,10 +491,9 @@ export class InventoryService {
       if (claimed.count === 0) {
         throw new BadRequestException("Este inventario ya está cerrado");
       }
-      if (inventory.items.length === 0) {
-        throw new BadRequestException(
-          "No hay ningún artículo contado en este inventario",
-        );
+      const recipes = await this.recipes.freezeCosts(tx, tenantId, inventoryId);
+      if (inventory.items.length === 0 && recipes.counted === 0) {
+        throw new BadRequestException("No hay nada contado en este inventario");
       }
       const uncounted = zeroUncounted
         ? await this.addUncountedAsZero(tx, tenantId, inventory)
@@ -491,7 +563,23 @@ export class InventoryService {
           select: { id: true, quantity: true },
         });
         const before = current?.quantity ?? 0;
-        const delta = item.actualQuantity - before;
+        const countedAt =
+          countedAtOf.get(`${item.productId}:${item.state}`) ?? closedAt;
+        // Lo que ha llegado después de contarlo se suma a lo contado.
+        const arrived = await tx.stockMovement.aggregate({
+          where: {
+            productId: item.productId,
+            warehouseId: target.id,
+            state,
+            arrivedAt: { gt: countedAt },
+          },
+          _sum: { quantity: true },
+        });
+        const after =
+          Math.round(
+            (item.actualQuantity + (arrived._sum.quantity ?? 0)) * 10000,
+          ) / 10000;
+        const delta = after - before;
         await tx.inventoryItem.update({
           where: { id: item.id },
           data: {
@@ -499,8 +587,7 @@ export class InventoryService {
             difference: delta,
             unitCost,
             value,
-            countedAt:
-              countedAtOf.get(`${item.productId}:${item.state}`) ?? closedAt,
+            countedAt,
           },
         });
         if (delta === 0) {
@@ -509,7 +596,7 @@ export class InventoryService {
         changed++;
 
         await this.setQuantity(tx, tenantId, item.productId, target.id, state, {
-          set: item.actualQuantity,
+          set: after,
         });
 
         if (!distribute) {
@@ -598,7 +685,7 @@ export class InventoryService {
         });
       }
 
-      totalValue = roundMoney(totalValue);
+      totalValue = roundMoney(totalValue + recipes.value);
       await tx.inventory.update({
         where: { id: inventory.id },
         data: { totalValue },
@@ -613,6 +700,8 @@ export class InventoryService {
           changed,
           // Artículos sin contar que han pasado a 0.
           zeroed: uncounted.length,
+          // Platos elaborados contados: suman valor, no mueven stock.
+          recipes: recipes.counted,
           totalValue,
           // Reparto: artículos con los que General se ha quedado en negativo
           // (se contó más de lo que figuraba). Se corrige con un inventario

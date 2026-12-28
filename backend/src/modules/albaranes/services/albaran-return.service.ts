@@ -19,6 +19,7 @@ import {
   DiscardAlbaranReturnDto,
 } from "../dto/albaran-return.dto";
 import { AlbaranStockService } from "./albaran-stock.service";
+import { syncLineStock } from "./line-stock-ledger";
 import { resolveReturnIncident } from "./albaran-return-incident";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -37,8 +38,8 @@ const fmtQuantity = (quantity: number | null, unit: string | null) =>
  *    a mano en el papel): resta cantidad e importe.
  *  - CREDIT_NOTE: llegará un abono aparte: resta cantidad (stock) a 0 €; el
  *    abono que llegue se enlaza a la devolución para no restar stock dos veces.
- * El stock lo mueve AlbaranStockService al confirmar el albarán (o en el acto
- * si ya estaba confirmado). Mientras haya devoluciones PENDIENTES el albarán
+ * El stock lo mueve AlbaranStockService en el acto si la mercancía ya se marcó
+ * como recibida; si no, al recibirla. Mientras haya devoluciones PENDIENTES el albarán
  * no se puede confirmar (AlbaranStatusService).
  */
 @Injectable()
@@ -235,6 +236,8 @@ export class AlbaranReturnService {
       }
     });
 
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
+
     // Al anotarla quizá el OCR aún no había reconocido al proveedor.
     await this.ensureIncident(ret.id, tenantId);
     return this.getReturn(ret.id, tenantId);
@@ -271,6 +274,9 @@ export class AlbaranReturnService {
         },
       });
       if (line) {
+        await syncLineStock(tx, tenantId, albaran, line, null, {
+          reason: `Deshecha la devolución en albarán ${albaran.internalNumber} (${albaran.id})`,
+        });
         await tx.albaranLine.delete({ where: { id: line.id } });
         const net = Number(line.totalPrice ?? 0);
         if (!hasPaperTotal(albaran) && net !== 0) {
@@ -365,7 +371,7 @@ export class AlbaranReturnService {
       throw new NotFoundException("Línea no encontrada");
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const covered = await this.prisma.$transaction(async (tx) => {
       await tx.albaranReturn.updateMany({
         where: { tenantId, creditNoteLineId: lineId },
         data: { creditNoteLineId: null },
@@ -401,6 +407,8 @@ export class AlbaranReturnService {
       });
       return { success: true, data: updated };
     });
+    await this.stockService.syncReceivedStock(albaranId, tenantId);
+    return covered;
   }
 
   private async getAlbaran(albaranId: string, tenantId: string) {

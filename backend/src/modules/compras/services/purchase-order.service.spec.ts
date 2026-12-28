@@ -39,6 +39,7 @@ describe("PurchaseOrderService", () => {
       ],
     }).compile();
     service = module.get(PurchaseOrderService);
+    prismaMock.purchaseOrder.findMany.mockResolvedValue([]);
   });
 
   describe("create", () => {
@@ -101,6 +102,55 @@ describe("PurchaseOrderService", () => {
       expect(data.lines.create[0].expectedPrice).toBe(10);
       expect(data.lines.create[1].expectedPrice).toBe(4);
       expect(data.events.create.type).toBe("CREATED");
+    });
+
+    it("prevé lo que costó la caja en entregas anteriores si la ficha guarda el precio del bote", async () => {
+      prismaMock.supplier.findFirst.mockResolvedValue(supplier);
+      prismaMock.product.findMany.mockResolvedValue([
+        {
+          id: "yogur",
+          supplierId: supplier.id,
+          purchasePrice: 4.9,
+          purchaseFormat: "Caja",
+          referenceUnit: "kilo",
+          supplierOffers: [{ purchasePrice: 4.9 }],
+        },
+      ]);
+      const delivered = (quantity: number, unit: string, amount: number) => ({
+        lines: [{ productId: "yogur", quantity, unit }],
+        albaranes: [
+          {
+            lines: [
+              {
+                matchedProductId: "yogur",
+                totalPrice: amount,
+                lineAmount: amount,
+              },
+            ],
+          },
+        ],
+      });
+      prismaMock.purchaseOrder.findMany.mockResolvedValue([
+        delivered(1, "Caja", 29.4),
+        delivered(2, "caja ", 58.8),
+        delivered(6, "Bote 1 kg", 29.4),
+      ]);
+      numberMock.generateOrderNumber.mockResolvedValue("PED-0004");
+      prismaMock.purchaseOrder.create.mockResolvedValue({ id: "o1" });
+
+      await service.create(tenantId, "u1", {
+        supplierId: supplier.id,
+        lines: [
+          { productId: "yogur", quantity: 2 },
+          { productId: "yogur", quantity: 1, expectedPrice: 25 },
+        ],
+      });
+
+      const data = prismaMock.purchaseOrder.create.mock.calls[0][0].data;
+      expect(data.lines.create[0].expectedPrice).toBe(29.4);
+      // Un precio escrito a mano no se toca.
+      expect(data.lines.create[1].expectedPrice).toBe(25);
+      expect(data.expectedTotal).toBeCloseTo(83.8);
     });
 
     it("pedido manual marca lastRunAt de la programación activa del proveedor/local", async () => {

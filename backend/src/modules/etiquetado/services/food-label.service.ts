@@ -107,7 +107,12 @@ export class FoodLabelService {
 
   async create(tenantId: string, user: SessionUser, dto: CreateFoodLabelDto) {
     const label = await this.createLabel(tenantId, user, dto);
-    await this.portionLedger.recordLabelIn(tenantId, label, user);
+    await this.portionLedger.recordLabelIn(
+      tenantId,
+      label,
+      user,
+      dto.portionsAlreadyCounted,
+    );
     const warningDays =
       await this.etiquetadoConfig.getExpiryWarningDays(tenantId);
     return this.withExpiry(label, warningDays);
