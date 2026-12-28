@@ -10,6 +10,14 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-28: El pedido queda enviado al abrir WhatsApp
+
+- «Abrir WhatsApp» y «WhatsApp Web» marcan el pedido como **Enviado**. «No lo he enviado» lo devuelve a Borrador mientras no tenga albarán vinculado, sin necesitar un administrador.
+- «Marcar enviado» ya no exige abrir WhatsApp antes.
+- Endpoint `PATCH /v1/compras/pedidos/:id/deshacer-envio`. Sin migración.
+
+---
+
 ## 2026-12-28: Platos compartidos dentro de un menú
 
 - Cuiner → Platos → «En menús»: para cada menú se dice qué receta sale de cada plato y para cuántas personas es una ración. Cuiner manda uno por comensal, a 0 €, y con el mismo código que en la carta.

@@ -619,6 +619,27 @@ export class ComprasController {
     return { success: true, data };
   }
 
+  @Patch("pedidos/:id/deshacer-envio")
+  @Roles("ADMIN", "USER")
+  @RequireSectionAny(...PEDIDOS_SECTIONS)
+  @ApiOperation({
+    summary: "Volver a BORRADOR un pedido de WhatsApp que no se llegó a enviar",
+  })
+  @ApiResponse({ status: 400, description: "No está enviado por WhatsApp" })
+  @ApiResponse({
+    status: 409,
+    description: "Hay recepción o albarán vinculado",
+  })
+  async undoWhatsappSend(@Req() req: any, @Param("id") id: string) {
+    await this.assertOrderScope(req, id);
+    const data = await this.purchaseOrderStatusService.undoWhatsappSend(
+      req.tenantId,
+      id,
+      req.user?.id,
+    );
+    return { success: true, data };
+  }
+
   @Patch("pedidos/:id/revertir")
   @Roles("ADMIN")
   @ApiOperation({
