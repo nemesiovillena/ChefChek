@@ -35,7 +35,11 @@ import { ScheduleOrderDialog } from '../../components/schedule-order-dialog';
 import { ReceptionSection } from '../../components/reception-section';
 import { OrderIncidentDialog } from '../../components/order-incident-dialog';
 import { OrderIncidentsCard } from '../../components/order-incidents-card';
-import { openOrderPdf } from '@/hooks/use-order-sending';
+import {
+  canUndoWhatsappSend,
+  openOrderPdf,
+  useUndoWhatsappSend,
+} from '@/hooks/use-order-sending';
 import { useUpdateProduct } from '@/hooks/use-products';
 import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 
@@ -105,6 +109,7 @@ export default function PedidoDetailPage() {
   const id = params?.id ?? null;
   const router = useRouter();
   const { data: order, isLoading, error } = usePurchaseOrder(id);
+  const [sendOpen, setSendOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -132,12 +137,19 @@ export default function PedidoDetailPage() {
         <ArrowLeft className="h-4 w-4" /> Volver a Compras
       </button>
       {/* key: remonta el editor si el pedido cambia tras invalidación */}
-      <OrderDetail key={`${order.id}-${order.status}`} order={order} />
+      <OrderDetail
+        key={`${order.id}-${order.status}`}
+        order={order}
+        onSend={() => setSendOpen(true)}
+      />
+      {/* Fuera del editor: abrir WhatsApp cambia el estado y lo remonta, y el
+          diálogo tiene que seguir abierto al volver. */}
+      <SendOrderDialog order={order} open={sendOpen} onOpenChange={setSendOpen} />
     </div>
   );
 }
 
-function OrderDetail({ order }: { order: PurchaseOrder }) {
+function OrderDetail({ order, onSend }: { order: PurchaseOrder; onSend: () => void }) {
   const router = useRouter();
   const confirm = useConfirm();
   const addNotification = useNotification();
@@ -149,6 +161,7 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
   const transitionMut = useTransitionPurchaseOrder();
   const deleteMut = useDeletePurchaseOrder();
   const revertMut = useRevertPurchaseOrderStatus();
+  const undoSendMut = useUndoWhatsappSend();
   const revertReasonRef = useRef<HTMLTextAreaElement>(null);
   const closeReasonRef = useRef<HTMLTextAreaElement>(null);
 
@@ -194,13 +207,13 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
     })),
   );
   const [dirty, setDirty] = useState(false);
-  const [sendOpen, setSendOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [notes, setNotes] = useState(order.notes ?? '');
   const [additionalItems, setAdditionalItems] = useState(order.additionalItems ?? '');
 
   const canManageOrder = !!user?.role && MANAGE_ORDER_ROLES.includes(user.role);
+  const canUndoSend = canManageOrder && canUndoWhatsappSend(order);
   const canSend =
     canManageOrder &&
     (order.status === 'BORRADOR' || order.status === 'PENDIENTE_ENVIO');
@@ -365,6 +378,14 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
         }
       },
     });
+  };
+
+  const handleUndoSend = async () => {
+    try {
+      await undoSendMut.mutateAsync(order.id);
+    } catch (e) {
+      notifyError(e, 'No se pudo deshacer el envío');
+    }
   };
 
   const handleDelete = async () => {
@@ -648,7 +669,7 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
         )}
         {canSend && (
           <button
-            onClick={() => setSendOpen(true)}
+            onClick={onSend}
             disabled={dirty}
             title={dirty ? 'Guarda los cambios primero' : undefined}
             className="flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
@@ -711,7 +732,17 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
             <AlertTriangle className="h-4 w-4" /> Pedido erróneo
           </button>
         )}
-        {canRevert && (
+        {canUndoSend && (
+          <button
+            onClick={handleUndoSend}
+            disabled={undoSendMut.isPending}
+            title="El mensaje de WhatsApp no salió: vuelve a Borrador"
+            className="flex items-center gap-2 rounded-xl border border-[var(--outline-variant)] px-4 py-2 text-sm font-medium text-[var(--on-surface)] hover:bg-[var(--surface-container-low)] disabled:opacity-50"
+          >
+            <Undo2 className="h-4 w-4" /> No lo he enviado
+          </button>
+        )}
+        {canRevert && !canUndoSend && (
           <button
             onClick={handleRevert}
             disabled={revertMut.isPending}
@@ -731,8 +762,6 @@ function OrderDetail({ order }: { order: PurchaseOrder }) {
           </button>
         )}
       </footer>
-
-      <SendOrderDialog order={order} open={sendOpen} onOpenChange={setSendOpen} />
 
       <ScheduleOrderDialog
         order={order}

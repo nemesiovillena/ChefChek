@@ -17,6 +17,15 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Enviar el pedido por WhatsApp',
+        items: [
+          'En el pedido, pulsa **Enviar al proveedor** y después **Abrir WhatsApp**. Se abre el chat con el mensaje escrito y el pedido queda en **Enviado**.',
+          'ChefChek no puede saber si el mensaje salió. Si no llegaste a mandarlo, pulsa **No lo he enviado** y el pedido vuelve a **Borrador**. El botón está en esa ventana y en el pedido, hasta que tenga un albarán vinculado.',
+          'Si el mensaje ya se mandó y el pedido sigue en **Borrador**, pulsa **Enviar al proveedor** y **Marcar enviado**. No hace falta abrir WhatsApp. Queda con la fecha de hoy.',
+          'La fila de WhatsApp solo sale si el proveedor lo tiene entre sus canales de pedido.',
+        ],
+      },
+      {
         title: 'Precio previsto del pedido',
         items: [
           '**Precio est.** es lo que se calcula que costará cada caja, saco o pieza que pides. Sale del precio de compra del artículo con ese proveedor.',

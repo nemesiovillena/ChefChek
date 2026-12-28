@@ -38,10 +38,39 @@ export function useSendOrder() {
     { orderId: string; channel: SendChannel }
   >({
     mutationFn: async ({ orderId, channel }) =>
-      (await apiClient.post(`${ORDERS_URL}/${orderId}/enviar`, { channel }))
-        .data,
-    onSuccess: invalidate,
+      (
+        await apiClient.post(
+          `${ORDERS_URL}/${orderId}/enviar`,
+          { channel },
+          // Al saltar a WhatsApp el móvil suspende la página: keepalive deja
+          // que la petición termine.
+          channel === 'WHATSAPP'
+            ? { adapter: 'fetch', fetchOptions: { keepalive: true } }
+            : undefined,
+        )
+      ).data,
+    // También si falla: la petición pudo llegar aunque se perdiera la respuesta.
+    onSettled: invalidate,
   });
+}
+
+/** «No lo he enviado»: devuelve a Borrador un pedido marcado al abrir WhatsApp. */
+export function useUndoWhatsappSend() {
+  const invalidate = useInvalidateOrders();
+  return useMutation<PurchaseOrder, Error, string>({
+    mutationFn: async (orderId) =>
+      (await apiClient.patch(`${ORDERS_URL}/${orderId}/deshacer-envio`)).data,
+    onSettled: invalidate,
+  });
+}
+
+/** Enviado por WhatsApp y sin albarán: aún se puede decir que no salió. */
+export function canUndoWhatsappSend(order: PurchaseOrder) {
+  return (
+    order.status === 'ENVIADO' &&
+    order.sentVia === 'WHATSAPP' &&
+    (order.albaranes ?? []).length === 0
+  );
 }
 
 /** Abre el PDF del pedido en una pestaña nueva (blob autenticado). */

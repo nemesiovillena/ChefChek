@@ -71,7 +71,7 @@ ChefChek gestiona hoy artículos, proveedores, albaranes (con OCR/IA), recetas y
 
 **Mostrar**: diálogo "Enviar pedido" que ofrece los canales de `Supplier.orderMethods`: WhatsApp (wa.me), Email (SMTP), Teléfono (tel:), Web (registro manual).
 **Comportamiento**:
-- WhatsApp: abre `wa.me/<whatsapp>?text=<pedido>` con el pedido pre-redactado; al volver, el usuario confirma "Marcado como enviado".
+- WhatsApp: abre `wa.me/<whatsapp>?text=<pedido>` con el pedido pre-redactado; en ese momento queda ENVIADO, y «No lo he enviado» lo devuelve a Borrador.
 - Email: envío real con PDF adjunto vía SMTP del tenant; marca ENVIADO automáticamente si el SMTP acepta.
 - Teléfono: enlace `tel:` + botón "Pedido comunicado" (registro manual).
 - Todo envío/cambio de estado escribe `PurchaseOrderEvent` (auditoría: quién, cuándo, canal).
@@ -269,7 +269,7 @@ Detalle ejecutable por sprint en `plans/260714-1357-modulo-compras/phase-NN-*.md
 | Cron duplica pedidos programados | Media | Medio | Idempotencia por `lastRunAt` + ventana; test de re-ejecución |
 | SQL raw analítica olvida `deletedAt IS NULL` | Media | Alto | Checklist explícito + test con fila soft-deleted (gotcha ya sufrido 2 veces) |
 | Retirar `orders` rompe algo no detectado | Baja | Medio | Grep exhaustivo de referencias antes de quitar; tablas intactas; reversible |
-| wa.me no confirma entrega | Alta | Bajo | Estado ENVIADO requiere confirmación manual del usuario tras abrir WhatsApp |
+| wa.me no confirma entrega | Alta | Bajo | Se marca ENVIADO al abrir WhatsApp (la confirmación manual se olvidaba); «No lo he enviado» lo deshace |
 
 ---
 

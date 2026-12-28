@@ -332,4 +332,60 @@ describe("PurchaseOrderStatusService", () => {
       });
     });
   });
+
+  describe("undoWhatsappSend", () => {
+    const sent = (sentVia: string) => ({
+      ...order(PurchaseOrderStatus.ENVIADO, new Date("2026-12-28")),
+      sentVia,
+    });
+
+    it("devuelve a BORRADOR un pedido de WhatsApp y limpia los datos de envío", async () => {
+      prismaMock.purchaseOrder.findFirst.mockResolvedValue(sent("WHATSAPP"));
+      prismaMock.albaran.count.mockResolvedValue(0);
+      prismaMock.purchaseOrderLine.findFirst.mockResolvedValue(null);
+
+      await service.undoWhatsappSend("t1", "o1", "u1");
+
+      expect(prismaMock.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            status: PurchaseOrderStatus.BORRADOR,
+            sentAt: null,
+            sentVia: null,
+            sentBy: null,
+          },
+        }),
+      );
+      expect(prismaMock.purchaseOrderEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ channel: "SEND_UNDO", userId: "u1" }),
+      });
+    });
+
+    it("rechaza un pedido enviado por email", async () => {
+      prismaMock.purchaseOrder.findFirst.mockResolvedValue(sent("EMAIL"));
+      await expect(service.undoWhatsappSend("t1", "o1", "u1")).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prismaMock.purchaseOrder.update).not.toHaveBeenCalled();
+    });
+
+    it("rechaza un pedido que ya no está en ENVIADO", async () => {
+      prismaMock.purchaseOrder.findFirst.mockResolvedValue({
+        ...order(PurchaseOrderStatus.RECIBIDO),
+        sentVia: "WHATSAPP",
+      });
+      await expect(service.undoWhatsappSend("t1", "o1", "u1")).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it("bloquea si ya hay albarán vinculado", async () => {
+      prismaMock.purchaseOrder.findFirst.mockResolvedValue(sent("WHATSAPP"));
+      prismaMock.albaran.count.mockResolvedValue(1);
+      prismaMock.purchaseOrderLine.findFirst.mockResolvedValue(null);
+      await expect(service.undoWhatsappSend("t1", "o1", "u1")).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
 });
