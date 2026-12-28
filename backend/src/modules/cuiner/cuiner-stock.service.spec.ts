@@ -146,6 +146,7 @@ function makePrisma(opts: {
       update: jest.fn(async () => ({})),
       create: jest.fn(async () => ({})),
     },
+    cuinerMenuDishShare: { findMany: jest.fn(async () => [] as object[]) },
     $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   return prisma;
@@ -672,5 +673,62 @@ describe("CuinerStockService (plato «No descontar»)", () => {
       where: { id: { in: ["l1"] }, tenantId: "t1", status: "PENDIENTE" },
       data: { status: "IGNORADA" },
     });
+  });
+});
+
+describe("CuinerStockService.preview (platos dentro de un menú)", () => {
+  const share = {
+    menuTipo: "M",
+    menuProducto: "00041",
+    producto: "00002",
+    recipeId: "burger",
+    people: 4,
+  };
+  const menuLine = { ...line("l9", { tipo: "M", producto: "00041" }) };
+  const run = async (
+    lines: ReturnType<typeof line>[],
+    guests: number,
+    extraMaps?: Record<string, unknown>[],
+  ) => {
+    const prisma = makePrisma({ lines, extraMaps });
+    prisma.cuinerMenuDishShare.findMany.mockResolvedValue([share]);
+    prisma.cuinerSaleLine.findMany
+      .mockResolvedValueOnce(lines)
+      .mockResolvedValueOnce([{ ...menuLine, unidades: guests }]);
+    return serviceWith(prisma).preview("t1");
+  };
+
+  it("resta una ración cada 4 comensales, no una por persona", async () => {
+    const preview = await run([line("l1", { unidades: 8, base: 0 })], 8);
+    expect(preview.consumption[0].formats).toBeCloseTo(0.4, 10);
+    expect(preview.linesToApply).toBe(1);
+  });
+
+  it("lo pedido con precio en la misma mesa descuenta como en la carta", async () => {
+    const preview = await run(
+      [
+        line("l1", { unidades: 8, base: 0 }),
+        line("l2", { unidades: 1, base: 12 }),
+      ],
+      8,
+    );
+    expect(preview.consumption[0].formats).toBeCloseTo(0.4 + 0.2, 10);
+  });
+
+  it("no reparte más platos que comensales tiene el menú", async () => {
+    const preview = await run([line("l1", { unidades: 9, base: 0 })], 8);
+    expect(preview.consumption[0].formats).toBeCloseTo(0.4 + 0.2, 10);
+  });
+
+  it("descuenta en el menú un plato que en la carta es «No descontar»", async () => {
+    const preview = await run([line("l1", { unidades: 8, base: 0 })], 8, [
+      { tipo: "P", producto: "00002", noStock: true },
+    ]);
+    expect(preview.consumption[0].formats).toBeCloseTo(0.4, 10);
+  });
+
+  it("una anulación del menú devuelve lo mismo que restó", async () => {
+    const preview = await run([line("l1", { unidades: -8, base: 0 })], -8);
+    expect(preview.consumption[0].formats).toBeCloseTo(-0.4, 10);
   });
 });

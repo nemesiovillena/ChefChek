@@ -15,6 +15,7 @@ import {
 import { resolveDefaultWarehouseId } from "../almacenes/default-warehouse";
 import { StorageWarehouseService } from "../almacenes/storage-warehouse.service";
 import { isIngredientAlreadyOut, MadePortions } from "./made-portions";
+import { MenuShares } from "./menu-shares";
 import { splitSaleByWarehouse } from "./sales-warehouse-split";
 import { isSoldAfterCount, ProductCounts } from "./sales-count-cutoff";
 import { STOCK_RAW } from "../../common/utils/stock-state.util";
@@ -325,10 +326,20 @@ export class CuinerStockService {
 
   /** Tras enlazar platos, devuelve a pendiente las líneas que ya tienen enlace. */
   async requeueUnmapped(tenantId: string) {
-    const maps = await this.prisma.cuinerDishMap.findMany({
-      where: { tenantId },
-      select: { tipo: true, producto: true },
-    });
+    const [dishMaps, shares] = await Promise.all([
+      this.prisma.cuinerDishMap.findMany({
+        where: { tenantId },
+        select: { tipo: true, producto: true },
+      }),
+      this.prisma.cuinerMenuDishShare.findMany({
+        where: { tenantId },
+        select: { producto: true },
+      }),
+    ]);
+    const maps = [
+      ...dishMaps,
+      ...shares.map(({ producto }) => ({ tipo: "P", producto })),
+    ];
     if (maps.length === 0) {
       return { requeued: 0 };
     }
@@ -351,6 +362,54 @@ export class CuinerStockService {
     return fmt(from) === fmt(to)
       ? `del ${fmt(from)}`
       : `del ${fmt(from)} al ${fmt(to)}`;
+  }
+
+  /** Repartos por menú y los menús que hay en los tickets de esas líneas. */
+  private async menuShares(
+    tenantId: string,
+    lines: CuinerSaleLine[],
+  ): Promise<MenuShares> {
+    const saved = await this.prisma.cuinerMenuDishShare.findMany({
+      where: { tenantId },
+    });
+    if (saved.length === 0) {
+      return new MenuShares([], []);
+    }
+    // Si la receta del reparto ya no existe, vale el enlace de la carta.
+    const alive = await this.prisma.recipe.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        id: { in: saved.map((s) => s.recipeId) },
+      },
+      select: { id: true },
+    });
+    const recipeIds = new Set(alive.map((r) => r.id));
+    const shares = saved.filter((s) => recipeIds.has(s.recipeId));
+    if (shares.length === 0) {
+      return new MenuShares([], []);
+    }
+    const dishes = new Set(shares.map((s) => s.producto));
+    const tickets = new Set(
+      lines
+        .filter((l) => l.tipo === "P" && dishes.has(l.producto))
+        .map((l) => l.idVentasCab),
+    );
+    const menus = await this.prisma.cuinerSaleLine.findMany({
+      where: {
+        tenantId,
+        anulada: false,
+        idVentasCab: { in: [...tickets] },
+        OR: shares.map((s) => ({ tipo: s.menuTipo, producto: s.menuProducto })),
+      },
+      select: {
+        idVentasCab: true,
+        tipo: true,
+        producto: true,
+        unidades: true,
+      },
+    });
+    return new MenuShares(shares, menus);
   }
 
   /** Inventario abierto con algo contado; null si no hay ninguno. */
@@ -475,18 +534,26 @@ export class CuinerStockService {
       return empty;
     }
 
-    const [maps, recipes, products, dishes, measureRows, madePortions] =
-      await Promise.all([
-        this.prisma.cuinerDishMap.findMany({ where: { tenantId } }),
-        this.loadRecipes(tenantId),
-        this.loadProducts(tenantId),
-        this.prisma.cuinerDish.findMany({ where: { tenantId } }),
-        this.prisma.servingMeasure.findMany({
-          where: { tenantId },
-          select: { id: true, quantity: true, unit: true },
-        }),
-        this.madePortions(tenantId),
-      ]);
+    const [
+      maps,
+      recipes,
+      products,
+      dishes,
+      measureRows,
+      madePortions,
+      menuShares,
+    ] = await Promise.all([
+      this.prisma.cuinerDishMap.findMany({ where: { tenantId } }),
+      this.loadRecipes(tenantId),
+      this.loadProducts(tenantId),
+      this.prisma.cuinerDish.findMany({ where: { tenantId } }),
+      this.prisma.servingMeasure.findMany({
+        where: { tenantId },
+        select: { id: true, quantity: true, unit: true },
+      }),
+      this.madePortions(tenantId),
+      this.menuShares(tenantId, lines),
+    ]);
     const measures = new Map(measureRows.map((m) => [m.id, m]));
     const mapByKey = new Map(maps.map((m) => [`${m.tipo}-${m.producto}`, m]));
     const dishName = new Map(
@@ -519,38 +586,71 @@ export class CuinerStockService {
       unmapped.set(key, entry);
     };
 
+    const markApplied = (line: CuinerSaleLine) => {
+      plan.appliedLineIds.push(line.id);
+      plan.dateFrom =
+        !plan.dateFrom || line.fecha < plan.dateFrom
+          ? line.fecha
+          : plan.dateFrom;
+      plan.dateTo =
+        !plan.dateTo || line.fecha > plan.dateTo ? line.fecha : plan.dateTo;
+    };
+
+    const consumeRecipe = (
+      line: CuinerSaleLine,
+      recipeId: string,
+      servings: number,
+    ) => {
+      const { formats, missing, made } = explodeRecipe(
+        recipeId,
+        servings,
+        recipes,
+        products,
+        (id, portions) => madePortions.take(id, portions, line),
+      );
+      made.forEach(({ productId, formats: qty, dishCountedAt }) =>
+        consumed.push({ line, productId, qty, dishCountedAt }),
+      );
+      missing.forEach((m) =>
+        warnings.add(
+          `La receta «${recipes.get(recipeId)?.name ?? recipeId}» usa una sub-receta que no existe (${m})`,
+        ),
+      );
+      formats.forEach((qty, productId) =>
+        consumed.push({ line, productId, qty }),
+      );
+    };
+
     for (const line of lines) {
+      const { parts, rest: units } = menuShares.take(line);
+      parts.forEach((p) => consumeRecipe(line, p.recipeId, p.portions));
+      if (parts.length > 0 && Math.abs(units) <= EPSILON) {
+        markApplied(line);
+        continue;
+      }
+
       const map = mapByKey.get(`${line.tipo}-${line.producto}`);
       if (map?.noStock) {
-        plan.ignoredLineIds.push(line.id);
+        if (parts.length > 0) {
+          markApplied(line);
+        } else {
+          plan.ignoredLineIds.push(line.id);
+        }
         continue;
       }
       const recipe = map?.recipeId ? recipes.get(map.recipeId) : undefined;
       const product = map?.productId ? products.get(map.productId) : undefined;
       if (!recipe && !product) {
-        markUnmapped(line);
+        if (parts.length > 0) {
+          markApplied(line);
+        } else {
+          markUnmapped(line);
+        }
         continue;
       }
 
       if (recipe) {
-        const { formats, missing, made } = explodeRecipe(
-          recipe.id,
-          line.unidades,
-          recipes,
-          products,
-          (recipeId, portions) => madePortions.take(recipeId, portions, line),
-        );
-        made.forEach(({ productId, formats: qty, dishCountedAt }) =>
-          consumed.push({ line, productId, qty, dishCountedAt }),
-        );
-        missing.forEach((m) =>
-          warnings.add(
-            `La receta «${recipe.name}» usa una sub-receta que no existe (${m})`,
-          ),
-        );
-        formats.forEach((qty, productId) =>
-          consumed.push({ line, productId, qty }),
-        );
+        consumeRecipe(line, recipe.id, units);
       } else if (product && product.tracksInventory) {
         const measure = map?.servingMeasureId
           ? measures.get(map.servingMeasureId)
@@ -565,16 +665,10 @@ export class CuinerStockService {
         consumed.push({
           line,
           productId: product.id,
-          qty: directProductFormats(line.unidades, product, measure),
+          qty: directProductFormats(units, product, measure),
         });
       }
-      plan.appliedLineIds.push(line.id);
-      plan.dateFrom =
-        !plan.dateFrom || line.fecha < plan.dateFrom
-          ? line.fecha
-          : plan.dateFrom;
-      plan.dateTo =
-        !plan.dateTo || line.fecha > plan.dateTo ? line.fecha : plan.dateTo;
+      markApplied(line);
     }
 
     // Cada artículo se descuenta de donde se guarda (el mismo sitio en el que lo

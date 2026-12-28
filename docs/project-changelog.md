@@ -10,6 +10,13 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-28: Platos compartidos dentro de un menú
+
+- Cuiner → Platos → «En menús»: para cada menú se dice qué receta sale de cada plato y para cuántas personas es una ración. Cuiner manda uno por comensal, a 0 €, y con el mismo código que en la carta.
+- Migración aditiva: tabla `cuiner_menu_dish_shares`.
+
+---
+
 ## 2026-12-27: Las ventas gastan primero lo ya hecho
 
 - Al descontar ventas de Cuiner, las raciones contadas como elaboradas en el último inventario se gastan antes que los ingredientes, también dentro de otros platos. Cuiner → Ventas lo muestra en «Sale de lo ya hecho».

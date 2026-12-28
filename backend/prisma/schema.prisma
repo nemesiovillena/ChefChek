@@ -4576,6 +4576,24 @@ model CuinerDishMap {
   @@map("cuiner_dish_maps")
 }
 
+/// Lo que sale de un plato servido a 0 € dentro de un menú: Cuiner usa el mismo
+/// código que en la carta y manda uno por comensal aunque se comparta.
+model CuinerMenuDishShare {
+  id           String   @id @default(cuid())
+  tenantId     String
+  // Línea del ticket que es el menú: M, o P en los menús concertados.
+  menuTipo     String
+  menuProducto String
+  producto     String // Plato (tipo P)
+  recipeId     String
+  people       Float // Para cuántas personas sale una ración de la receta
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, menuTipo, menuProducto, producto])
+  @@map("cuiner_menu_dish_shares")
+}
+
 /// Medida de servicio de un artículo vendido en porciones (chupito, copa, caña).
 /// keywords: palabras del nombre del plato en el TPV que la delatan.
 model ServingMeasure {
