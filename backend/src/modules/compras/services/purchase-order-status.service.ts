@@ -265,6 +265,48 @@ export class PurchaseOrderStatusService {
       );
     }
 
+    return this.moveToDraft(order, userId, reason, "ADMIN_REVERT");
+  }
+
+  /**
+   * «No lo he enviado»: el pedido se marca ENVIADO al abrir WhatsApp, sin saber
+   * si el mensaje salió. Por eso lo deshace cualquiera que pueda enviarlo.
+   */
+  async undoWhatsappSend(
+    tenantId: string,
+    orderId: string,
+    userId: string | undefined,
+  ) {
+    const order = await this.prisma.purchaseOrder.findFirst({
+      where: { id: orderId, tenantId },
+    });
+    if (!order) {
+      throw new NotFoundException("Pedido no encontrado");
+    }
+    if (
+      order.status !== PurchaseOrderStatus.ENVIADO ||
+      order.sentVia !== "WHATSAPP"
+    ) {
+      throw new BadRequestException(
+        "Solo se puede deshacer el envío de un pedido enviado por WhatsApp.",
+      );
+    }
+    return this.moveToDraft(
+      order,
+      userId,
+      "No se llegó a enviar por WhatsApp",
+      "SEND_UNDO",
+    );
+  }
+
+  /** Vuelta a BORRADOR; se niega si ya hay albarán o cantidades recibidas. */
+  private async moveToDraft(
+    order: { id: string; status: PurchaseOrderStatus },
+    userId: string | undefined,
+    reason: string,
+    channel: "ADMIN_REVERT" | "SEND_UNDO",
+  ) {
+    const orderId = order.id;
     const [albaranesVinculados, lineaRecibida] = await Promise.all([
       this.prisma.albaran.count({ where: { purchaseOrderId: orderId } }),
       this.prisma.purchaseOrderLine.findFirst({
@@ -292,7 +334,7 @@ export class PurchaseOrderStatusService {
         data: {
           orderId,
           type: "STATUS_CHANGED",
-          channel: "ADMIN_REVERT",
+          channel,
           userId,
           payload: {
             from: order.status,
