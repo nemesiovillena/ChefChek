@@ -91,7 +91,7 @@ ChefChek gestiona hoy artículos, proveedores, albaranes (con OCR/IA), recetas y
 **Mostrar**: por oferta producto-proveedor, precio pactado (`agreedPrice`, vigencia opcional); panel "Desviaciones" con artículos cuyo último precio recibido supera el pactado.
 **Comportamiento**: al confirmar albarán o importar catálogo, si `precio > agreedPrice` (tolerancia % configurable, default 0) → notificación instantánea (reutiliza `notifyPriceChange`/`Alert`) + entrada en panel de desviaciones con enlace a reclamación (nota).
 **Backend**: campos `agreedPrice/agreedAt/agreedUntil` sobre `ProductSupplierOffer` (KISS: sin tabla nueva salvo que la vigencia histórica lo exija); hook de detección en `albaran-stock.service.ts` y en aplicación de catálogos; `GET /v1/compras/desviaciones`.
-**Frontend**: edición de precio pactado en ficha de oferta; panel de desviaciones con estado (pendiente/reclamada/resuelta).
+**Frontend**: edición de precio pactado en ficha de oferta; panel de desviaciones con estado (pendiente/reclamada/resuelta). En Compras → Precios pactados, la vista «Por repasar» agrupa los pactados que no coinciden con el último precio pagado (bajan, suben, diferencia mayor del 20 %) y permite usar el precio de ahora, mantener el pactado o escribir otro, uno a uno o en bloque y con deshacer. Al corregir a mano el formato de un artículo, el pactado se reexpresa en la unidad nueva.
 
 ### F6. Catálogo digital y subida de tarifas con IA
 

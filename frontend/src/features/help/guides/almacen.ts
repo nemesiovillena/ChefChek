@@ -42,6 +42,8 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         title: 'Precios',
         items: [
           '**Precios pactados** avisa si un proveedor cobra más de lo acordado, a partir del margen que fijes.',
+          'En **Precios pactados**, **Por repasar** reúne los artículos cuyo pactado no coincide con lo que pagas ahora. Puedes usar el precio de ahora, mantener el pactado o escribir otro, y deshacer lo último.',
+          'Si corriges a mano el formato de un artículo, su precio pactado se ajusta solo.',
           '**Catálogos** lee la tarifa de un proveedor y permite comparar varias.',
           '**Analítica** resume el gasto por artículo y por proveedor.',
         ],
