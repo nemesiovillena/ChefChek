@@ -27,7 +27,8 @@ interface DestinationLine {
 
 /**
  * Dónde se guarda cada artículo. Se elige una vez por categoría (las
- * subcategorías heredan de la de arriba) y un artículo puede ir a otro sitio.
+ * subcategorías heredan de la de arriba) y un artículo puede ir a otro sitio o
+ * quedar sin sitio decidido, y entonces tampoco sigue a su categoría.
  * Un almacén borrado o desactivado no cuenta: decide el siguiente nivel.
  */
 @Injectable()
@@ -89,7 +90,7 @@ export class StorageWarehouseService {
   async list(tenantId: string) {
     const names = await this.activeWarehouseNames(tenantId, this.prisma);
     const active = (id: string | null) => (id && names.has(id) ? id : null);
-    const [categories, products] = await Promise.all([
+    const [categories, products, undecided] = await Promise.all([
       this.prisma.category.findMany({
         where: { tenantId, context: "articles", deletedAt: null },
         select: {
@@ -111,6 +112,15 @@ export class StorageWarehouseService {
         },
         orderBy: { name: "asc" },
       }),
+      this.prisma.product.findMany({
+        where: { tenantId, deletedAt: null, storageUndecided: true },
+        select: {
+          id: true,
+          name: true,
+          category: { select: { name: true } },
+        },
+        orderBy: { name: "asc" },
+      }),
     ]);
     return {
       categories: categories.map((c) => ({
@@ -128,6 +138,11 @@ export class StorageWarehouseService {
           categoryName: p.category?.name ?? null,
           warehouseId: p.storageWarehouseId!,
         })),
+      undecided: undecided.map((p) => ({
+        id: p.id,
+        name: p.name,
+        categoryName: p.category?.name ?? null,
+      })),
     };
   }
 
@@ -217,6 +232,7 @@ export class StorageWarehouseService {
     return { id: categoryId, warehouseId };
   }
 
+  /** Con `null` el artículo vuelve a seguir a su categoría. */
   async setProduct(
     tenantId: string,
     productId: string,
@@ -225,7 +241,7 @@ export class StorageWarehouseService {
     await this.assertWarehouse(tenantId, warehouseId);
     const { count } = await this.prisma.product.updateMany({
       where: { id: productId, tenantId, deletedAt: null },
-      data: { storageWarehouseId: warehouseId },
+      data: { storageWarehouseId: warehouseId, storageUndecided: false },
     });
     if (count === 0) {
       throw new NotFoundException("Artículo no encontrado");
@@ -268,7 +284,12 @@ export class StorageWarehouseService {
     const [products, categories] = await Promise.all([
       client.product.findMany({
         where: { tenantId, id: { in: [...new Set(productIds)] } },
-        select: { id: true, categoryId: true, storageWarehouseId: true },
+        select: {
+          id: true,
+          categoryId: true,
+          storageWarehouseId: true,
+          storageUndecided: true,
+        },
       }),
       client.category.findMany({
         where: { tenantId, deletedAt: null },
@@ -284,6 +305,9 @@ export class StorageWarehouseService {
       categories.map((c: any) => [c.id, c]),
     );
     for (const product of products) {
+      if (product.storageUndecided) {
+        continue;
+      }
       if (names.has(product.storageWarehouseId)) {
         result.set(product.id, {
           warehouseId: product.storageWarehouseId,

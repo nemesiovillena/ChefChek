@@ -7,15 +7,21 @@ import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
-import { MODE_LABEL, fetchPieceCounting, useInventory, type InventoryLine } from '@/hooks/use-inventory';
-import { foldAccents, formatEuro } from '@/lib/utils';
+import { MODE_LABEL, fetchPieceCounting, isBelowZero, useInventory, type InventoryLine } from '@/hooks/use-inventory';
+import { foldAccents, formatEuro, plural } from '@/lib/utils';
 import ProductCombobox, { type ComboboxProduct } from '@/app/dashboard/recipes/components/product-combobox';
-import { InventoryCountCard } from './inventory-count-card';
+import { InventoryCountCard, InventorySelectCard } from './inventory-count-card';
 import { InventoryCountDialog } from './inventory-count-dialog';
+import { InventoryMoveOutDialog } from './inventory-move-out-dialog';
+import { InventoryNegativesDialog } from './inventory-negatives-dialog';
 import { InventoryRecipesSection } from './inventory-recipes-section';
 import { InventoryScanFlow } from './inventory-scan-flow';
 
 const isCounted = (line: InventoryLine) => line.counts.some((c) => c.counted !== null);
+
+/** Ha salido más de lo que constaba y nadie lo ha contado aún. */
+const isUnexplained = (line: InventoryLine) =>
+  line.counts.some((c) => c.counted === null && isBelowZero(c.systemQuantity));
 
 type CountingInfo = Pick<InventoryLine, 'pieces' | 'counterPortions'>;
 
@@ -82,6 +88,11 @@ export default function InventoryCount({
   const [scanning, setScanning] = useState(false);
   const [zeroUncounted, setZeroUncounted] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
+  const [onlyUnexplained, setOnlyUnexplained] = useState(false);
+  const [closeWarning, setCloseWarning] = useState(false);
+  // Artículos marcados para sacarlos de este almacén; null si no se está marcando.
+  const [marked, setMarked] = useState<string[] | null>(null);
+  const [movingOut, setMovingOut] = useState(false);
 
   if (isError && !inventory) {
     return (
@@ -110,13 +121,23 @@ export default function InventoryCount({
   const otherCount = allLines.length - ownLines.length;
   const term = foldAccents(search.trim());
   // Al buscar sale todo: puede haber algo que se guarda en otro sitio.
-  const lines = (term || showOthers ? allLines : ownLines).filter(
+  const lines = (term || showOthers || onlyUnexplained ? allLines : ownLines).filter(
     (l) =>
+      (!marked || !isCounted(l)) &&
+      (!onlyUnexplained || isUnexplained(l)) &&
       (!term || foldAccents(l.productName).includes(term)) && (open ? !onlyPending || !isCounted(l) : isCounted(l)),
   );
   const groups = groupLines(lines);
   // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
+
+  const unexplained = inventory.lines.filter(isUnexplained);
+  // Lo que otra persona cuente mientras se marca deja de poder sacarse.
+  const markedLines = marked
+    ? inventory.lines.filter((l) => marked.includes(l.productId) && !isCounted(l))
+    : [];
+  const toggleMarked = (id: string) =>
+    setMarked((prev) => (prev?.includes(id) ? prev.filter((x) => x !== id) : [...(prev ?? []), id]));
 
   // Figuran en este almacén y no se han contado: solo en ajuste pueden pasar a 0.
   const uncountedLines = distribute
@@ -166,7 +187,7 @@ export default function InventoryCount({
     setCountingId(p.id);
   };
 
-  const handleComplete = async () => {
+  const closingSummary = () => {
     const articles = inventory.countedCount === 1 ? '1 artículo' : `${inventory.countedCount} artículos`;
     const stockText =
       inventory.countedCount === 0
@@ -176,13 +197,24 @@ export default function InventoryCount({
           : `El stock de ${inventory.warehouse.name} pasa a ser lo contado en ${articles}, registrando cada diferencia como ajuste. ${zeroing ? `Además, ${uncountedText} ${uncounted + uncountedRecipes === 1 ? 'pasa' : 'pasan'} a 0.${othersWarning}` : 'Lo que no hayas contado no se toca.'}`;
     const recipesNote =
       countedRecipes > 0 ? `${recipesText} ${countedRecipes === 1 ? 'suma' : 'suman'} su valor al inventario.` : '';
+    return [stockText, recipesNote].filter(Boolean).join(' ');
+  };
+
+  const handleComplete = async () => {
+    if (unexplained.length > 0 && !zeroing) {
+      setCloseWarning(true);
+      return;
+    }
     const ok = await confirm({
       title: `Cerrar «${inventory.name}»`,
-      description: [stockText, recipesNote].filter(Boolean).join(' '),
+      description: closingSummary(),
       confirmText: 'Cerrar y aplicar',
       variant: 'warning',
     });
-    if (!ok) return;
+    if (ok) await closeInventory();
+  };
+
+  const closeInventory = async () => {
     try {
       const result = await complete.mutateAsync({ zeroUncounted: zeroing });
       addNotification({
@@ -231,7 +263,8 @@ export default function InventoryCount({
         </div>
         <p className="mt-1 text-sm text-[var(--on-surface-variant)]">
           {MODE_LABEL[inventory.mode]}
-          {distribute ? ` · de ${sourceName} a ${inventory.warehouse.name}` : ` · ${inventory.warehouse.name}`}
+          {` · ${inventory.warehouse.name}`}
+          {distribute && open && `. Al cerrar, lo contado se resta de ${sourceName}.`}
         </p>
       </div>
 
@@ -335,14 +368,52 @@ export default function InventoryCount({
         )}
       </div>
 
-      {open && (
-        <div>
-          <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
-          <ProductCombobox value="" onSelect={countProduct} />
+      {open && !marked && (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="mb-1 text-xs text-[var(--on-surface-variant)]">¿Falta un artículo? Añádelo:</p>
+            <ProductCombobox value="" onSelect={countProduct} />
+          </div>
+          {!onlyUnexplained && (
+            <Button variant="outline" onClick={() => setMarked([])} className="min-h-[44px] max-sm:w-full">
+              Quitar lo que no va aquí
+            </Button>
+          )}
         </div>
       )}
 
-      {recipes && (open ? !term || shownRecipes.length > 0 : shownRecipes.length > 0) && (
+      {open && marked && (
+        <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-high)] p-3">
+          <p aria-live="polite" className="text-sm font-semibold">
+            {markedLines.length === 0
+              ? `Marca lo que no se guarda en ${inventory.warehouse.name}`
+              : plural(markedLines.length, 'marcado', 'marcados')}
+          </p>
+          <div className="flex flex-wrap gap-2 max-sm:w-full">
+            <Button variant="outline" onClick={() => setMarked(null)} className="min-h-[44px] max-sm:flex-1">
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => setMovingOut(true)}
+              disabled={markedLines.length === 0}
+              className="min-h-[44px] max-sm:flex-1"
+            >
+              {markedLines.length === 1 ? 'No se guarda aquí' : 'No se guardan aquí'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {open && onlyUnexplained && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p>Solo los que están en negativo y sin contar.</p>
+          <Button variant="outline" onClick={() => setOnlyUnexplained(false)} className="min-h-[44px]">
+            Ver todos los artículos
+          </Button>
+        </div>
+      )}
+
+      {recipes && !marked && !onlyUnexplained && (open ? !term || shownRecipes.length > 0 : shownRecipes.length > 0) && (
         <InventoryRecipesSection
           inventoryId={inventoryId}
           warehouseName={inventory.warehouse.name}
@@ -353,7 +424,9 @@ export default function InventoryCount({
 
       {lines.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--outline-variant)] p-8 text-center text-sm text-[var(--on-surface-variant)]">
-          {ownLines.length === 0 && !term
+          {onlyUnexplained && !term
+            ? 'Ya no queda ninguno por aclarar.'
+            : ownLines.length === 0 && !term
             ? open
               ? 'Ninguna categoría se guarda en este almacén. Busca o añade los artículos que veas.'
               : 'En este inventario no se contó nada.'
@@ -367,23 +440,32 @@ export default function InventoryCount({
             const done = g.lines.filter(isCounted).length;
             return (
               <section key={g.title} aria-label={g.title}>
-                <h3 className="sticky top-0 z-10 mb-2 flex items-baseline gap-2 border-b border-[var(--outline-variant)] bg-background pb-1 pt-1">
+                <h3 className={`${marked ? '' : 'sticky top-0 z-10'} mb-2 flex items-baseline gap-2 border-b border-[var(--outline-variant)] bg-background pb-1 pt-1`}>
                   <span className="text-base font-semibold text-primary">{g.title}</span>
                   <span className="text-sm text-[var(--on-surface-variant)]">
                     {open ? `${done} de ${g.lines.length} contados` : g.lines.length}
                   </span>
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {g.lines.map((line) => (
-                    <InventoryCountCard
-                      key={line.productId}
-                      line={line}
-                      open={open}
-                      distribute={distribute}
-                      sourceName={sourceName}
-                      onOpen={() => setCountingId(line.productId)}
-                    />
-                  ))}
+                  {g.lines.map((line) =>
+                    marked ? (
+                      <InventorySelectCard
+                        key={line.productId}
+                        line={line}
+                        checked={marked.includes(line.productId)}
+                        onToggle={() => toggleMarked(line.productId)}
+                      />
+                    ) : (
+                      <InventoryCountCard
+                        key={line.productId}
+                        line={line}
+                        open={open}
+                        distribute={distribute}
+                        sourceName={sourceName}
+                        onOpen={() => setCountingId(line.productId)}
+                      />
+                    ),
+                  )}
                 </div>
               </section>
             );
@@ -391,10 +473,42 @@ export default function InventoryCount({
         </div>
       )}
 
-      {open && otherCount > 0 && !term && (
+      {open && otherCount > 0 && !term && !marked && !onlyUnexplained && (
         <Button variant="outline" onClick={() => setShowOthers((v) => !v)} className="min-h-[44px] max-sm:w-full">
           {showOthers ? 'Ver solo lo de este almacén' : `Ver también lo que se guarda en otro sitio (${otherCount})`}
         </Button>
+      )}
+
+      {open && movingOut && markedLines.length > 0 && (
+        <InventoryMoveOutDialog
+          inventoryId={inventoryId}
+          warehouse={inventory.warehouse}
+          lines={markedLines}
+          onClose={() => setMovingOut(false)}
+          onDone={() => {
+            setMovingOut(false);
+            setMarked(null);
+          }}
+        />
+      )}
+
+      {open && closeWarning && (
+        <InventoryNegativesDialog
+          warehouseName={inventory.warehouse.name}
+          lines={unexplained}
+          summary={closingSummary()}
+          onClose={() => setCloseWarning(false)}
+          onCount={() => {
+            setCloseWarning(false);
+            setMarked(null);
+            setSearch('');
+            setOnlyUnexplained(true);
+          }}
+          onCloseAnyway={() => {
+            setCloseWarning(false);
+            closeInventory();
+          }}
+        />
       )}
 
       {open && scanning && (

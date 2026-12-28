@@ -176,7 +176,9 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         title: 'Hacer inventario',
         steps: true,
         items: [
-          'Abre un almacén y pulsa **Contar este almacén**, o entra en **Inventarios** y pulsa **Nuevo inventario**. Es lo mismo.',
+          'Entra en **Inventarios** y pulsa **Contar** en un almacén. También puedes abrir el almacén y pulsar **Contar este almacén**: es lo mismo.',
+          'La primera vez, haz los almacenes pequeños y deja el predeterminado para el final. La lista te dice cuáles faltan.',
+          'Lee qué pasará al cerrar y pulsa **Empezar a contar**.',
           'Apunta lo que hay de cada artículo. Varias personas pueden contar a la vez: los recuentos se suman.',
           'Pulsa **Cerrar inventario**. Hasta entonces el stock no cambia.',
         ],
@@ -203,12 +205,31 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         ],
       },
       {
-        title: 'Reparto o ajuste',
+        title: 'Qué pasa al cerrar',
         items: [
-          '**Reparto desde General**: para el primer recuento de un almacén vacío. Trae lo contado desde el almacén predeterminado.',
-          '**Ajuste a lo contado**: para las demás veces. El stock de ese almacén pasa a ser lo contado.',
-          'El reparto no corrige el total. Si el general figura con 100 botellas y repartes 40 a la bodega, quedan 60 en el general aunque no existan.',
-          'La primera vez, reparte a los almacenes pequeños y cuenta al final el general con ajuste. Lo que no esté, apúntalo a 0.',
+          'El almacén se queda con lo que has contado. Lo que no cuentes no se toca.',
+          '**Primer recuento**: la diferencia se resta del almacén predeterminado, donde figura lo comprado. ChefChek lo hace así cuando ese almacén no se ha contado nunca.',
+          '**Recuento normal**: las demás veces, y siempre en el predeterminado. Los demás almacenes no cambian.',
+          'El primer recuento no corrige el total. Si el general figura con 100 botellas y cuentas 40 en la bodega, quedan 60 en el general aunque no existan. Se corrige al contar el general: lo que no esté, apúntalo a 0.',
+          'Si ya habías contado ese almacén fuera de ChefChek y su stock es bueno, pulsa **Ya lo había contado antes**.',
+        ],
+      },
+      {
+        title: 'Si sale algo que no va en ese almacén',
+        items: [
+          'En el recuento, pulsa **Quitar lo que no va aquí**, marca los artículos y pulsa **No se guardan aquí**.',
+          'Elige su almacén. Desde entonces entran ahí sus albaranes y salen de ahí sus ventas, aunque su categoría vaya a otro.',
+          'Si no lo sabes, elige **No lo sé todavía**. Quedan en **Dónde se guarda**, en **Artículos sin sitio**, y mientras tanto se cuentan en el almacén predeterminado.',
+          'Si aún figuran existencias, decides si traspasarlas, apuntar 0 o dejarlas. Si las dejas, el artículo sigue saliendo.',
+          'Lo que ya has contado no se puede quitar: borra antes su recuento.',
+        ],
+      },
+      {
+        title: 'Artículos en negativo',
+        items: [
+          '**Sin constar aquí** quiere decir que ha salido más de lo que figuraba en ese almacén. Suele pasar si el albarán entró en otro.',
+          'Cuenta lo que hay. Si no queda, pulsa **No queda nada**. Al cerrar se corrige.',
+          'Si cierras y falta alguno, ChefChek te avisa. **Contar los que faltan** deja solo esos en la lista.',
         ],
       },
       {
@@ -225,6 +246,7 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
         title: 'Dónde se guarda cada cosa',
         items: [
           'En **Dónde se guarda** eliges el almacén de cada categoría. Ahí entran sus albaranes y de ahí salen sus ventas.',
+          'Un artículo puede ir a un almacén distinto del de su categoría, o quedar en **Artículos sin sitio** hasta que lo elijas.',
           'Una cava puede marcarse para vender primero de ella. Cuando se vacía, se descuenta del almacén general.',
         ],
       },

@@ -76,6 +76,20 @@ describe("StorageWarehouseService", () => {
     expect(map.has("suelto")).toBe(false);
   });
 
+  it("sin sitio decidido, no sigue a su categoría", async () => {
+    const { service, prisma } = makeService();
+    prisma.product.findMany = jest.fn(async () => [
+      {
+        id: "salmon",
+        categoryId: "pescado",
+        storageWarehouseId: null,
+        storageUndecided: true,
+      },
+    ]) as any;
+    const map = await service.resolveForProducts("t1", ["salmon"]);
+    expect(map.has("salmon")).toBe(false);
+  });
+
   it("lo elegido en la línea manda, salvo que ese almacén ya no exista", async () => {
     const { service } = makeService();
     const map = await service.resolveForLines("t1", [

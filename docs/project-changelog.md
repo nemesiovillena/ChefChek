@@ -10,6 +10,15 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-28: Inventario guiado y artículos que no van en un almacén
+
+- Almacenes → Inventarios muestra qué almacenes faltan por contar, con el predeterminado al final. Ya no se elige entre reparto y ajuste: es **Primer recuento** si el almacén no se ha contado nunca y **Recuento normal** si ya se contó. Antes de empezar se ve qué pasará con un artículo real.
+- **Quitar lo que no va aquí**: desde el recuento se marcan varios artículos y se dice en qué almacén van, o «No lo sé todavía». Estos quedan en Dónde se guarda → **Artículos sin sitio**.
+- Los negativos se explican («Sin constar aquí»), se apuntan a 0 con **No queda nada** y se avisa de ellos al cerrar.
+- Migración aditiva: `products.storageUndecided`. Endpoints `GET /v1/almacenes/inventarios/almacenes` y `POST /v1/almacenes/inventarios/:id/no-se-guardan-aqui`.
+
+---
+
 ## 2026-12-28: El pedido queda enviado al abrir WhatsApp
 
 - «Abrir WhatsApp» y «WhatsApp Web» marcan el pedido como **Enviado**. «No lo he enviado» lo devuelve a Borrador mientras no tenga albarán vinculado, sin necesitar un administrador.

@@ -72,6 +72,16 @@ async function mock(page: Page, openCount: string | null = null) {
         cleanFromRaw: [],
       });
     }
+    if (path.endsWith("/inventarios/almacenes"))
+      return ok([
+        {
+          id: "w",
+          name: "General",
+          isDefault: true,
+          lastCountedAt: null,
+          openInventory: { id: "inv", counted: 0 },
+        },
+      ]);
     if (path.endsWith("/inventarios"))
       return ok([{ ...summary, _count: { items: 1 } }]);
     if (path.endsWith("/inventarios/inv"))
@@ -149,7 +159,7 @@ async function openSales(page: Page) {
 test("al cerrar puede poner a 0 lo que no se ha contado", async ({ page }) => {
   const sent = await mock(page);
   await page.goto("/dashboard/warehouse?tab=inventarios");
-  await page.getByText("Inventario General").first().click();
+  await page.getByRole("button", { name: /^Seguir contando/ }).click();
   const zero = page.getByRole("checkbox", { name: /Poner a 0/ });
   await expect(zero).not.toBeChecked();
   await expect(page.getByText(/1 artículo y 1 plato elaborado sin contar/)).toBeVisible();

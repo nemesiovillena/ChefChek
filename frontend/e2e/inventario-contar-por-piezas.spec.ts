@@ -140,6 +140,16 @@ async function openCount(page: Page) {
       });
       return ok({});
     }
+    if (path.endsWith("/inventarios/almacenes"))
+      return ok([
+        {
+          id: "w",
+          name: "Congelador 1",
+          isDefault: true,
+          lastCountedAt: null,
+          openInventory: { id: "inv", counted: 0 },
+        },
+      ]);
     if (path.endsWith("/inventarios")) {
       return ok([{ ...summary, _count: { items: 0 } }]);
     }
@@ -161,7 +171,7 @@ async function openCount(page: Page) {
     localStorage.setItem("tenant_id", user.tenantId);
   }, USER);
   await page.goto("/dashboard/warehouse?tab=inventarios");
-  await page.getByText("Inventario Congelador 1").first().click();
+  await page.getByRole("button", { name: /^Seguir contando/ }).click();
   return posts;
 }
 
