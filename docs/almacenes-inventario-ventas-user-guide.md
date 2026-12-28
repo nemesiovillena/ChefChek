@@ -97,6 +97,12 @@ Las medidas (chupito, copa, caña, jarra) se ven y se cambian en **Cuiner (TPV) 
 
 Si un vino se vende por copas y por botella, en Cuiner son dos platos. Cada uno lleva su enlace: la copa con su medida y la botella entera.
 
+### Platos que se comparten en un menú
+
+Cuiner cuenta un plato por comensal aunque se ponga uno para varios. En Cuiner → Platos → **En menús** se elige el menú y, en cada plato, **Poner reparto**: qué receta sale y para cuántas personas es. Con «4 personas», un menú para 8 resta 2 raciones.
+
+Solo afecta a los platos a 0 € de los tickets con ese menú, y como mucho a uno por comensal. Lo pedido con precio resta como en la carta. Vale para las ventas que aún no se han descontado.
+
 ### Enlazar más tarde
 
 Las ventas de un plato sin enlazar quedan en espera. Al enlazarlo, se descuentan en la siguiente pasada, salvo las anteriores al último recuento de ese artículo, que ya estaban contadas.

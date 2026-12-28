@@ -11,6 +11,8 @@ import type {
   CuinerDishLinkInput,
   CuinerExportPreview,
   CuinerLinkSuggestion,
+  CuinerMenu,
+  CuinerMenuShareInput,
   CuinerPage,
   CuinerProductRow,
   CuinerSalesPreview,
@@ -36,6 +38,7 @@ const keys = {
   salesPreview: [ROOT_KEY, 'sales-preview'] as const,
   albaran: (albaranId: string) => [ROOT_KEY, 'albaran', albaranId] as const,
   servingMeasures: [ROOT_KEY, 'serving-measures'] as const,
+  menuShares: [ROOT_KEY, 'menu-shares'] as const,
   linkSuggestions: [ROOT_KEY, 'link-suggestions'] as const,
   salesReport: (q: SalesReportQuery) => [ROOT_KEY, 'sales-report', q] as const,
 };
@@ -193,6 +196,32 @@ export function useDeleteCuinerDishMapsBulk() {
   return useMutation({
     mutationFn: async (items: Pick<CuinerDishLinkInput, 'tipo' | 'producto'>[]): Promise<{ unlinked: number }> =>
       (await apiClient.post(`${BASE_URL}/maps/dishes/unlink-bulk`, { items })).data,
+    onSuccess: invalidate,
+  });
+}
+
+// ─── Platos compartidos dentro de un menú ───────────────────────────────────
+
+export function useCuinerMenus() {
+  return useQuery<CuinerMenu[], Error>({
+    queryKey: keys.menuShares,
+    queryFn: async () => (await apiClient.get(`${BASE_URL}/menu-shares`)).data,
+  });
+}
+
+export function useSetCuinerMenuShare() {
+  const invalidate = useInvalidateMaps();
+  return useMutation({
+    mutationFn: async (input: CuinerMenuShareInput) => (await apiClient.put(`${BASE_URL}/menu-shares`, input)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCuinerMenuShare() {
+  const invalidate = useInvalidateMaps();
+  return useMutation({
+    mutationFn: async ({ menuTipo, menuProducto, producto }: Omit<CuinerMenuShareInput, 'recipeId' | 'people'>) =>
+      (await apiClient.delete(`${BASE_URL}/menu-shares/${menuTipo}/${menuProducto}/${producto}`)).data,
     onSuccess: invalidate,
   });
 }

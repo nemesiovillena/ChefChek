@@ -24,6 +24,7 @@ import { CuinerTenantRequiredGuard } from "./guards/cuiner-tenant-required.guard
 import { CuinerLinkSuggestionsService } from "./cuiner-link-suggestions.service";
 import { CuinerConfigService } from "./cuiner-config.service";
 import { CuinerExportService } from "./cuiner-export.service";
+import { CuinerMenuSharesService } from "./cuiner-menu-shares.service";
 import { CuinerMappingService } from "./cuiner-mapping.service";
 import { CuinerOverviewService } from "./cuiner-overview.service";
 import {
@@ -41,6 +42,8 @@ import {
   SetDishMapDto,
   DeleteDishMapsBulkDto,
   SetDishMapsBulkDto,
+  MenuShareKeyDto,
+  SetMenuShareDto,
   SetProductMapDto,
   SetSupplierMapDto,
   UpdateCuinerConfigDto,
@@ -85,6 +88,7 @@ export class CuinerController {
     private readonly overviewService: CuinerOverviewService,
     private readonly stockService: CuinerStockService,
     private readonly servingMeasuresService: CuinerServingMeasuresService,
+    private readonly menuSharesService: CuinerMenuSharesService,
     private readonly linkSuggestionsService: CuinerLinkSuggestionsService,
     private readonly salesReportService: CuinerSalesReportService,
     private readonly salesReportExport: CuinerSalesReportExportService,
@@ -213,6 +217,23 @@ export class CuinerController {
     @Param("producto") producto: string,
   ) {
     return this.mappingService.deleteDishMap(req.tenantId, tipo, producto);
+  }
+
+  // ─── Platos compartidos dentro de un menú ───────────────────────────────
+
+  @Get("menu-shares")
+  listMenuShares(@Req() req: AuthedRequest) {
+    return this.menuSharesService.list(req.tenantId);
+  }
+
+  @Put("menu-shares")
+  setMenuShare(@Req() req: AuthedRequest, @Body() dto: SetMenuShareDto) {
+    return this.menuSharesService.set(req.tenantId, dto);
+  }
+
+  @Delete("menu-shares/:menuTipo/:menuProducto/:producto")
+  deleteMenuShare(@Req() req: AuthedRequest, @Param() key: MenuShareKeyDto) {
+    return this.menuSharesService.remove(req.tenantId, key);
   }
 
   // ─── Medidas de servicio (chupito, copa, caña…) ─────────────────────────
