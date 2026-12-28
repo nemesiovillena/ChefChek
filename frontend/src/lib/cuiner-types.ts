@@ -131,6 +131,32 @@ export interface CuinerDishLinkInput {
   noStock?: boolean;
 }
 
+/** Platos servidos a 0 € dentro de un menú, y para cuántos es cada ración. */
+export interface CuinerMenu {
+  tipo: 'M' | 'P';
+  producto: string;
+  nombre: string;
+  dishes: CuinerMenuDish[];
+}
+
+export interface CuinerMenuDish {
+  producto: string;
+  nombre: string;
+  /** Servidos en los últimos 90 días: Cuiner manda uno por comensal. */
+  served: number;
+  share: { recipe: { id: string; name: string }; people: number } | null;
+  /** Receta con la que está enlazado en la carta. */
+  usualRecipe: { id: string; name: string } | null;
+}
+
+export interface CuinerMenuShareInput {
+  menuTipo: 'M' | 'P';
+  menuProducto: string;
+  producto: string;
+  recipeId: string;
+  people: number;
+}
+
 export type ServingMeasureInput = Pick<ServingMeasure, 'name' | 'quantity' | 'unit' | 'keywords'>;
 
 export interface CuinerPage<T> {

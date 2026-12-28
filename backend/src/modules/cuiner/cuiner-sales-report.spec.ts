@@ -250,6 +250,7 @@ describe("CuinerController.exportSalesReport", () => {
         unused,
         unused,
         unused, // medidas de servicio
+        unused, // reparto de platos de menú
         unused, // enlace rápido por marca
         service,
         new CuinerSalesReportExportService(),

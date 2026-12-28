@@ -7,6 +7,7 @@ import { CuinerConnectorController } from "./cuiner-connector.controller";
 import { CuinerLinkSuggestionsService } from "./cuiner-link-suggestions.service";
 import { CuinerConfigService } from "./cuiner-config.service";
 import { CuinerExportService } from "./cuiner-export.service";
+import { CuinerMenuSharesService } from "./cuiner-menu-shares.service";
 import { CuinerMappingService } from "./cuiner-mapping.service";
 import { CuinerOverviewService } from "./cuiner-overview.service";
 import { CuinerSalesReportExportService } from "./cuiner-sales-report-export.service";
@@ -27,6 +28,7 @@ import { CuinerTenantRequiredGuard } from "./guards/cuiner-tenant-required.guard
     CuinerLinkSuggestionsService,
     CuinerConfigService,
     CuinerMappingService,
+    CuinerMenuSharesService,
     CuinerOverviewService,
     CuinerExportService,
     CuinerSalesService,
