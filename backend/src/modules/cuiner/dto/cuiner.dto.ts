@@ -133,6 +133,28 @@ export class DeleteDishMapsBulkDto {
   items!: DishKeyDto[];
 }
 
+export class MenuShareKeyDto {
+  @IsIn(["M", "P"])
+  menuTipo!: "M" | "P";
+
+  @Matches(CUINER_CODE)
+  menuProducto!: string;
+
+  @Matches(CUINER_CODE)
+  producto!: string;
+}
+
+export class SetMenuShareDto extends MenuShareKeyDto {
+  @IsString()
+  recipeId!: string;
+
+  /** Personas que comen de una ración de la receta. */
+  @IsNumber()
+  @Min(0.1)
+  @Max(1000)
+  people!: number;
+}
+
 export class CreateServingMeasureDto {
   @IsString()
   @MaxLength(60)

@@ -9,15 +9,19 @@ import { CUINER_DISH_TIPO_LABELS, type CuinerDishTipo } from '@/lib/cuiner-types
 import { formatMeasure } from '@/lib/cuiner-serving-measure-suggestion';
 import { DishTargetPicker } from './cuiner-dish-target-picker';
 import { CuinerLinkSuggestions } from './cuiner-link-suggestions';
+import { CuinerMenuShares } from './cuiner-menu-shares';
 import { Pager, inputCls } from './cuiner-link-cell';
+
+const VIEWS = { pending: 'Por enlazar', all: 'Toda la carta', menus: 'En menús' } as const;
+type View = keyof typeof VIEWS;
 
 /** `initialSearch`: nombre de la receta cuando se llega desde su chivato «Sin enlazar»; abre la carta filtrada. */
 export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string }) {
-  const [view, setView] = useState<'pending' | 'all'>(initialSearch ? 'all' : 'pending');
+  const [view, setView] = useState<View>(initialSearch ? 'all' : 'pending');
   return (
     <div>
       <div role="group" aria-label="Qué platos ver" className="mb-4 flex flex-wrap gap-2">
-        {(['pending', 'all'] as const).map((v) => (
+        {(Object.keys(VIEWS) as View[]).map((v) => (
           <Button
             key={v}
             type="button"
@@ -26,11 +30,13 @@ export function CuinerDishesTab({ initialSearch = '' }: { initialSearch?: string
             className="h-11 px-4"
             onClick={() => setView(v)}
           >
-            {v === 'pending' ? 'Por enlazar' : 'Toda la carta'}
+            {VIEWS[v]}
           </Button>
         ))}
       </div>
-      {view === 'pending' ? <CuinerLinkSuggestions /> : <AllDishes initialSearch={initialSearch} />}
+      {view === 'pending' && <CuinerLinkSuggestions />}
+      {view === 'all' && <AllDishes initialSearch={initialSearch} />}
+      {view === 'menus' && <CuinerMenuShares />}
     </div>
   );
 }

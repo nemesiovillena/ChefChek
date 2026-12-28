@@ -44,6 +44,15 @@ export const HERRAMIENTAS_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Platos que se comparten en un menú',
+        items: [
+          'Cuiner cuenta un plato por comensal, aunque en la mesa se ponga uno para varios.',
+          'En **Platos → En menús**, elige el menú y pulsa **Poner reparto** en el plato: di qué receta sale y para cuántas personas es.',
+          'Con «4 personas», un menú para 8 resta 2 raciones. Lo que se pide con precio en la misma mesa resta como en la carta.',
+          'El reparto vale para las ventas que aún no se han descontado. Lo ya descontado no cambia.',
+        ],
+      },
+      {
         title: 'Descontar las ventas',
         items: [
           'En **Ventas**, marca **Descontar las ventas automáticamente**. Se hace cada día a las 5:30 y a las 18:30.',
