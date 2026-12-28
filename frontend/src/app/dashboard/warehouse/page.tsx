@@ -605,7 +605,6 @@ export default function WarehousePage() {
         }
         return (
           <InventoryTab
-            warehouses={warehouses}
             countWarehouseId={openWarehouse?.id}
             countProductId={searchParams.get('articulo')}
           />

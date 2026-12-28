@@ -30,6 +30,7 @@ import {
 import { WarehousesService } from "./almacenes.service";
 import { InventoryService } from "./inventory.service";
 import { StockUnitReviewService } from "./stock-unit-review.service";
+import { InventoryMoveOutService } from "./inventory-move-out.service";
 import { InventoryRecipesService } from "./inventory-recipes.service";
 import { InventoryCountEntryService } from "./inventory-count-entry.service";
 import { ProductBarcodeService } from "./product-barcode.service";
@@ -43,6 +44,7 @@ import {
   AddInventoryCountEntryDto,
   AddInventoryRecipeEntryDto,
   CompleteInventoryDto,
+  MoveOutOfWarehouseDto,
   SetProductShelfDto,
   SetProductBarcodeDto,
   SetStorageWarehouseDto,
@@ -65,6 +67,7 @@ export class AlmacenesController {
     private readonly inventoryRecipes: InventoryRecipesService,
     private readonly barcodeService: ProductBarcodeService,
     private readonly storageService: StorageWarehouseService,
+    private readonly moveOutService: InventoryMoveOutService,
   ) {}
 
   // Revisión de unidades del stock (antes de las rutas con :id)
@@ -314,6 +317,29 @@ export class AlmacenesController {
   @ApiResponse({ status: 201, description: "Inventario abierto" })
   async createInventory(@Req() req: any, @Body() dto: CreateInventoryDto) {
     return await this.inventoryService.create(req.tenantId, req.user?.id, dto);
+  }
+
+  @Get("inventarios/almacenes")
+  @ApiOperation({ summary: "Qué almacenes faltan por contar" })
+  async getInventoryWarehouses(@Req() req: any) {
+    return this.inventoryService.warehouseStatus(req.tenantId);
+  }
+
+  @Post("inventarios/:id/no-se-guardan-aqui")
+  @ApiOperation({
+    summary: "Sacar artículos del almacén que se cuenta y decir dónde van",
+  })
+  async moveOutOfWarehouse(
+    @Req() req: any,
+    @Param("id") inventoryId: string,
+    @Body() dto: MoveOutOfWarehouseDto,
+  ) {
+    return this.moveOutService.moveOut(
+      req.tenantId,
+      req.user?.id,
+      inventoryId,
+      dto,
+    );
   }
 
   @Get("inventarios/:id")

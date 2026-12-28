@@ -674,7 +674,8 @@ export class CuinerStockService {
     // Cada artículo se descuenta de donde se guarda (el mismo sitio en el que lo
     // suman los albaranes). Los que no tienen sitio decidido, de donde se
     // contaron por última vez y, si no, del almacén elegido en Cuiner o del
-    // predeterminado (clave vacía).
+    // predeterminado (clave vacía). Al que se quitó de un almacén sin decir dónde
+    // va no se le mira el último recuento: podría ser justo ese almacén.
     const productIds = [...new Set(consumed.map((c) => c.productId))];
     const [storage, counts, sellFirst, fallbackWarehouseId] = await Promise.all(
       [
@@ -694,7 +695,9 @@ export class CuinerStockService {
       plan.warehouseOf.set(
         id,
         storage.get(id)?.warehouseId ??
-          counts.lastLocation(id) ??
+          (products.get(id)?.storageUndecided
+            ? undefined
+            : counts.lastLocation(id)) ??
           fallbackWarehouseId,
       );
     }
@@ -779,7 +782,12 @@ export class CuinerStockService {
 
   private async loadProducts(
     tenantId: string,
-  ): Promise<Map<string, ConsumptionProduct & { purchaseFormat: string }>> {
+  ): Promise<
+    Map<
+      string,
+      ConsumptionProduct & { purchaseFormat: string; storageUndecided: boolean }
+    >
+  > {
     const rows = await this.prisma.product.findMany({
       where: { tenantId, deletedAt: null },
       select: {
@@ -791,6 +799,7 @@ export class CuinerStockService {
         avgUnitWeight: true,
         wastePercentage: true,
         purchaseFormat: true,
+        storageUndecided: true,
       },
     });
     return new Map(rows.map((p) => [p.id, p]));

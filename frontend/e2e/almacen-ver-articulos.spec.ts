@@ -50,6 +50,7 @@ const line = (
   name: string,
   categoryName: string,
   here: boolean,
+  systemQuantity = 0,
 ) => ({
   productId: id,
   productName: name,
@@ -66,7 +67,7 @@ const line = (
     {
       state: "RAW",
       unitCost: 10,
-      systemQuantity: 0,
+      systemQuantity,
       sourceQuantity: 20,
       counted: null,
       difference: null,
@@ -86,7 +87,13 @@ const INVENTORY = {
   warehouse: { id: "w2", name: "Congelador 1" },
 };
 
-async function open(page: Page, width: number, inventories: object[] = []) {
+async function open(
+  page: Page,
+  width: number,
+  inventories: object[] = [],
+  tab = "almacenes",
+) {
+  let openInventory = inventories.length ? { id: "inv", counted: 5 } : null;
   const posts: unknown[] = [];
   await page.setViewportSize({ width, height: 800 });
   await page.route("**/api/v1/**", async (route) => {
@@ -101,25 +108,41 @@ async function open(page: Page, width: number, inventories: object[] = []) {
       return ok({ user: USER, isValid: true });
     if (path.includes("/modules") || path.includes("/section"))
       return route.fulfill({ status: 503, body: "" });
-    if (path.endsWith("/almacenes"))
+    if (path.endsWith("/v1/almacenes"))
       return ok([
         warehouse("w1", "Almacén General", true),
         warehouse("w2", "Congelador 1"),
         warehouse("w3", "Cava 1"),
       ]);
+    if (path.endsWith("/inventarios/almacenes"))
+      return ok([
+        { id: "w3", name: "Cava 1", isDefault: false, lastCountedAt: null, openInventory: null },
+        { id: "w2", name: "Congelador 1", isDefault: false, lastCountedAt: null, openInventory },
+        { id: "w1", name: "Almacén General", isDefault: true, lastCountedAt: null, openInventory: null },
+      ]);
+    if (path.endsWith("/no-se-guardan-aqui")) {
+      posts.push(route.request().postDataJSON());
+      return ok({ moved: 2, kept: 0 });
+    }
+    if (path.includes("/recuentos/")) {
+      posts.push(route.request().postDataJSON());
+      return ok({});
+    }
     if (path.endsWith("/inventarios")) {
       if (route.request().method() === "GET") return ok(inventories);
       posts.push(route.request().postDataJSON());
+      openInventory = { id: "inv", counted: 0 };
       return ok(INVENTORY);
     }
     if (path.endsWith("/inventarios/inv"))
       return ok({
         ...INVENTORY,
         sourceWarehouse: { id: "w1", name: "Almacén General" },
-        countedCount: 0,
+        countedCount: 1,
         countedValue: 0,
         lines: [
           line("a1", "Lomo alto de añojo", "Carne", true),
+          line("a5", "Paletilla de cabrito", "Carne", true, -18),
           line("a3", "Merluza", "Pescado", true),
           line("a4", "Arroz bomba", "Seco", false),
         ],
@@ -133,7 +156,7 @@ async function open(page: Page, width: number, inventories: object[] = []) {
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("tenant_id", user.tenantId);
   }, USER);
-  await page.goto("/dashboard/warehouse?tab=almacenes");
+  await page.goto(`/dashboard/warehouse?tab=${tab}`);
   return posts;
 }
 
@@ -194,7 +217,7 @@ test("cuenta un almacén viendo solo lo que se guarda en él", async ({
   expect(posts).toEqual([{ warehouseId: "w2", mode: "DISTRIBUTE" }]);
   await expect(page.getByRole("region", { name: "Pescado" })).toBeVisible();
   await expect(page.getByText("Arroz bomba")).toBeHidden();
-  await expect(page.getByText("0 de 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 de 3", { exact: true })).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("contar-360.png"),
     fullPage: true,
@@ -243,7 +266,7 @@ test("tocar un artículo abre su recuento y al guardar o cerrar sigue en el inve
     .getByRole("button", { name: "Inventarios" })
     .click();
   await expect(
-    page.getByRole("button", { name: "Nuevo inventario" }),
+    page.getByRole("button", { name: "Contar Cava 1" }),
   ).toBeVisible();
 });
 
@@ -258,4 +281,81 @@ test("sin inventario abierto, lo empieza y abre el artículo tocado", async ({
     page.getByRole("dialog").getByText("Lomo alto de añojo"),
   ).toBeVisible();
   expect(posts).toHaveLength(1);
+});
+
+test("la lista guía el orden y explica el primer recuento sin elegir tipo", async ({
+  page,
+}) => {
+  const posts = await open(page, 360, [], "inventarios");
+  await expect(page.getByText("Antes quedan 2 por contar")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("guia-360.png") });
+  await page.getByRole("button", { name: "Contar Almacén General" }).click();
+  await expect(
+    page.getByText(/Aún no has contado Cava 1, Congelador 1/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Contar Congelador 1" }).click();
+  // 146,79 en General y nada aquí: el ejemplo cuenta la mitad.
+  const row = page.getByRole("row", { name: /Almacén General/ });
+  await expect(row).toContainText("146,79 kilos");
+  await expect(row).toContainText("73,79 kilos");
+  await page.screenshot({ path: test.info().outputPath("empezar-360.png") });
+  await page.getByRole("button", { name: "Ya lo había contado antes" }).click();
+  await expect(page.getByText(/Los demás almacenes no cambian/)).toBeVisible();
+  await page.getByRole("button", { name: "Empezar a contar" }).click();
+  await expect(page.getByText("Merluza")).toBeVisible();
+  expect(posts).toEqual([{ warehouseId: "w2", mode: "ADJUST" }]);
+});
+
+test("quita varios artículos del almacén y dice dónde van", async ({
+  page,
+}) => {
+  const posts = await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }], "inventarios");
+  await page.getByRole("button", { name: "Seguir contando Congelador 1" }).click();
+  await page.getByRole("button", { name: "Quitar lo que no va aquí" }).click();
+  const move = page.getByRole("button", { name: /No se guardan? aquí/ });
+  await expect(move).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Merluza" }).check();
+  await page.getByRole("checkbox", { name: "Paletilla de cabrito" }).check();
+  await page.screenshot({ path: test.info().outputPath("marcar-360.png") });
+  await move.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: "Congelador 1", exact: true })).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "Cava 1" }).check();
+  await expect(dialog.getByText(/se resta de Cava 1/)).toBeVisible();
+  await dialog.getByRole("radio", { name: /No lo sé todavía/ }).check();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath("sitio-360.png") });
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(dialog).toBeHidden();
+  expect(posts).toEqual([
+    { productIds: ["a5", "a3"], warehouseId: null, leftover: "KEEP" },
+  ]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+});
+
+test("avisa al cerrar de lo que está en negativo y deja apuntarlo a 0", async ({
+  page,
+}) => {
+  const posts = await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }], "inventarios");
+  await page.getByRole("button", { name: "Seguir contando Congelador 1" }).click();
+  await page.getByRole("button", { name: "Cerrar inventario" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Queda 1 por aclarar")).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath("aviso-360.png") });
+  await dialog.getByRole("button", { name: "Contar los que faltan" }).click();
+  await expect(page.getByText("Merluza")).toBeHidden();
+  await page.getByRole("button", { name: /Paletilla/ }).click();
+  await expect(
+    dialog.getByText("Han salido 18 kilos que no constaban aquí"),
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath("negativo-360.png") });
+  await dialog.getByRole("button", { name: "No queda nada" }).click();
+  await expect.poll(() => posts).toEqual([{ loose: 0, state: "RAW" }]);
 });

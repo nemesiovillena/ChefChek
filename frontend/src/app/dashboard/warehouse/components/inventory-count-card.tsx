@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { formatEuro, formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL } from '@/lib/stock-state';
 import { entryBreakdown, quantityText, unitWords } from '@/lib/inventory-count-units';
-import type { InventoryCount, InventoryLine } from '@/hooks/use-inventory';
+import { isBelowZero, type InventoryCount, type InventoryLine } from '@/hooks/use-inventory';
 
 const chipClass = 'rounded-full px-2 py-0.5 text-xs font-semibold';
 
@@ -17,6 +17,37 @@ export function countDifference(c: InventoryCount, open: boolean): number | null
 /** «Ana 2 cajas + 5 unidades · Luis 12 unidades»: quién contó y qué escribió. */
 const entriesText = (c: InventoryCount, line: InventoryLine) =>
   c.entries.map((e) => `${e.userName} ${entryBreakdown(e, line.unit, line.purchaseFormat)}`).join(' · ');
+
+/** Lo que ha salido de aquí sin constar como entrado; vacío si no hay ninguno. */
+const missingText = (line: InventoryLine) =>
+  line.counts
+    .filter((c) => c.counted === null && isBelowZero(c.systemQuantity))
+    .map((c) => quantityText(-c.systemQuantity, line.unit || 'ud'))
+    .join(' y ');
+
+const cardClass = 'flex w-full rounded-xl border-2 bg-[var(--surface-container-low)] p-3 sm:p-4';
+
+/** Tarjeta para marcar los artículos que no van en este almacén. */
+export function InventorySelectCard({
+  line,
+  checked,
+  onToggle,
+}: {
+  line: InventoryLine;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <label
+      className={`${cardClass} min-h-[60px] cursor-pointer items-center gap-3 hover:bg-[var(--surface-container-high)] ${
+        checked ? 'border-secondary' : 'border-[var(--outline-variant)]'
+      }`}
+    >
+      <input type="checkbox" checked={checked} onChange={onToggle} className="h-5 w-5 shrink-0 cursor-pointer" />
+      <span className="min-w-0 font-semibold leading-snug text-[var(--on-surface)]">{line.productName}</span>
+    </label>
+  );
+}
 
 interface Props {
   line: InventoryLine;
@@ -49,6 +80,8 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
       .map((c) => `${quantityText(pick(c), unit)}${split ? ` ${STOCK_STATE_LABEL[c.state].toLowerCase()}` : ''}`)
       .join(' · ');
 
+  const missing = open ? missingText(line) : '';
+
   const body = (
     <>
       <div className="flex min-h-[44px] items-center justify-between gap-3 text-left">
@@ -56,6 +89,7 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
           <div className="line-clamp-2 font-semibold leading-snug text-[var(--on-surface)]">{line.productName}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--on-surface-variant)]">
             {!counted && open && <span>Sin contar</span>}
+            {missing && <span className={`${chipClass} bg-warning/10 text-warning`}>Sin constar aquí: {missing}</span>}
             {mismatch &&
               line.counts.map((c) => {
                 const diff = countDifference(c, open);
@@ -68,11 +102,13 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
                   </span>
                 );
               })}
-            <span>
-              {distribute
-                ? `En ${sourceName}: ${amounts((c) => c.sourceQuantity)}`
-                : `En el sistema: ${amounts((c) => c.systemQuantity)}`}
-            </span>
+            {(distribute || !missing) && (
+              <span>
+                {distribute
+                  ? `En ${sourceName}: ${amounts((c) => c.sourceQuantity)}`
+                  : `En el sistema: ${amounts((c) => c.systemQuantity)}`}
+              </span>
+            )}
           </div>
         </div>
         <div className="shrink-0 space-y-1 text-right">
@@ -111,15 +147,13 @@ export function InventoryCountCard({ line, open, distribute, sourceName, onOpen 
     </>
   );
 
-  const cardClass = `flex w-full flex-col rounded-xl border-2 bg-[var(--surface-container-low)] p-3 sm:p-4 ${border}`;
-
   // Cerrado: solo se consulta, la tarjeta no abre nada.
-  if (!open) return <div className={cardClass}>{body}</div>;
+  if (!open) return <div className={`${cardClass} flex-col ${border}`}>{body}</div>;
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`${cardClass} cursor-pointer text-left hover:bg-[var(--surface-container-high)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]`}
+      className={`${cardClass} flex-col ${border} cursor-pointer text-left hover:bg-[var(--surface-container-high)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]`}
     >
       {body}
     </button>

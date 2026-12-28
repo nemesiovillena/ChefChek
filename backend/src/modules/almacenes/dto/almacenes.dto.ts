@@ -5,6 +5,8 @@ import {
   IsInt,
   IsBoolean,
   IsArray,
+  ArrayNotEmpty,
+  ArrayMaxSize,
   Min,
   Max,
   IsNotEmpty,
@@ -262,6 +264,26 @@ export class SetProductShelfDto {
 }
 
 // Dónde se guarda una categoría o un artículo; null lo quita
+export type LeftoverStockAction = "MOVE" | "ZERO" | "KEEP";
+
+export class MoveOutOfWarehouseDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  productIds: string[];
+
+  /** Almacén donde van; null si aún no se sabe. */
+  @IsOptional()
+  @IsString()
+  warehouseId?: string | null;
+
+  /** Qué hacer si aquí figuran existencias. Sin elegir, se dejan. */
+  @IsOptional()
+  @IsIn(["MOVE", "ZERO", "KEEP"])
+  leftover?: LeftoverStockAction;
+}
+
 export class SetStorageWarehouseDto {
   @IsOptional()
   @IsString()

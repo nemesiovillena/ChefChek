@@ -6,9 +6,25 @@ export type InventoryMode = 'ADJUST' | 'DISTRIBUTE';
 export type InventoryStatus = 'PENDING' | 'COMPLETED';
 
 export const MODE_LABEL: Record<InventoryMode, string> = {
-  DISTRIBUTE: 'Reparto desde General',
-  ADJUST: 'Ajuste a lo contado',
+  DISTRIBUTE: 'Primer recuento',
+  ADJUST: 'Recuento normal',
 };
+
+/** Almacén activo con lo que toca hacer en él. El predeterminado llega el último. */
+export interface InventoryWarehouse {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  /** Cierre del último inventario con artículos; null si nunca se ha contado. */
+  lastCountedAt: string | null;
+  openInventory: { id: string; counted: number } | null;
+}
+
+/** Qué hacer con las existencias al sacar artículos: traspasarlas, apuntar 0 o dejarlas. */
+export type LeftoverStock = 'MOVE' | 'ZERO' | 'KEEP';
+
+/** Ha salido más de lo que constaba. Los restos de redondeo no cuentan. */
+export const isBelowZero = (quantity: number) => quantity <= -0.005;
 
 export interface InventorySummary {
   id: string;
@@ -164,6 +180,35 @@ export interface InventoryCloseResult {
 }
 
 const LIST_KEY = ['inventories'];
+
+/** Bajo «inventories»: abrir, contar o cerrar uno también la refresca. */
+export function useInventoryWarehouses() {
+  const query = useQuery({
+    queryKey: [...LIST_KEY, 'warehouses'],
+    queryFn: async () => (await apiClient.get<InventoryWarehouse[]>('/v1/almacenes/inventarios/almacenes')).data,
+  });
+  return { ...query, warehouses: query.data ?? [] };
+}
+
+/** Sacar artículos del almacén que se cuenta; `warehouseId` null = aún no se sabe dónde van. */
+export function useMoveOutOfWarehouse(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { productIds: string[]; warehouseId: string | null; leftover: LeftoverStock }) =>
+      (
+        await apiClient.post<{ moved: number; kept: number }>(
+          `/v1/almacenes/inventarios/${inventoryId}/no-se-guardan-aqui`,
+          data,
+        )
+      ).data,
+    onSuccess: () => {
+      for (const key of ['inventories', 'warehouses', 'storage-places', 'stock-movements', 'albaran']) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      return queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+}
 
 /** Inventarios físicos de almacén: listado, recuento y cierre. */
 export function useInventories() {

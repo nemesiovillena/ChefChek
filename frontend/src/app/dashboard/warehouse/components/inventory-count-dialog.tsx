@@ -14,7 +14,7 @@ import {
 import { useConfirm } from '@/contexts/confirm.context';
 import { useNotification } from '@/components/notification-system';
 import { resolveErrorMessage } from '@/hooks/use-api';
-import { useInventory, type InventoryCountEntry, type InventoryLine } from '@/hooks/use-inventory';
+import { isBelowZero, useInventory, type InventoryCountEntry, type InventoryLine } from '@/hooks/use-inventory';
 import { formatQuantity } from '@/lib/utils';
 import { STOCK_STATE_LABEL, type StockState } from '@/lib/stock-state';
 import {
@@ -51,6 +51,7 @@ interface Props {
  * de cada una se escribe la primera vez y queda guardado en el artículo.
  * Si tiene contador de platos, se ve lo que marca y se puede usar esa cifra.
  * Lo que se guarda limpio se pesa limpio y se le suma la merma.
+ * Si ha salido más de lo que constaba se explica, en vez de enseñar un negativo.
  * También se pone la balda del artículo en este almacén.
  */
 export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose }: Props) {
@@ -127,6 +128,19 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
     });
   };
 
+  const missing = isBelowZero(count.systemQuantity) && count.counted === null;
+
+  const nothingLeft = async () => {
+    if (addEntry.isPending) return;
+    try {
+      await addEntry.mutateAsync({ productId: line.productId, state, loose: 0 });
+      addNotification({ type: 'success', title: 'Recuento apuntado', message: `${line.productName}: no queda nada.` });
+      onClose();
+    } catch (err) {
+      addNotification({ type: 'error', title: 'No se apuntó el recuento', message: resolveErrorMessage(err, '') });
+    }
+  };
+
   const submit = async () => {
     if (invalid || empty || missingWeight || addEntry.isPending) return;
     if (!(await confirmUnits())) return;
@@ -186,7 +200,8 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
         <DialogHeader>
           <DialogTitle className="pr-8">{line.productName}</DialogTitle>
           <DialogDescription>
-            {warehouseName} · figuran {quantityText(count.systemQuantity, unit)}
+            {warehouseName}
+            {!missing && ` · figuran ${quantityText(count.systemQuantity, unit)}`}
             {split && ` ${STOCK_STATE_LABEL[state].toLowerCase()}`}
           </DialogDescription>
         </DialogHeader>
@@ -210,6 +225,16 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
                   {STOCK_STATE_LABEL[c.state]}
                 </button>
               ))}
+            </div>
+          )}
+
+          {missing && (
+            <div className="rounded-lg border border-warning p-3 text-sm">
+              <p className="font-semibold text-warning">
+                {count.systemQuantity === -1 ? 'Ha salido' : 'Han salido'} {quantityText(-count.systemQuantity, unit)} que
+                no constaban aquí
+              </p>
+              <p className="mt-1">Apunta lo que hay ahora. Al cerrar el inventario queda corregido.</p>
             </div>
           )}
 
@@ -338,6 +363,17 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
           {line.pieces && !byPieces && (
             <Button variant="outline" className="min-h-[44px] w-full" onClick={() => setByPieces(true)}>
               Contar por piezas
+            </Button>
+          )}
+
+          {count.entries.length === 0 && empty && (
+            <Button
+              variant="outline"
+              className="min-h-[44px] w-full"
+              onClick={nothingLeft}
+              disabled={addEntry.isPending}
+            >
+              No queda nada
             </Button>
           )}
 

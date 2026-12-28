@@ -101,7 +101,7 @@ export class InventoryService {
         warehouseId: warehouse.id,
         name:
           dto.name?.trim() ||
-          `${mode === "DISTRIBUTE" ? "Reparto" : "Inventario"} ${warehouse.name} ${date}`,
+          `${mode === "DISTRIBUTE" ? "Primer recuento" : "Inventario"} ${warehouse.name} ${date}`,
         notes: dto.notes,
         mode,
         status: "PENDING",
@@ -130,6 +130,52 @@ export class InventoryService {
         recipes: new Set(recipeEntries.map((e) => e.recipeId)).size,
       },
     }));
+  }
+
+  /**
+   * Almacenes activos con lo que toca hacer en cada uno, el predeterminado al
+   * final. Sin ningún inventario cerrado con artículos es su primer recuento.
+   */
+  async warehouseStatus(tenantId: string) {
+    const [warehouses, closed, open] = await Promise.all([
+      this.prisma.warehouse.findMany({
+        where: { tenantId, isActive: true, deletedAt: null },
+        select: { id: true, name: true, isDefault: true },
+        orderBy: [{ isDefault: "asc" }, { name: "asc" }],
+      }),
+      this.prisma.inventory.groupBy({
+        by: ["warehouseId"],
+        where: { tenantId, status: "COMPLETED", items: { some: {} } },
+        _max: { completedAt: true },
+      }),
+      this.prisma.inventory.findMany({
+        where: { tenantId, status: "PENDING" },
+        select: {
+          id: true,
+          warehouseId: true,
+          items: { select: { productId: true } },
+          recipeEntries: { select: { recipeId: true } },
+        },
+      }),
+    ]);
+    const lastOf = new Map(
+      closed.map((c) => [c.warehouseId, c._max.completedAt]),
+    );
+    return warehouses.map((w) => {
+      const inventory = open.find((i) => i.warehouseId === w.id);
+      return {
+        ...w,
+        lastCountedAt: lastOf.get(w.id) ?? null,
+        openInventory: inventory
+          ? {
+              id: inventory.id,
+              counted:
+                new Set(inventory.items.map((i) => i.productId)).size +
+                new Set(inventory.recipeEntries.map((e) => e.recipeId)).size,
+            }
+          : null,
+      };
+    });
   }
 
   /** Cómo contar por piezas un artículo que se añade a mano al recuento. */
@@ -257,15 +303,16 @@ export class InventoryService {
 
     const open = inventory.status === "PENDING";
     // Dónde se guarda cada artículo; cerrado ya solo salen los contados.
+    const tracked = open
+      ? await this.prisma.product.findMany({
+          where: { tenantId, tracksInventory: true, deletedAt: null },
+          select: { id: true, storageUndecided: true },
+        })
+      : [];
     const homes = open
       ? await this.storage.resolveForProducts(
           tenantId,
-          (
-            await this.prisma.product.findMany({
-              where: { tenantId, tracksInventory: true, deletedAt: null },
-              select: { id: true },
-            })
-          ).map((p) => p.id),
+          tracked.map((p) => p.id),
         )
       : new Map<string, StorageWarehouse>();
 
@@ -273,6 +320,11 @@ export class InventoryService {
       ...[...homes]
         .filter(([, home]) => home.warehouseId === inventory.warehouseId)
         .map(([id]) => id),
+      // Los que se quitaron de su almacén sin decir dónde van se cuentan en el
+      // predeterminado aunque ahí no figure nada: si no, nadie los contaría.
+      ...(inventory.warehouse.isDefault
+        ? tracked.filter((p) => p.storageUndecided).map((p) => p.id)
+        : []),
       ...stocks
         .filter((s) => s.warehouseId === sourceWarehouseId && s.quantity !== 0)
         .map((s) => s.productId),
@@ -534,7 +586,7 @@ export class InventoryService {
             select: { id: true, name: true },
           })
         : null;
-      // El nombre ya dice si es reparto o inventario («Reparto Barra 7/12/2026»).
+      // El nombre ya dice si es reparto o inventario («Primer recuento Barra 7/12/2026»).
       const reason = distribute
         ? `${inventory.name}: ${source!.name} → ${target.name}`
         : inventory.name;
