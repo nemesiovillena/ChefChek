@@ -49,7 +49,7 @@ Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recu
 
 ### Quitar lo que no va en ese almacén
 
-**Quitar lo que no va aquí** permite marcar varios artículos y decir en qué almacén se guardan. Vale para los próximos albaranes y ventas. Con **No lo sé todavía** quedan en **Dónde se guarda → Artículos sin sitio** y se cuentan en el predeterminado.
+Para un solo artículo, se toca y se pulsa **No se guarda aquí** en la ventana del recuento. **Quitar lo que no va aquí** permite marcar varios. En los dos casos se dice en qué almacén se guardan. Vale para los próximos albaranes y ventas. Con **No lo sé todavía** quedan en **Dónde se guarda → Artículos sin sitio** y se cuentan en el predeterminado.
 
 - Si figuran existencias, se elige entre traspasarlas, apuntar 0 o dejarlas.
 - Un negativo pasa al almacén elegido o, si no se sabe, al predeterminado.

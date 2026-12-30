@@ -359,3 +359,51 @@ test("avisa al cerrar de lo que está en negativo y deja apuntarlo a 0", async (
   await dialog.getByRole("button", { name: "No queda nada" }).click();
   await expect.poll(() => posts).toEqual([{ loose: 0, state: "RAW" }]);
 });
+
+for (const width of [360, 1280]) {
+  test(`desde el recuento de un artículo dice que no se guarda aquí (${width} px)`, async ({
+    page,
+  }) => {
+    const posts = await open(page, width, [{ ...INVENTORY, _count: { items: 5 } }], "inventarios");
+    await page.getByRole("button", { name: "Seguir contando Congelador 1" }).click();
+    await page.getByRole("button", { name: /Paletilla/ }).click();
+    const dialog = page.getByRole("dialog");
+    const move = dialog.getByRole("button", { name: "No se guarda aquí" });
+    await expect(move).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`no-aqui-${width}.png`) });
+
+    // Con algo escrito se está contando: solo queda apuntarlo.
+    await dialog.getByRole("textbox").first().fill("5");
+    await expect(move).toBeHidden();
+    await dialog.getByRole("textbox").first().fill("");
+
+    // Cancelar vuelve al recuento del mismo artículo.
+    await move.click();
+    await expect(dialog.getByText("¿Dónde se guarda?")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog.getByRole("button", { name: "Apuntar recuento" })).toBeVisible();
+
+    await move.click();
+    await dialog.getByRole("radio", { name: "Almacén General", exact: true }).check();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`elegir-${width}.png`) });
+    await dialog.getByRole("button", { name: "Guardar" }).click();
+    await expect(dialog).toBeHidden();
+    expect(posts).toEqual([
+      { productIds: ["a5"], warehouseId: "w1", leftover: "KEEP" },
+    ]);
+  });
+}
+
+test("lo que se guarda en otro almacén no ofrece «No se guarda aquí»", async ({
+  page,
+}) => {
+  await open(page, 360, [{ ...INVENTORY, _count: { items: 5 } }], "inventarios");
+  await page.getByRole("button", { name: "Seguir contando Congelador 1" }).click();
+  await page.getByLabel("Buscar artículo", { exact: true }).fill("arroz");
+  await page.getByRole("button", { name: /Arroz bomba/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Apuntar recuento" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "No se guarda aquí" })).toHaveCount(0);
+});
