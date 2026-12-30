@@ -1181,6 +1181,26 @@ export class PortionLedgerService {
     );
   }
 
+  /** Recetas cuyo contador activo dice que el plato hecho se guarda en ese almacén. */
+  async recipesStoredIn(
+    tenantId: string,
+    warehouseId: string,
+  ): Promise<string[]> {
+    if (!(await this.isEnabled(tenantId))) {
+      return [];
+    }
+    const counters = await this.prisma.portionCounter.findMany({
+      where: {
+        tenantId,
+        active: true,
+        storageWarehouseId: warehouseId,
+        recipeId: { not: null },
+      },
+      select: { recipeId: true },
+    });
+    return counters.map((c) => c.recipeId!);
+  }
+
   /** Raciones disponibles: sin etiqueta + lo que queda en etiquetas activas. */
   async available(client: Tx | PrismaService, counterId: string) {
     const [counter, labels] = await Promise.all([

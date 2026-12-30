@@ -69,7 +69,9 @@ Para un solo artículo, se toca y se pulsa **No se guarda aquí** en la ventana 
 
 ### Platos elaborados
 
-Lo que ya está hecho también es inventario. En el recuento, **Contar un elaborado** permite apuntar raciones o kilos de cualquier receta.
+Lo que ya está hecho también es inventario. En la ficha del contador de platos de una receta, **Se guarda en** dice en qué congelador o cámara queda el plato hecho: sale solo en el recuento de ese almacén, con lo que marca el contador, aunque sea 0. La cifra es el total de todos los sitios y no cuenta hasta apuntarla.
+
+Para los demás, **Contar un elaborado** permite apuntar raciones o kilos de cualquier receta.
 
 - Salen primero los que tienen contador de platos o etiquetas sin retirar.
 - Valen el coste de la receta completa, con su guarnición. Si se guarda solo una parte y tiene receta propia, se cuenta esa.

@@ -135,6 +135,8 @@ export interface InventoryRecipeLine {
   portionGrams: number | null;
   /** € por ración: el de hoy si está abierto, el guardado si está cerrado. */
   unitCost: number;
+  /** Lo que marca su contador de platos, sumando todos los sitios. */
+  counterPortions?: number | null;
   counted: number | null;
   value: number | null;
   entries: InventoryRecipeEntry[];

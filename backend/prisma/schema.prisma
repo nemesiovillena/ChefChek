@@ -361,9 +361,9 @@ model ProductSupplierOffer {
   profitMargin          Float @default(0)
 
   // Precio pactado con el proveedor (control de desviaciones, módulo Compras)
-  agreedPrice Float? // Precio acordado; null = sin pacto, comportamiento actual intacto
-  agreedAt    DateTime? // Se estampa automáticamente al fijar/cambiar agreedPrice
-  agreedUntil DateTime? // Vigencia opcional; pasada esta fecha no se evalúa
+  agreedPrice       Float? // Precio acordado; null = sin pacto, comportamiento actual intacto
+  agreedAt          DateTime? // Se estampa automáticamente al fijar/cambiar agreedPrice
+  agreedUntil       DateTime? // Vigencia opcional; pasada esta fecha no se evalúa
   // Precio vigente (por unidad de referencia) cuando alguien decidió dejar un
   // pactado distinto: no vuelve a «Por repasar» hasta que ese precio cambie.
   agreedKeptAtPrice Float?
@@ -1041,8 +1041,8 @@ model Warehouse {
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
 
-  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  locationRef      Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  locationRef      Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
   movements        StockMovement[]
   stocks           Stock[]
   inventories      Inventory[]
@@ -1052,6 +1052,7 @@ model Warehouse {
   albaranLines     AlbaranLine[]
   storedCategories Category[]
   storedProducts   Product[]
+  portionCounters  PortionCounter[]
 
   @@index([locationId])
   @@map("warehouses")
@@ -4982,6 +4983,9 @@ model PortionCounter {
   // Grupo en la pantalla (Carnes, Pescados, Platos…). Texto libre propio del
   // contador: al crearlo se propone la categoría del artículo o «Platos».
   category                 String?
+  // Dónde se guarda el plato ya hecho: sale en el recuento de ese almacén. Solo
+  // en contadores de receta; el sitio de un artículo está en Product.
+  storageWarehouseId       String?
   // Raciones contadas a mano sin etiqueta (recuento); se gastan las primeras.
   unlabeledPortions        Float     @default(0)
   // Aviso de mínimo/agotado ya enviado; se limpia al volver a superarlo.
@@ -4996,6 +5000,8 @@ model PortionCounter {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
+  storageWarehouse Warehouse? @relation(fields: [storageWarehouseId], references: [id], onDelete: SetNull)
+
   dishes       PortionCounterDish[]
   movements    PortionMovement[]
   cuinerPushes PortionCuinerPush[]
@@ -5003,6 +5009,7 @@ model PortionCounter {
   @@unique([tenantId, recipeId])
   @@unique([tenantId, productId])
   @@index([tenantId])
+  @@index([storageWarehouseId])
   @@map("portion_counters")
 }
 
