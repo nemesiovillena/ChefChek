@@ -29,6 +29,8 @@ interface Props {
   counter: PortionCounter;
   /** Categorías ya usadas, para sugerirlas al escribir. */
   categories: string[];
+  /** Almacenes donde se puede guardar el plato hecho. */
+  warehouses: { id: string; name: string }[];
   canManage: boolean;
   onClose: () => void;
 }
@@ -55,7 +57,7 @@ const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtPortions(
  * Detalle de un contador: etiquetas en el orden en que se gastan, historial
  * de movimientos y, para gerencia y cocina, mínimo, platos de Cuiner y baja.
  */
-export function PortionCounterDetailDialog({ counter, categories, canManage, onClose }: Props) {
+export function PortionCounterDetailDialog({ counter, categories, warehouses, canManage, onClose }: Props) {
   const addNotification = useNotification();
   const { data, isLoading } = usePortionCounterDetail(counter.id);
   const update = useUpdatePortionCounter();
@@ -98,6 +100,20 @@ export function PortionCounterDetailDialog({ counter, categories, canManage, onC
         type: 'success',
         title: 'Categoría guardada',
         message: `${counter.name}: ${next || 'sin categoría'}.`,
+      });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const saveWarehouse = async (id: string) => {
+    const name = warehouses.find((w) => w.id === id)?.name;
+    try {
+      await update.mutateAsync({ id: counter.id, storageWarehouseId: id || null });
+      addNotification({
+        type: 'success',
+        title: 'Sitio guardado',
+        message: name ? `${counter.name}: se guarda en ${name}.` : `${counter.name}: sin sitio.`,
       });
     } catch (err) {
       fail(err);
@@ -261,6 +277,34 @@ export function PortionCounterDetailDialog({ counter, categories, canManage, onC
                 />
               )}
             </section>
+
+            {canManage && counter.recipeId && warehouses.length > 0 && (
+              <section>
+                <label className="block text-sm">
+                  <span className="block text-[var(--on-surface-variant)]">Se guarda en</span>
+                  <select
+                    value={counter.storageWarehouseId ?? ''}
+                    disabled={update.isPending}
+                    onChange={(e) => void saveWarehouse(e.target.value)}
+                    aria-describedby="portion-counter-warehouse-help"
+                    className="mt-1 min-h-[44px] w-full cursor-pointer rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-base disabled:cursor-not-allowed disabled:opacity-60 sm:w-72"
+                  >
+                    <option value="">Sin elegir</option>
+                    {warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p
+                  id="portion-counter-warehouse-help"
+                  className="mt-1 text-xs text-[var(--on-surface-variant)]"
+                >
+                  El plato ya hecho sale en el inventario de ese almacén, en Platos elaborados.
+                </p>
+              </section>
+            )}
 
             {canManage && (
               <section>

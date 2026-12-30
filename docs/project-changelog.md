@@ -10,6 +10,19 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-30: Los platos hechos salen en el inventario de su congelador
+
+- El contador de platos de una receta tiene **Se guarda en**. El plato hecho sale en el recuento de ese almacén, en Platos elaborados, con lo que marca su contador, aunque sea 0.
+- Migración aditiva: `portion_counters.storageWarehouseId`.
+
+---
+
+## 2026-12-30: «No se guarda aquí» al contar un artículo
+
+- La ventana del recuento de un artículo permite decir que no se guarda en ese almacén y elegir dónde va, sin salir a **Quitar lo que no va aquí**. No sale si ya está contado. Sin migración.
+
+---
+
 ## 2026-12-28: Inventario guiado y artículos que no van en un almacén
 
 - Almacenes → Inventarios muestra qué almacenes faltan por contar, con el predeterminado al final. Ya no se elige entre reparto y ajuste: es **Primer recuento** si el almacén no se ha contado nunca y **Recuento normal** si ya se contó. Antes de empezar se ve qué pasará con un artículo real.

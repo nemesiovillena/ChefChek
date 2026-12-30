@@ -93,6 +93,8 @@ export default function InventoryCount({
   // Artículos marcados para sacarlos de este almacén; null si no se está marcando.
   const [marked, setMarked] = useState<string[] | null>(null);
   const [movingOut, setMovingOut] = useState(false);
+  // El artículo que se está contando resulta que no se guarda aquí.
+  const [movingCounted, setMovingCounted] = useState(false);
 
   if (isError && !inventory) {
     return (
@@ -130,6 +132,10 @@ export default function InventoryCount({
   const groups = groupLines(lines);
   // Se busca en los datos de ahora: tras apuntar o borrar, el diálogo se actualiza.
   const countingLine = countingId ? allLines.find((l) => l.productId === countingId) : undefined;
+
+  // Lo ya contado, o lo que ya se guarda en otro sitio, no se puede sacar de aquí.
+  const canMoveCounting =
+    !!countingLine?.here && known.has(countingLine.productId) && !isCounted(countingLine);
 
   const unexplained = inventory.lines.filter(isUnexplained);
   // Lo que otra persona cuente mientras se marca deja de poder sacarse.
@@ -521,14 +527,31 @@ export default function InventoryCount({
         />
       )}
 
-      {open && countingLine && (
+      {open && countingLine && movingCounted && canMoveCounting && (
+        <InventoryMoveOutDialog
+          inventoryId={inventoryId}
+          warehouse={inventory.warehouse}
+          lines={[countingLine]}
+          onClose={() => setMovingCounted(false)}
+          onDone={() => {
+            setMovingCounted(false);
+            setCountingId(null);
+          }}
+        />
+      )}
+
+      {open && countingLine && !(movingCounted && canMoveCounting) && (
         <InventoryCountDialog
           key={countingLine.productId}
           inventoryId={inventoryId}
           warehouseId={inventory.warehouse.id}
           warehouseName={inventory.warehouse.name}
           line={countingLine}
-          onClose={() => setCountingId(null)}
+          onClose={() => {
+            setMovingCounted(false);
+            setCountingId(null);
+          }}
+          onMoveOut={canMoveCounting ? () => setMovingCounted(true) : undefined}
         />
       )}
     </div>

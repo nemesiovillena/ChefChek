@@ -49,7 +49,7 @@ Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recu
 
 ### Quitar lo que no va en ese almacén
 
-**Quitar lo que no va aquí** permite marcar varios artículos y decir en qué almacén se guardan. Vale para los próximos albaranes y ventas. Con **No lo sé todavía** quedan en **Dónde se guarda → Artículos sin sitio** y se cuentan en el predeterminado.
+Para un solo artículo, se toca y se pulsa **No se guarda aquí** en la ventana del recuento. **Quitar lo que no va aquí** permite marcar varios. En los dos casos se dice en qué almacén se guardan. Vale para los próximos albaranes y ventas. Con **No lo sé todavía** quedan en **Dónde se guarda → Artículos sin sitio** y se cuentan en el predeterminado.
 
 - Si figuran existencias, se elige entre traspasarlas, apuntar 0 o dejarlas.
 - Un negativo pasa al almacén elegido o, si no se sabe, al predeterminado.
@@ -69,7 +69,9 @@ Hazlo seguido y sin servicio de por medio, para que no haya ventas entre un recu
 
 ### Platos elaborados
 
-Lo que ya está hecho también es inventario. En el recuento, **Contar un elaborado** permite apuntar raciones o kilos de cualquier receta.
+Lo que ya está hecho también es inventario. En la ficha del contador de platos de una receta, **Se guarda en** dice en qué congelador o cámara queda el plato hecho: sale solo en el recuento de ese almacén, con lo que marca el contador, aunque sea 0. La cifra es el total de todos los sitios y no cuenta hasta apuntarla.
+
+Para los demás, **Contar un elaborado** permite apuntar raciones o kilos de cualquier receta.
 
 - Salen primero los que tienen contador de platos o etiquetas sin retirar.
 - Valen el coste de la receta completa, con su guarnición. Si se guarda solo una parte y tiene receta propia, se cuenta esa.

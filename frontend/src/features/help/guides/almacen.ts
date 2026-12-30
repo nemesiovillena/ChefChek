@@ -194,10 +194,11 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
       {
         title: 'Platos elaborados',
         items: [
-          'Lo que ya está hecho también cuenta: en el recuento, pulsa **Contar un elaborado**.',
-          'Salen primero los que tienen contador de platos o etiquetas sin retirar. Con el buscador encuentras cualquier receta, también fondos y salsas.',
+          'Lo que ya está hecho también cuenta. Salen solos los platos que se guardan en ese almacén, según **Se guarda en** de su contador de platos, y los que contaste ahí la última vez. Tócalos para apuntar cuántos hay.',
+          'Para los demás, pulsa **Contar un elaborado**. Salen primero los que tienen contador de platos o etiquetas sin retirar. Con el buscador encuentras cualquier receta, también fondos y salsas.',
           'Apunta raciones o kilos ya hechos. Arriba ves cuánto pesa y cuánto cuesta una ración: compruébalo antes de contar piezas sueltas.',
           'Valen lo que cuesta la receta completa, con su guarnición. Si guardas solo una parte y tiene receta propia, cuenta esa.',
+          'La cifra del contador es una ayuda: no cuenta hasta que la apuntas. Es el total de todos los sitios.',
           'Suman su valor al inventario, que queda fijo al cerrar. No cambian el stock de los artículos ni el contador de platos.',
           'Al descontar las ventas de Cuiner se gasta primero lo que contaste hecho. Cuando se acaba, cada venta vuelve a gastar ingredientes.',
           'Cuenta en el mismo inventario los platos hechos y sus ingredientes: así no se resta dos veces lo mismo.',
@@ -217,7 +218,8 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
       {
         title: 'Si sale algo que no va en ese almacén',
         items: [
-          'En el recuento, pulsa **Quitar lo que no va aquí**, marca los artículos y pulsa **No se guardan aquí**.',
+          'Si es uno solo, tócalo y pulsa **No se guarda aquí**.',
+          'Si son varios, pulsa **Quitar lo que no va aquí** en el recuento, márcalos y pulsa **No se guardan aquí**.',
           'Elige su almacén. Desde entonces entran ahí sus albaranes y salen de ahí sus ventas, aunque su categoría vaya a otro.',
           'Si no lo sabes, elige **No lo sé todavía**. Quedan en **Dónde se guarda**, en **Artículos sin sitio**, y mientras tanto se cuentan en el almacén predeterminado.',
           'Si aún figuran existencias, decides si traspasarlas, apuntar 0 o dejarlas. Si las dejas, el artículo sigue saliendo.',
