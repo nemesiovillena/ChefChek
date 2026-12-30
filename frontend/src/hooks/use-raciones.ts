@@ -25,6 +25,8 @@ export interface PortionCounter {
   minPortions: number;
   /** Grupo en la pantalla (Carnes, Pescados, Platos…); null = sin categoría. */
   category: string | null;
+  /** Almacén donde se guarda el plato ya hecho (solo contadores de receta). */
+  storageWarehouseId?: string | null;
   unlabeledPortions: number;
   active: boolean;
   available: number;
@@ -61,6 +63,8 @@ export interface PortionShortfall {
 
 export interface PortionOverview {
   counters: PortionCounter[];
+  /** Almacenes activos. No llegan si el servidor aún no se ha actualizado. */
+  warehouses?: { id: string; name: string }[];
   expiredLabels: ExpiredPortionLabel[];
   shortfalls: PortionShortfall[];
   salesReceivedUntil: string | null;
@@ -208,6 +212,8 @@ function usePortionMutation<TVars>(
       qc.invalidateQueries({ queryKey: RACIONES_KEY });
       qc.invalidateQueries({ queryKey: FOOD_LABELS_KEY });
       qc.invalidateQueries({ queryKey: ['etiquetado-prep-context'] });
+      // El recuento enseña los contadores y dónde se guarda cada plato.
+      qc.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
 }
@@ -230,6 +236,7 @@ export function useUpdatePortionCounter() {
       minPortions?: number;
       active?: boolean;
       category?: string;
+      storageWarehouseId?: string | null;
       recipeId?: string;
       productId?: string;
     }) =>

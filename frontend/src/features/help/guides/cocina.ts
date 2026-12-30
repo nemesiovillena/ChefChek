@@ -93,11 +93,16 @@ export const COCINA_GUIDES: HelpGuide[] = [
           'Pulsa **Nuevo contador** y elige la receta o el artículo que se cuenta.',
           'Enlaza los platos de Cuiner que lo gastan y cuántas raciones gasta cada venta.',
           'Indica en **Avisar cuando queden** a partir de cuántas quieres el aviso.',
+          'Si cuenta una receta, elige en **Se guarda en** el congelador o la cámara donde dejas el plato hecho.',
         ],
       },
       {
         title: 'Contador e inventario',
-        items: ['Al hacer inventario puedes usar la cifra del contador, pero son cuentas aparte: el inventario no cambia el contador, ni el contador el stock.'],
+        items: [
+          'Con **Se guarda en** elegido, el plato hecho sale en el inventario de ese almacén, en **Platos elaborados**, con lo que marca el contador. Sale aunque marque 0.',
+          'Los contadores de artículos no tienen ese campo: su sitio se elige en **Dónde se guarda**, en Almacenes.',
+          'Al hacer inventario puedes usar la cifra del contador, pero son cuentas aparte: el inventario no cambia el contador, ni el contador el stock.',
+        ],
       },
       {
         title: 'Si no cuadra',

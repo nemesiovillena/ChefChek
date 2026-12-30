@@ -15,7 +15,7 @@ const candidate = (recipeId: string, recipeName: string, extra: object = {}) => 
   ...extra,
 });
 
-async function openInventory(page: Page, withRecipes = true) {
+async function openInventory(page: Page, withRecipes = true, initial: object[] = []) {
   const posts: Record<string, unknown>[] = [];
   const summary = {
     id: "inv",
@@ -27,7 +27,7 @@ async function openInventory(page: Page, withRecipes = true) {
     warehouse: { id: "w1", name: "Congelador 1" },
     totalValue: null,
   };
-  let recipes: object[] = [];
+  let recipes: object[] = initial;
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
@@ -178,4 +178,31 @@ test("con el servidor aún sin actualizar no sale la sección", async ({ page })
   await openInventory(page, false);
   await expect(page.getByRole("button", { name: "Cerrar inventario" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Contar un elaborado" })).toHaveCount(0);
+});
+
+test("el plato que se guarda aquí sale solo, con lo que marca su contador", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const posts = await openInventory(page, true, [
+    {
+      recipeId: "jarrete",
+      recipeName: "Jarrete de cordero",
+      portionGrams: 450,
+      unitCost: 9,
+      counterPortions: 87,
+      counted: null,
+      value: null,
+      entries: [],
+    },
+  ]);
+  const card = page.getByRole("button", { name: /Jarrete de cordero/ });
+  await expect(card).toContainText("Sin contar");
+  await expect(card).toContainText("El contador marca 87");
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("plato-hecho-360.png") });
+  await card.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Usar 47" }).click();
+  await dialog.getByRole("button", { name: "Apuntar recuento" }).click();
+  await expect(card).toContainText("Ana 47 raciones");
+  expect(posts).toEqual([{ portions: 47 }]);
 });

@@ -68,7 +68,8 @@ export class InventoryRecipesService {
 
   /**
    * Los elaborados que toca enseñar en el recuento: los ya contados y, mientras
-   * está abierto, los que la última vez se contaron en este almacén.
+   * está abierto, los que se guardan en este almacén según su contador de platos
+   * (aunque marque 0) y los que la última vez se contaron aquí.
    */
   async linesOf(
     tenantId: string,
@@ -80,16 +81,19 @@ export class InventoryRecipesService {
         where: { tenantId, inventoryId: inventory.id },
         orderBy: { createdAt: "asc" },
       });
-    const remembered = open
-      ? await this.lastCountedIn(tenantId, inventory.warehouseId)
+    const expected = open
+      ? (
+          await Promise.all([
+            this.portions.recipesStoredIn(tenantId, inventory.warehouseId),
+            this.lastCountedIn(tenantId, inventory.warehouseId),
+          ])
+        ).flat()
       : [];
-    const ids = [
-      ...new Set([...entries.map((e) => e.recipeId), ...remembered]),
-    ];
+    const ids = [...new Set([...entries.map((e) => e.recipeId), ...expected])];
     if (ids.length === 0) {
       return [];
     }
-    const [recipes, users] = await Promise.all([
+    const [recipes, users, counters] = await Promise.all([
       this.prisma.recipe.findMany({
         where: { tenantId, id: { in: ids } },
         select: RECIPE_FIELDS,
@@ -98,6 +102,9 @@ export class InventoryRecipesService {
         where: { id: { in: [...new Set(entries.map((e) => e.userId))] } },
         select: { id: true, name: true },
       }),
+      open
+        ? this.portions.availableByRecipe(tenantId, ids)
+        : new Map<string, number>(),
     ]);
     const recipeOf = new Map(recipes.map((r) => [r.id, r]));
     const nameOf = new Map(users.map((u) => [u.id, u.name]));
@@ -106,7 +113,7 @@ export class InventoryRecipesService {
       .flatMap((recipeId) => {
         const recipe = recipeOf.get(recipeId);
         const own = entries.filter((e) => e.recipeId === recipeId);
-        // Recordada de otra vez pero ya borrada: no hay nada que contar.
+        // Esperada aquí pero ya borrada: no hay nada que contar.
         if (!recipe && own.length === 0) {
           return [];
         }
@@ -126,6 +133,8 @@ export class InventoryRecipesService {
             recipeName: recipe?.name ?? own[0].recipeName,
             portionGrams: recipe ? portionGramsOf(recipe) : null,
             unitCost,
+            // Lo que marca su contador, sumando todos los sitios.
+            counterPortions: counters.get(recipeId) ?? null,
             counted,
             value: counted === null ? null : roundMoney(counted * unitCost),
             entries: own.map((e) => ({

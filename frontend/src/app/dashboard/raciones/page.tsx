@@ -268,6 +268,7 @@ export default function RacionesPage() {
         <PortionCounterDetailDialog
           counter={openCounter}
           categories={categories}
+          warehouses={data?.warehouses ?? []}
           canManage={canManage}
           onClose={() => setOpenId(null)}
         />

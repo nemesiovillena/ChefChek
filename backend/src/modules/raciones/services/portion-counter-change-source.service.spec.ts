@@ -51,7 +51,13 @@ describe("PortionCounterService.update (cambiar receta o artículo)", () => {
 
     expect(prisma.portionCounter.update).toHaveBeenCalledWith({
       where: { id: "c1" },
-      data: { name: "Lomo alto", recipeId: null, productId: "p1" },
+      // El sitio del plato hecho deja de valer.
+      data: {
+        name: "Lomo alto",
+        recipeId: null,
+        productId: "p1",
+        storageWarehouseId: null,
+      },
     });
   });
 

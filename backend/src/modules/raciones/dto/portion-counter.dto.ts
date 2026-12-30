@@ -56,6 +56,11 @@ export class UpdatePortionCounterDto {
   @IsString()
   @MaxLength(40)
   category?: string;
+
+  /** Almacén donde se guarda el plato ya hecho; null = sin decir. */
+  @IsOptional()
+  @IsString()
+  storageWarehouseId?: string | null;
 }
 
 export class LinkPortionDishDto {

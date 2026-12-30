@@ -96,6 +96,11 @@ function RecipeCard({ line, open, onOpen }: { line: InventoryRecipeLine; open: b
             {!counted && open && 'Sin contar · '}
             {formatEuro(line.unitCost)} la ración
           </div>
+          {!counted && open && typeof line.counterPortions === 'number' && (
+            <div className="mt-0.5 text-xs text-[var(--on-surface-variant)]">
+              El contador marca {formatQuantity(line.counterPortions)}
+            </div>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <div

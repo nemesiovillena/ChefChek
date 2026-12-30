@@ -54,6 +54,7 @@ export class PortionCounterService {
       lastSale,
       dishNames,
       recentLabels,
+      warehouses,
     ] = await Promise.all([
       this.prisma.foodLabel.groupBy({
         by: ["portionCounterId"],
@@ -105,6 +106,11 @@ export class PortionCounterService {
           createdAt: true,
         },
       }),
+      this.prisma.warehouse.findMany({
+        where: { tenantId, isActive: true, deletedAt: null },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
     ]);
 
     const sumByCounter = new Map(
@@ -125,6 +131,7 @@ export class PortionCounterService {
         productId: c.productId,
         minPortions: c.minPortions,
         category: c.category,
+        storageWarehouseId: c.storageWarehouseId,
         unlabeledPortions: c.unlabeledPortions,
         active: c.active,
         available,
@@ -161,6 +168,8 @@ export class PortionCounterService {
       .reduce((a, b) => Math.max(a, b), 0);
     return {
       counters: items,
+      // Para elegir dónde se guarda cada plato hecho sin permiso de almacén.
+      warehouses,
       expiredLabels,
       shortfalls: shortfalls.map((s) => ({
         ...s,
@@ -227,7 +236,7 @@ export class PortionCounterService {
     counterId: string,
     dto: UpdatePortionCounterDto,
   ) {
-    await this.findOrThrow(tenantId, counterId);
+    const counter = await this.findOrThrow(tenantId, counterId);
     // Cambiar receta/artículo: el contador sigue siendo el mismo (historial,
     // platos de Cuiner, mínimo y categoría); solo cambia qué etiquetas suman.
     // Las etiquetas ya emitidas siguen en él con sus raciones.
@@ -235,6 +244,15 @@ export class PortionCounterService {
       dto.recipeId !== undefined || dto.productId !== undefined
         ? await this.resolveSource(tenantId, dto)
         : null;
+    const recipeId = source ? source.recipeId : counter.recipeId;
+    if (dto.storageWarehouseId) {
+      if (!recipeId) {
+        throw new BadRequestException(
+          "El sitio de un artículo se elige en Almacenes → Dónde se guarda.",
+        );
+      }
+      await this.assertWarehouse(tenantId, dto.storageWarehouseId);
+    }
     let updated;
     try {
       updated = await this.prisma.portionCounter.update({
@@ -247,11 +265,16 @@ export class PortionCounterService {
           ...(dto.category !== undefined
             ? { category: dto.category.trim() || null }
             : {}),
+          ...(dto.storageWarehouseId !== undefined
+            ? { storageWarehouseId: dto.storageWarehouseId || null }
+            : {}),
           ...(source
             ? {
                 name: source.name,
                 recipeId: source.recipeId,
                 productId: source.productId,
+                // El sitio era el del plato hecho: un artículo tiene el suyo.
+                ...(source.recipeId ? {} : { storageWarehouseId: null }),
               }
             : {}),
         },
@@ -262,6 +285,16 @@ export class PortionCounterService {
     // Cambiar el mínimo puede hacer cruzar el umbral.
     await this.ledger.refreshAlerts(tenantId, [counterId]);
     return updated;
+  }
+
+  private async assertWarehouse(tenantId: string, id: string) {
+    const warehouse = await this.prisma.warehouse.findFirst({
+      where: { id, tenantId, isActive: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!warehouse) {
+      throw new NotFoundException("El almacén no existe o no está activo");
+    }
   }
 
   /** Receta o artículo (exactamente uno) del tenant al que se une un contador. */
