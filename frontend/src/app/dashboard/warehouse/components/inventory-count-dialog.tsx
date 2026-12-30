@@ -41,6 +41,8 @@ interface Props {
   warehouseName: string;
   line: InventoryLine;
   onClose: () => void;
+  /** Decir que no se guarda en este almacén; sin ella no se ofrece. */
+  onMoveOut?: () => void;
 }
 
 /**
@@ -54,7 +56,7 @@ interface Props {
  * Si ha salido más de lo que constaba se explica, en vez de enseñar un negativo.
  * También se pone la balda del artículo en este almacén.
  */
-export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose }: Props) {
+export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, line, onClose, onMoveOut }: Props) {
   const { addEntry, deleteEntry, setShelf } = useInventory(inventoryId);
   const confirm = useConfirm();
   const addNotification = useNotification();
@@ -374,6 +376,17 @@ export function InventoryCountDialog({ inventoryId, warehouseId, warehouseName, 
               disabled={addEntry.isPending}
             >
               No queda nada
+            </Button>
+          )}
+
+          {onMoveOut && empty && (
+            <Button
+              variant="outline"
+              className="min-h-[44px] w-full"
+              onClick={onMoveOut}
+              disabled={addEntry.isPending}
+            >
+              No se guarda aquí
             </Button>
           )}
 

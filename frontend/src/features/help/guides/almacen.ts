@@ -217,7 +217,8 @@ export const ALMACEN_GUIDES: HelpGuide[] = [
       {
         title: 'Si sale algo que no va en ese almacén',
         items: [
-          'En el recuento, pulsa **Quitar lo que no va aquí**, marca los artículos y pulsa **No se guardan aquí**.',
+          'Si es uno solo, tócalo y pulsa **No se guarda aquí**.',
+          'Si son varios, pulsa **Quitar lo que no va aquí** en el recuento, márcalos y pulsa **No se guardan aquí**.',
           'Elige su almacén. Desde entonces entran ahí sus albaranes y salen de ahí sus ventas, aunque su categoría vaya a otro.',
           'Si no lo sabes, elige **No lo sé todavía**. Quedan en **Dónde se guarda**, en **Artículos sin sitio**, y mientras tanto se cuentan en el almacén predeterminado.',
           'Si aún figuran existencias, decides si traspasarlas, apuntar 0 o dejarlas. Si las dejas, el artículo sigue saliendo.',
