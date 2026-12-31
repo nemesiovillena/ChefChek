@@ -184,6 +184,17 @@ export function usePortionOverview(enabled = true) {
   });
 }
 
+/** Pide los contadores en el momento: para comparar con una cifra recién contada. */
+export function useFetchPortionOverview() {
+  const qc = useQueryClient();
+  return () =>
+    qc.fetchQuery({
+      queryKey: [...RACIONES_KEY, 'overview'],
+      queryFn: async () => (await apiClient.get<PortionOverview>('/v1/raciones')).data,
+      staleTime: 0,
+    });
+}
+
 export function usePortionCounterDetail(id: string | null) {
   return useApiQuery<PortionCounterDetail>(
     [...RACIONES_KEY, 'detail', id ?? ''],

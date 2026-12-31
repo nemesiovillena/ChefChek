@@ -25,7 +25,7 @@ Si ese almacén ya tiene un inventario a medias, se sigue con él. Varias person
 
 - Lo que se compra a peso y se guarda en raciones se puede **contar por piezas**. El peso de cada pieza se escribe la primera vez y queda guardado en el artículo.
 - Si el artículo tiene contador de platos, al contarlo se ve lo que marca y, si se cuenta por piezas, un botón para usar esa cifra. Es el total de todos los sitios, no solo el de ese almacén.
-- El inventario no cambia el contador ni el contador cambia el stock.
+- Contar un artículo no cambia su contador, ni el contador cambia el stock.
 
 ### Qué pasa al cerrar
 
@@ -75,7 +75,8 @@ Para los demás, **Contar un elaborado** permite apuntar raciones o kilos de cua
 
 - Salen primero los que tienen contador de platos o etiquetas sin retirar.
 - Valen el coste de la receta completa, con su guarnición. Si se guarda solo una parte y tiene receta propia, se cuenta esa.
-- Suman valor al inventario y quedan fijos al cerrar. No cambian el stock de los artículos ni el contador de platos.
+- Suman valor al inventario y quedan fijos al cerrar. No cambian el stock de los artículos.
+- Si lo apuntado no coincide con el contador de platos, se pregunta si se quiere corregir, con el total de todos los sitios a la vista para revisarlo. Solo a quien puede hacer recuentos en el Contador de platos; si el plato se carga en Cuiner, se corrige allí.
 - Las ventas posteriores gastan primero lo contado hecho. Conviene contar en el mismo inventario los platos hechos y sus ingredientes.
 
 ## 2. Enlazar los platos de Cuiner

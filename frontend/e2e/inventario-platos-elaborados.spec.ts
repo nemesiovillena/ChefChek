@@ -15,7 +15,17 @@ const candidate = (recipeId: string, recipeName: string, extra: object = {}) => 
   ...extra,
 });
 
-async function openInventory(page: Page, withRecipes = true, initial: object[] = []) {
+/** Lo enviado para corregir el contador en la prueba en curso. */
+const recounts: unknown[] = [];
+
+interface CounterMock {
+  available: number;
+  loadSource?: "CHEFCHEK" | "BOTH" | "TPV";
+  canManage?: boolean;
+}
+
+async function openInventory(page: Page, withRecipes = true, initial: object[] = [], mock?: CounterMock) {
+  recounts.length = 0;
   const posts: Record<string, unknown>[] = [];
   const summary = {
     id: "inv",
@@ -38,6 +48,28 @@ async function openInventory(page: Page, withRecipes = true, initial: object[] =
         body: JSON.stringify({ success: true, data }),
       });
     if (path.endsWith("/auth/validate")) return ok({ user: USER, isValid: true });
+    if (mock?.canManage === false && path.endsWith("/role-access/me"))
+      return ok({ "raciones.manage": false });
+    if (mock && path.endsWith("/raciones"))
+      return ok({
+        counters: [
+          {
+            id: "c1",
+            name: "Jarrete de cordero",
+            recipeId: "jarrete",
+            active: true,
+            available: mock.available,
+            loadSource: mock.loadSource ?? "CHEFCHEK",
+            dishes: [],
+          },
+        ],
+        expiredLabels: [],
+        shortfalls: [],
+      });
+    if (path.endsWith("/raciones/c1/recount")) {
+      recounts.push(req.postDataJSON());
+      return ok({});
+    }
     if (path.includes("/modules") || path.includes("/section")) return route.fulfill({ status: 503, body: "" });
     if (req.method() === "POST" && path.endsWith("/elaborados/jarrete")) {
       const body = req.postDataJSON();
@@ -206,3 +238,70 @@ test("el plato que se guarda aquí sale solo, con lo que marca su contador", asy
   await expect(card).toContainText("Ana 47 raciones");
   expect(posts).toEqual([{ portions: 47 }]);
 });
+
+/** Apunta 47 jarretes; en el Congelador 3 ya hay 40 contados. */
+async function countJarrete(page: Page) {
+  await page.getByRole("button", { name: "Contar un elaborado" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Jarrete/ }).click();
+  await page.getByLabel("Raciones").fill("47");
+  await page.getByRole("button", { name: "Apuntar recuento" }).click();
+}
+
+const FIX_TITLE = "¿Corregir el contador de platos?";
+
+test("si no coincide con el contador, pregunta y lo corrige con el total de todos los sitios", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openInventory(page, true, [], { available: 60, loadSource: "BOTH" });
+  await countJarrete(page);
+  const dialog = page.getByRole("dialog", { name: FIX_TITLE });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Contado en Congelador 1")).toBeVisible();
+  await expect(dialog.getByText("Contado en Congelador 3")).toBeVisible();
+  await expect(dialog.getByText("Se cambia también en Cuiner.")).toBeVisible();
+  // El aviso de «apuntado» taparía los botones en el móvil.
+  await expect(page.getByText("Recuento apuntado")).toHaveCount(0);
+  const total = dialog.getByLabel("Raciones que hay en total");
+  await expect(total).toHaveValue("87");
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.screenshot({ path: test.info().outputPath("corregir-contador-360.png") });
+  await total.fill("60");
+  await expect(dialog.getByRole("button", { name: "Corregir a 60" })).toBeDisabled();
+  await total.fill("85");
+  await dialog.getByRole("button", { name: "Corregir a 85" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(recounts).toEqual([{ actual: 85, reason: "Inventario de Congelador 1" }]);
+});
+
+test("se puede dejar el contador como está", async ({ page }) => {
+  await openInventory(page, true, [], { available: 60 });
+  await countJarrete(page);
+  const dialog = page.getByRole("dialog", { name: FIX_TITLE });
+  await expect(dialog.getByText("Se cambia también en Cuiner.")).toHaveCount(0);
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.screenshot({ path: test.info().outputPath("corregir-contador-1280.png") });
+  await dialog.getByRole("button", { name: "Dejarlo como está" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(recounts).toEqual([]);
+});
+
+test("el que se carga en Cuiner no se corrige desde aquí", async ({ page }) => {
+  await openInventory(page, true, [], { available: 60, loadSource: "TPV" });
+  await countJarrete(page);
+  const dialog = page.getByRole("dialog", { name: "El contador no coincide" });
+  await expect(dialog.getByText(/Corrígelo allí/)).toBeVisible();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Entendido" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+for (const [title, mock] of [
+  ["no pregunta si coincide con lo contado en todos los sitios", { available: 87 }],
+  ["no pregunta a quien no puede hacer recuentos", { available: 60, canManage: false }],
+] as const) {
+  test(title, async ({ page }) => {
+    await openInventory(page, true, [], mock);
+    await countJarrete(page);
+    await expect(page.getByRole("button", { name: /Jarrete de cordero/ })).toContainText("Ana 47 raciones");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
