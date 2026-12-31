@@ -10,6 +10,12 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2026-12-31: Corregir el contador de platos desde el inventario
+
+- Al apuntar un plato elaborado, si lo contado (en este almacén y en los demás estos días) no coincide con su contador, se pregunta si se quiere corregir. La cifra se puede cambiar antes de confirmar y queda en el historial como Recuento. Sin migración.
+
+---
+
 ## 2026-12-30: Los platos hechos salen en el inventario de su congelador
 
 - El contador de platos de una receta tiene **Se guarda en**. El plato hecho sale en el recuento de ese almacén, en Platos elaborados, con lo que marca su contador, aunque sea 0.

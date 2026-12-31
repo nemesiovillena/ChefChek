@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { InventoryRecipeLine } from '@/hooks/use-inventory';
 import { formatEuro, formatQuantity } from '@/lib/utils';
 import { recipeEntryText } from '@/lib/inventory-count-units';
+import { InventoryCounterFixDialog, type CounterMismatch } from './inventory-counter-fix-dialog';
 import { InventoryRecipeDialog, type CountableRecipe } from './inventory-recipe-dialog';
 import { InventoryRecipePicker } from './inventory-recipe-picker';
 
@@ -28,6 +29,7 @@ interface Props {
 export function InventoryRecipesSection({ inventoryId, warehouseName, lines, open }: Props) {
   const [picking, setPicking] = useState(false);
   const [counting, setCounting] = useState<CountableRecipe | null>(null);
+  const [mismatch, setMismatch] = useState<CounterMismatch | null>(null);
   const done = lines.filter((l) => l.counted !== null).length;
 
   return (
@@ -78,8 +80,10 @@ export function InventoryRecipesSection({ inventoryId, warehouseName, lines, ope
           // Se busca en los datos de ahora: tras borrar un recuento, se actualiza.
           entries={lines.find((l) => l.recipeId === counting.recipeId)?.entries ?? []}
           onClose={() => setCounting(null)}
+          onCounterMismatch={setMismatch}
         />
       )}
+      {mismatch && <InventoryCounterFixDialog mismatch={mismatch} onClose={() => setMismatch(null)} />}
     </section>
   );
 }

@@ -20,8 +20,11 @@ import {
   type InventoryRecipeEntry,
   type InventoryRecipeLine,
 } from '@/hooks/use-inventory';
+import { useFetchPortionOverview } from '@/hooks/use-raciones';
+import { useSectionAccess } from '@/features/modules/hooks/use-section-access';
 import { formatEuro, formatQuantity } from '@/lib/utils';
 import { parseQty, portionsText, recipeEntryText } from '@/lib/inventory-count-units';
+import type { CounterMismatch } from './inventory-counter-fix-dialog';
 
 export type CountableRecipe = Pick<InventoryRecipeLine, 'recipeId' | 'recipeName' | 'portionGrams' | 'unitCost'>;
 
@@ -34,17 +37,22 @@ interface Props {
   recipe: CountableRecipe;
   entries: InventoryRecipeEntry[];
   onClose: () => void;
+  /** Recién apuntado, el total contado no es lo que marca el contador de platos. */
+  onCounterMismatch: (mismatch: CounterMismatch) => void;
 }
 
 /**
  * Contar un plato elaborado por raciones o por kilos. Se enseña qué es una
  * ración (gramos y coste) para no apuntar piezas sueltas como raciones.
  */
-export function InventoryRecipeDialog({ inventoryId, warehouseName, recipe, entries, onClose }: Props) {
+export function InventoryRecipeDialog({ inventoryId, warehouseName, recipe, entries, onClose, onCounterMismatch }: Props) {
   const { addEntry, deleteEntry } = useInventoryRecipeEntries(inventoryId);
   const { candidates } = useInventoryRecipeCandidates(inventoryId);
   const confirm = useConfirm();
   const addNotification = useNotification();
+  const fetchCounters = useFetchPortionOverview();
+  const { canSee } = useSectionAccess();
+  const [saving, setSaving] = useState(false);
   const [portionsRaw, setPortionsRaw] = useState('');
   const [kilosRaw, setKilosRaw] = useState('');
 
@@ -64,21 +72,47 @@ export function InventoryRecipeDialog({ inventoryId, warehouseName, recipe, entr
     Math.round(((known?.counterPortions ?? 0) - already - elsewhere.reduce((s, e) => s + e.quantity, 0)) * 100) / 100,
   );
 
+  /**
+   * Se compara justo al apuntar: más tarde, las ventas ya habrían bajado el
+   * contador y saldría una diferencia que no lo es.
+   */
+  const findMismatch = async (): Promise<CounterMismatch | null> => {
+    if (!canSee('raciones.manage') || known?.counterPortions === null) return null;
+    // Lo contado ya está guardado: si esto falla, solo se deja de preguntar.
+    const overview = await fetchCounters().catch(() => null);
+    const counter = overview?.counters?.find((c) => c.active && c.recipeId === recipe.recipeId);
+    if (!counter) return null;
+    const counted = [{ warehouse: warehouseName, quantity: already + total }, ...elsewhere];
+    const difference = Math.abs(counted.reduce((sum, c) => sum + c.quantity, 0) - counter.available);
+    // Pesando nunca sale un número redondo de raciones.
+    const weighed = !!kilos || entries.some((e) => e.kilos);
+    if (difference < (weighed ? 0.5 : 0.01)) return null;
+    return { counter, counted, hasOlderCounts: entries.length > 0 || elsewhere.length > 0 };
+  };
+
   const submit = async () => {
-    if (invalid || empty || addEntry.isPending) return;
+    if (invalid || empty || saving) return;
+    setSaving(true);
     try {
       await addEntry.mutateAsync({
         recipeId: recipe.recipeId,
         portions: portions ?? undefined,
         kilos: kilos ?? undefined,
       });
+      const mismatch = await findMismatch();
+      onClose();
+      if (mismatch) {
+        // Sin aviso: en el móvil taparía los botones, y la pregunta ya lo dice.
+        onCounterMismatch(mismatch);
+        return;
+      }
       addNotification({
         type: 'success',
         title: 'Recuento apuntado',
         message: `${recipe.recipeName}: ${portionsText(total)}, ${formatEuro(total * recipe.unitCost)}.`,
       });
-      onClose();
     } catch (err) {
+      setSaving(false);
       addNotification({ type: 'error', title: 'No se apuntó el recuento', message: resolveErrorMessage(err, '') });
     }
   };
@@ -214,11 +248,11 @@ export function InventoryRecipeDialog({ inventoryId, warehouseName, recipe, entr
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={addEntry.isPending}>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cerrar
           </Button>
-          <Button onClick={submit} disabled={invalid || empty || addEntry.isPending}>
-            {addEntry.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button onClick={submit} disabled={invalid || empty || saving}>
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apuntar recuento
           </Button>
         </DialogFooter>
