@@ -101,7 +101,8 @@ export const COCINA_GUIDES: HelpGuide[] = [
         items: [
           'Con **Se guarda en** elegido, el plato hecho sale en el inventario de ese almacén, en **Platos elaborados**, con lo que marca el contador. Sale aunque marque 0.',
           'Los contadores de artículos no tienen ese campo: su sitio se elige en **Dónde se guarda**, en Almacenes.',
-          'Al hacer inventario puedes usar la cifra del contador, pero son cuentas aparte: el inventario no cambia el contador, ni el contador el stock.',
+          'Al hacer inventario puedes usar la cifra del contador, pero son cuentas aparte: el contador no cambia el stock, y el inventario solo cambia el contador si tú lo confirmas.',
+          'Eso pasa con los platos elaborados: si lo que apuntas no coincide con el contador, ChefChek pregunta **¿Corregir el contador de platos?** En el historial queda como «Recuento», con el nombre del almacén.',
         ],
       },
       {
