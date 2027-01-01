@@ -10,6 +10,12 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2027-01-02: La fecha de Hojas de hoy sigue a la jornada
+
+- De 0:00 a 3:00, Hojas de hoy mostraba en la cabecera la fecha del día nuevo, aunque las hojas y las marcas seguían siendo del día anterior. Ahora la fecha es la de esas hojas. La hora de corte no cambia. Sin migración.
+
+---
+
 ## 2027-01-01: Horas de más y de menos por semanas
 
 - Registro de jornada e Informes de jornada comparan cada semana, de lunes a domingo, con las horas pactadas. El saldo del mes suma esas semanas y descuenta las que no llegan. En una semana partida entre dos meses, cada día cuenta en el suyo y las horas pactadas se reparten según los turnos del planificador.

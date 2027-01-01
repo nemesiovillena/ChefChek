@@ -19,7 +19,7 @@ Puedes editar cualquier plantilla después (el Plan no es evidencia, es la teor�
 
 ## 3. Rellenar "Hoy" (la práctica — esto SÍ es evidencia)
 
-Ve a **Calidad → SICTED → Hojas de hoy**. Cada mañana aparecen las hojas del día (se generan solas). Entra en cada una:
+Ve a **Calidad → SICTED → Hojas de hoy**. Las hojas del día se generan solas a las 3:00. Hasta esa hora siguen saliendo la fecha y las hojas del día anterior, para que quien termina después de medianoche las marque en su día; las diarias que queden sin completar pasan a atrasadas. Entra en cada una:
 
 1. Elige **quién eres** en el selector "Quién" arriba de la hoja (la cuenta de sesión puede ser compartida, pero cada marca debe llevar la persona real que la hizo).
 2. Marca cada ítem como **Hecho** o **No realizado**. Si algo no se pudo hacer, se te pedirá un motivo — anótalo, es justo lo que el auditor quiere ver (que hay trazabilidad de las incidencias, no que todo salga perfecto siempre).
