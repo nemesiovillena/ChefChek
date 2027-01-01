@@ -12,7 +12,7 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ## 2027-01-01: Horas de más y de menos por semanas
 
-- Registro de jornada e Informes de jornada comparan cada semana, de lunes a domingo, con las horas pactadas. El saldo del mes suma esas semanas y descuenta las que no llegan. Una semana partida cuenta en el mes en que termina.
+- Registro de jornada e Informes de jornada comparan cada semana, de lunes a domingo, con las horas pactadas. El saldo del mes suma esas semanas y descuenta las que no llegan. En una semana partida entre dos meses, cada día cuenta en el suyo y las horas pactadas se reparten según los turnos del planificador.
 - Antes se repartían las horas semanales entre los días naturales del mes, y el resultado no coincidía con la cuenta por semanas.
 - El PDF lista las semanas y el Excel lleva una hoja **Semanas**. Las hojas de horas ya aprobadas no cambian. Sin migración.
 

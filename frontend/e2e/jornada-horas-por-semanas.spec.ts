@@ -6,18 +6,18 @@ const ADMIN = { id: "a1", email: "admin@test.com", name: "Gerencia", role: "ADMI
 const TOTALS = {
   workedMinutes: 10910,
   breakMinutes: 0,
-  expectedMinutes: 9600,
-  overtimeMinutes: 558,
+  expectedMinutes: 10260,
+  overtimeMinutes: 650,
   daysWorked: 22,
   incidenceCount: 0,
   absenceDays: 0,
 };
-const week = (from: string, to: string, workedMinutes: number) => ({
+const week = (from: string, to: string, workedMinutes: number, expectedMinutes = 2400) => ({
   from,
   to,
   workedMinutes,
-  expectedMinutes: 2400,
-  balanceMinutes: workedMinutes - 2400,
+  expectedMinutes,
+  balanceMinutes: workedMinutes - expectedMinutes,
 });
 const MONTH = {
   year: 2026,
@@ -27,10 +27,11 @@ const MONTH = {
   days: [],
   absences: [],
   weeks: [
-    week("2026-11-30", "2026-12-06", 2466),
+    week("2026-12-01", "2026-12-06", 2466),
     week("2026-12-07", "2026-12-13", 2971),
     week("2026-12-14", "2026-12-20", 2349),
     week("2026-12-21", "2026-12-27", 2372),
+    week("2026-12-28", "2026-12-31", 752, 660),
   ],
   totals: TOTALS,
   pendingAdjustments: 0,
@@ -78,9 +79,9 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await openWorkdays(page, "tab=equipo&empleado=e1");
 
-    await expect(page.getByText("9 h 18 min de más")).toBeVisible();
+    await expect(page.getByText("10 h 50 min de más")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Por semanas" })).toBeVisible();
-    for (const balance of ["1 h 06 min de más", "9 h 31 min de más", "51 min de menos", "28 min de menos"]) {
+    for (const balance of ["1 h 06 min de más", "9 h 31 min de más", "51 min de menos", "28 min de menos", "1 h 32 min de más"]) {
       await expect(page.getByText(balance, { exact: true })).toBeVisible();
     }
     const overflow = await page.evaluate(
@@ -92,5 +93,5 @@ for (const viewport of [
 
 test("las hojas de horas enseñan el saldo del mes de cada persona", async ({ page }) => {
   await openWorkdays(page, "tab=hojas");
-  await expect(page.getByText(/181 h 50 min en 22 días · 9 h 18 min de más/)).toBeVisible();
+  await expect(page.getByText(/181 h 50 min en 22 días · 10 h 50 min de más/)).toBeVisible();
 });

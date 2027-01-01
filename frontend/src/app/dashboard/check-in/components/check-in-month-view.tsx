@@ -312,7 +312,7 @@ export function CheckInMonthView({
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Stat label="Trabajado" value={formatMinutes(totals.workedMinutes)} />
           <Stat
-            label="Pactado en sus semanas"
+            label="Horas pactadas"
             value={totals.expectedMinutes === null ? 'Sin pactar' : formatMinutes(totals.expectedMinutes)}
           />
           <Stat
@@ -337,8 +337,9 @@ export function CheckInMonthView({
         </div>
         <p className="text-sm text-[var(--on-surface-variant)]">
           Cada semana, de lunes a domingo, se compara con las horas pactadas, y lo que falta en una se descuenta de lo que
-          sobra en otra. Una semana partida entre dos meses cuenta en el mes en que termina. El cómputo definitivo de
-          horas extraordinarias depende del convenio.
+          sobra en otra. En una semana partida entre dos meses, cada día cuenta en el suyo y las horas pactadas se
+          reparten según los turnos del planificador. El cómputo definitivo de horas extraordinarias depende del
+          convenio.
         </p>
         <WeekList weeks={state.weeks} />
         {totals.absenceDays > 0 && (
