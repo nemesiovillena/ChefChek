@@ -90,6 +90,8 @@ export default function SictedHoyPage() {
     );
   }
 
+  // Fecha de la jornada, que cambia a las 03:00: de madrugada las hojas siguen siendo las de la víspera.
+  const workday = todayStatus ? new Date(`${todayStatus.day}T12:00:00`) : new Date();
   const hasOwnAreas = (myAreas ?? []).length > 0;
   const filterByArea = hasOwnAreas && !showAllAreas;
   const visibleRuns = (runs ?? []).filter(makeAreaFilter(showAllAreas ? [] : myAreas));
@@ -117,7 +119,7 @@ export default function SictedHoyPage() {
       </button>
       <h1 className="font-headline-lg text-headline-lg text-primary mb-1">Hojas</h1>
       <p className="mb-1 text-sm font-medium first-letter:uppercase text-[var(--on-surface)]">
-        {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        {workday.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
 
       {hasOwnAreas && (

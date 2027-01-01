@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test.use({ timezoneId: "Europe/Madrid" });
+
 /**
  * «Hoy abrimos» en las hojas de hoy de SICTED, con el backend simulado: un
  * día de cierre explica por qué no hay hojas y deja abrirlo. Desde la cuenta
@@ -154,4 +156,15 @@ test("con una cuenta personal abre directamente con su nombre", async ({
   await expect(page.getByText("Abierto hoy por Ana")).toBeVisible();
   await expect(page.getByText("¿Quién abre hoy?")).toBeHidden();
   expect(state.openRequests).toEqual([{}]);
+});
+
+test("pasada la medianoche la cabecera mantiene la fecha de la jornada", async ({
+  page,
+}) => {
+  // 00:30 del 9 de diciembre en Madrid: la jornada sigue siendo la del 8.
+  await page.clock.setFixedTime(new Date("2026-12-08T23:30:00.000Z"));
+  await openTodaySheets(page, PERSONAL, { openedBy: "Ana", openRequests: [] });
+
+  await expect(page.getByText(/martes, 8 de diciembre de 2026/i)).toBeVisible();
+  await expect(page.getByText("08/12/2026")).toBeVisible();
 });
