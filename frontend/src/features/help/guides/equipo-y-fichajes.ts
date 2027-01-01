@@ -105,7 +105,8 @@ export const EQUIPO_GUIDES: HelpGuide[] = [
         items: [
           'En **Registro de jornada**, cada semana de lunes a domingo se compara con las horas semanales de la ficha de la persona.',
           'El **Saldo del mes** suma esas semanas: lo que falta en una se descuenta de lo que sobra en otra.',
-          'Una semana partida entre dos meses cuenta entera en el mes en que termina. La semana en curso no cuenta hasta que acaba.',
+          'En una semana partida entre dos meses, cada día cuenta en el suyo. Las horas pactadas se reparten según los turnos del planificador o, si no hay turnos, por días.',
+          'La semana en curso no cuenta hasta que acaba.',
           'Las ausencias aprobadas bajan las horas pactadas de su semana. Una semana sin ninguna hora trabajada no resta.',
         ],
       },
