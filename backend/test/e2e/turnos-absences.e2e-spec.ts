@@ -524,7 +524,7 @@ describe("E2E - Turnos: ausencias, vacaciones y festivos", () => {
     expect(all.map((t: any) => t.name)).toContain("Formación");
   });
 
-  it("las ausencias aprobadas salen en el registro de jornada y descuentan la jornada pactada", async () => {
+  it("las ausencias aprobadas salen en el registro de jornada y no dejan horas de menos", async () => {
     // Sigue el cómputo en días laborables. Del lunes 2 al domingo 8 de marzo
     // de 2026: cuentan 5 días; sábado y domingo no.
     await prisma.employee.update({
@@ -552,10 +552,12 @@ describe("E2E - Turnos: ausencias, vacaciones y festivos", () => {
       "2026-03-06",
     ]);
     expect(own.absences[0]).toMatchObject({ typeName: "Vacaciones" });
-    // 40 h × 31/7 días del mes, menos 5 días laborables (40 h / 5 cada uno).
+    // Sin horas trabajadas en el mes no hay semanas que comparar ni que restar.
+    expect(own.weeks).toEqual([]);
     expect(own.totals).toMatchObject({
       absenceDays: 5,
-      expectedMinutes: Math.round((40 * 60 * 31) / 7 - 40 * 60),
+      expectedMinutes: 0,
+      overtimeMinutes: 0,
     });
 
     // Una solicitud pendiente todavía no cuenta.

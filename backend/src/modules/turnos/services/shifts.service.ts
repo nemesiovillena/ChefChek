@@ -476,7 +476,8 @@ export class ShiftsService {
     const overtime = new Map<string, Map<number, number>>();
     for (const sheet of timesheets) {
       const months = overtime.get(sheet.employeeId) ?? new Map();
-      months.set(sheet.month, sheet.overtimeMinutes);
+      // Un mes con horas de menos no rebaja las extra de los demás.
+      months.set(sheet.month, Math.max(0, sheet.overtimeMinutes));
       overtime.set(sheet.employeeId, months);
     }
     return evaluateScheduleRules({

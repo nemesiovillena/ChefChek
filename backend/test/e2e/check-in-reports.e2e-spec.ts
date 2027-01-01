@@ -266,6 +266,7 @@ describe("E2E - Check-In informes e inspección", () => {
     expect(workbook.worksheets.map((w) => w.name)).toEqual([
       "Registro diario",
       "Resumen",
+      "Semanas",
       "Correcciones",
     ]);
     expect(workbook.getWorksheet("Registro diario")!.rowCount).toBe(4);

@@ -87,6 +87,7 @@ export class TimesheetsService {
       timezone: monthData.timezone,
       days: monthData.days,
       absences: monthData.absences,
+      weeks: monthData.weeks,
       totals: monthData.totals,
       pendingAdjustments: pending.filter((a) => a.decision === null).length,
       approved: approved ? summarize(approved) : null,
@@ -147,9 +148,10 @@ export class TimesheetsService {
           ...totals,
           expectedMinutes,
           overtimeMinutes,
-          // Foto fija: jornadas y días de ausencia tal como se aprobaron.
+          // Foto fija: jornadas, semanas y días de ausencia tal como se aprobaron.
           detail: {
             days: state.days,
+            weeks: state.weeks,
             absences: state.absences,
           } as unknown as Prisma.InputJsonValue,
           reopenReason: previous ? reopenReason?.trim() : null,

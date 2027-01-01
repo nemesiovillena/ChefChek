@@ -101,10 +101,19 @@ export const EQUIPO_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Horas de más y de menos',
+        items: [
+          'En **Registro de jornada**, cada semana de lunes a domingo se compara con las horas semanales de la ficha de la persona.',
+          'El **Saldo del mes** suma esas semanas: lo que falta en una se descuenta de lo que sobra en otra.',
+          'Una semana partida entre dos meses cuenta entera en el mes en que termina. La semana en curso no cuenta hasta que acaba.',
+          'Las ausencias aprobadas bajan las horas pactadas de su semana. Una semana sin ninguna hora trabajada no resta.',
+        ],
+      },
+      {
         title: 'Para gerencia',
         items: [
           'En **Fichar** están las incidencias: quién no ha fichado, quién llega tarde y qué falta por corregir o aprobar.',
-          '**Informes de jornada** saca los registros para la gestoría o la Inspección de Trabajo.',
+          '**Informes de jornada** saca los registros para la gestoría o la Inspección de Trabajo, con las horas de más o de menos de cada semana y del mes en el PDF y el Excel.',
           'En **Ajustes de fichaje** se eligen el convenio, los centros y las pausas. Hasta validar los textos legales, nadie puede fichar.',
           'Publica los turnos cada semana. Sin turno, ChefChek no sabe si alguien ha olvidado fichar la entrada.',
         ],
