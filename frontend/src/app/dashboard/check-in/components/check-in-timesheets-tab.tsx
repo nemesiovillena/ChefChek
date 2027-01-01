@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useNotification } from '@/components/notification-system';
 import { useConfirm } from '@/contexts/confirm.context';
 import { useApproveTimesheet, useTimesheets } from '@/hooks/use-check-in';
-import { MONTH_NAMES, formatMinutes } from '@/lib/check-in-punch';
+import { MONTH_NAMES, formatBalance, formatMinutes } from '@/lib/check-in-punch';
 import type { TimesheetRow } from '@/lib/check-in-types';
 import { cardCls, errorMessage, inputCls, primaryBtnCls, secondaryBtnCls } from './check-in-form-styles';
 import type { YearMonth } from './check-in-month-picker';
@@ -51,7 +51,7 @@ function Row({ row, period, onOpen }: { row: TimesheetRow; period: YearMonth; on
             {row.totals.daysWorked === 1 ? '' : 's'} ·{' '}
             {row.totals.overtimeMinutes === null
               ? 'horas sin pactar'
-              : `exceso estimado ${formatMinutes(row.totals.overtimeMinutes)}`}
+              : formatBalance(row.totals.overtimeMinutes).toLowerCase()}
           </span>
         </button>
 

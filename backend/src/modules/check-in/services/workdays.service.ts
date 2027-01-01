@@ -17,6 +17,7 @@ import {
   Workday,
   calculateWorkdays,
 } from "./workday-calculator";
+import { WeekBalance, weeklyBalances, weeksEndingIn } from "./weekly-balance";
 import {
   absenceDates,
   parseDate,
@@ -55,10 +56,11 @@ export interface MonthTotals {
   workedMinutes: number;
   breakMinutes: number;
   /**
-   * Jornada pactada del periodo: horas semanales × días del periodo / 7,
-   * menos los días de ausencia aprobada. Null = horas sin pactar.
+   * Horas pactadas de las semanas que terminan en el periodo.
+   * Null = horas sin pactar.
    */
   expectedMinutes: number | null;
+  /** Saldo de esas semanas: negativo si faltaron horas. */
   overtimeMinutes: number | null;
   daysWorked: number;
   /** Días con incidencia (sin salida, secuencia) o con la jornada aún abierta. */
@@ -224,6 +226,9 @@ export class WorkdaysService {
         id: employee.id,
         name: fullName(employee),
         weeklyHours: employee.weeklyHours,
+        hiredOn: employee.hireDate?.toISOString().slice(0, 10) ?? null,
+        terminatedOn:
+          employee.terminationDate?.toISOString().slice(0, 10) ?? null,
       },
       timezone,
       days,
@@ -305,8 +310,8 @@ export class WorkdaysService {
   }
 
   /**
-   * Jornadas y totales entre dos fechas locales (ambas incluidas). La
-   * jornada pactada se prorratea por los días naturales del periodo.
+   * Jornadas y totales entre dos fechas locales (ambas incluidas), con el
+   * saldo de cada semana que termina en ellas.
    */
   async getPeriod(
     tenantId: string,
@@ -316,19 +321,42 @@ export class WorkdaysService {
     now: Date = new Date(),
   ) {
     const result = await this.getWorkdays(tenantId, employeeId, from, to, now);
-    const periodDays =
-      Math.round(
-        (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-          DAY_MS,
-      ) + 1;
+    const today = localDay(now, result.timezone);
+    // La primera semana puede empezar antes del periodo: se leen esos días aparte.
+    const firstMonday = weeksEndingIn(from, to, today)[0]?.from;
+    const previous =
+      firstMonday && firstMonday < from
+        ? await this.getWorkdays(
+            tenantId,
+            employeeId,
+            firstMonday,
+            new Date(Date.parse(`${from}T00:00:00Z`) - DAY_MS)
+              .toISOString()
+              .slice(0, 10),
+            now,
+          )
+        : null;
+    const weeks = weeklyBalances(
+      [...(previous?.days ?? []), ...result.days],
+      [...(previous?.absences ?? []), ...result.absences],
+      {
+        from,
+        to,
+        today,
+        weeklyHours: result.employee.weeklyHours,
+        vacationDayType: result.vacationDayType,
+        hiredOn: result.employee.hiredOn,
+        terminatedOn: result.employee.terminatedOn,
+      },
+    );
     return {
       ...result,
+      weeks,
       totals: monthTotals(
         result.days,
         result.employee.weeklyHours,
-        periodDays,
+        weeks,
         result.absences,
-        result.vacationDayType,
       ),
     };
   }
@@ -344,44 +372,29 @@ function localDay(instant: Date, timezone: string): string {
 }
 
 /**
- * Totales del mes; sin horas pactadas no hay jornada esperada ni exceso.
- * Cada día de ausencia aprobada descuenta su parte de la jornada pactada:
- * 1/7 de la semana si se cuentan días naturales, 1/5 si son laborables.
+ * Totales del periodo. Las horas de más salen de sumar el saldo de sus
+ * semanas; sin horas pactadas no hay nada que comparar.
  */
 export function monthTotals(
   days: Workday[],
   weeklyHours: number | null,
-  daysInMonth: number,
+  weeks: WeekBalance[],
   absences: WorkdayAbsence[] = [],
-  dayType: VacationDayType = VacationDayType.NATURAL,
 ): MonthTotals {
-  const workedMinutes = days.reduce((sum, d) => sum + d.workedMinutes, 0);
-  const absenceDays = absences.reduce(
-    (sum, a) => sum + (a.halfDay ? 0.5 : 1),
-    0,
-  );
-  const daysPerWeek = dayType === VacationDayType.WORKING ? 5 : 7;
-  const expectedMinutes =
-    weeklyHours === null
-      ? null
-      : Math.max(
-          0,
-          Math.round(
-            (weeklyHours * 60 * daysInMonth) / 7 -
-              (weeklyHours * 60 * absenceDays) / daysPerWeek,
-          ),
-        );
   return {
-    workedMinutes,
+    workedMinutes: days.reduce((sum, d) => sum + d.workedMinutes, 0),
     breakMinutes: days.reduce((sum, d) => sum + d.breakMinutes, 0),
-    expectedMinutes,
-    overtimeMinutes:
-      expectedMinutes === null
+    expectedMinutes:
+      weeklyHours === null
         ? null
-        : Math.max(0, workedMinutes - expectedMinutes),
+        : weeks.reduce((sum, w) => sum + (w.expectedMinutes ?? 0), 0),
+    overtimeMinutes:
+      weeklyHours === null
+        ? null
+        : weeks.reduce((sum, w) => sum + (w.balanceMinutes ?? 0), 0),
     daysWorked: days.filter((d) => d.workedMinutes > 0).length,
     incidenceCount: days.filter((d) => d.incidences.length > 0 || d.open)
       .length,
-    absenceDays,
+    absenceDays: absences.reduce((sum, a) => sum + (a.halfDay ? 0.5 : 1), 0),
   };
 }
