@@ -94,6 +94,13 @@ export const SEGURIDAD_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: 'Si terminas después de medianoche',
+        items: [
+          'El día de las hojas acaba a las **3:00**. Hasta esa hora, **Hojas de hoy** sigue mostrando la fecha y las hojas del día anterior, y lo que marques cuenta para ese día.',
+          'A las 3:00 salen las hojas del día nuevo. Las diarias que queden sin completar pasan a **Atrasadas**.',
+        ],
+      },
+      {
         title: 'Ten en cuenta',
         items: [
           'Lo registrado no se puede borrar ni cambiar. Un error se corrige con una anotación nueva.',
