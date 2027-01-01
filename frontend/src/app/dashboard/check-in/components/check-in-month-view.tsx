@@ -8,11 +8,12 @@ import {
   INCIDENCE_LABELS,
   MONTH_NAMES,
   PUNCH_LABELS,
+  formatBalance,
   formatDay,
   formatMinutes,
   formatTimeIn,
 } from '@/lib/check-in-punch';
-import type { MonthState, Workday, WorkdayAbsence } from '@/lib/check-in-types';
+import type { MonthState, WeekBalance, Workday, WorkdayAbsence } from '@/lib/check-in-types';
 import { CheckInAdjustmentForm } from './check-in-adjustment-form';
 import { cardCls, errorMessage, primaryBtnCls } from './check-in-form-styles';
 
@@ -24,6 +25,40 @@ function Stat({ label, value, alert }: { label: string; value: string; alert?: b
     <div>
       <p className="text-sm text-[var(--on-surface-variant)]">{label}</p>
       <p className={`text-xl font-semibold ${alert ? 'text-[var(--error)]' : ''}`}>{value}</p>
+    </div>
+  );
+}
+
+/** Horas de más o de menos de cada semana terminada. */
+function WeekList({ weeks }: { weeks: WeekBalance[] }) {
+  if (weeks.length === 0) {
+    return (
+      <p className="text-sm text-[var(--on-surface-variant)]">
+        Aún no ha terminado ninguna semana con horas trabajadas de este mes.
+      </p>
+    );
+  }
+  return (
+    <div>
+      <h3 className="text-sm font-semibold">Por semanas</h3>
+      <ul className="divide-y divide-[var(--outline-variant)]">
+        {weeks.map((week) => (
+          <li key={week.from} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-sm">
+            <span>
+              {formatDay(week.from)} a {formatDay(week.to)}
+            </span>
+            <span className="text-[var(--on-surface-variant)]">
+              {formatMinutes(week.workedMinutes)}
+              {week.expectedMinutes !== null && ` de ${formatMinutes(week.expectedMinutes)}`}
+              {week.balanceMinutes !== null && (
+                <strong className="ml-3 font-semibold text-[var(--on-surface)]">
+                  {formatBalance(week.balanceMinutes)}
+                </strong>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -277,12 +312,12 @@ export function CheckInMonthView({
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Stat label="Trabajado" value={formatMinutes(totals.workedMinutes)} />
           <Stat
-            label="Jornada pactada del mes"
+            label="Pactado en sus semanas"
             value={totals.expectedMinutes === null ? 'Sin pactar' : formatMinutes(totals.expectedMinutes)}
           />
           <Stat
-            label="Exceso (estimado)"
-            value={totals.overtimeMinutes === null ? '—' : formatMinutes(totals.overtimeMinutes)}
+            label="Saldo del mes"
+            value={totals.overtimeMinutes === null ? 'Sin pactar' : formatBalance(totals.overtimeMinutes)}
           />
           {totals.incidenceCount > 0 ? (
             <button
@@ -301,13 +336,15 @@ export function CheckInMonthView({
           )}
         </div>
         <p className="text-sm text-[var(--on-surface-variant)]">
-          El exceso compara lo trabajado con las horas semanales pactadas repartidas en el mes. El cómputo definitivo de
+          Cada semana, de lunes a domingo, se compara con las horas pactadas, y lo que falta en una se descuenta de lo que
+          sobra en otra. Una semana partida entre dos meses cuenta en el mes en que termina. El cómputo definitivo de
           horas extraordinarias depende del convenio.
         </p>
+        <WeekList weeks={state.weeks} />
         {totals.absenceDays > 0 && (
           <p className="text-sm text-[var(--on-surface-variant)]">
             {String(totals.absenceDays).replace('.', ',')} día{totals.absenceDays === 1 ? '' : 's'} de ausencia
-            aprobada (vacaciones, bajas o permisos): la jornada pactada del mes ya los descuenta.
+            aprobada (vacaciones, bajas o permisos): lo pactado de cada semana ya los descuenta.
           </p>
         )}
         <SheetStatus state={state} mode={mode} />

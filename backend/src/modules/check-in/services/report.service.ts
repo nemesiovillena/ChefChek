@@ -10,6 +10,7 @@ import {
   WorkdaysService,
   fullName,
 } from "./workdays.service";
+import { WeekBalance } from "./weekly-balance";
 import { currentPositionTitles } from "../../users/current-position-titles";
 
 const MONTHS = [
@@ -72,6 +73,8 @@ export interface WorkdayReport {
   days: Awaited<ReturnType<WorkdaysService["getMonth"]>>["days"];
   /** Días con ausencia aprobada (vacaciones, bajas, permisos). */
   absences: WorkdayAbsence[];
+  /** Semanas que terminan en el periodo, con sus horas de más o de menos. */
+  weeks: WeekBalance[];
   totals: MonthTotals;
   /** Correcciones que afectan a fichajes del periodo, con su decisión. */
   corrections: AdjustmentWithDecision[];
@@ -181,6 +184,7 @@ export class ReportService {
       timezone: periodData.timezone,
       days: periodData.days,
       absences: periodData.absences,
+      weeks: periodData.weeks,
       totals: periodData.totals,
       corrections,
       approval: sheet

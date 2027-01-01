@@ -90,7 +90,8 @@ function DownloadCard() {
         <h3 className="text-lg font-semibold">Registro de jornada</h3>
         <p className="text-sm text-[var(--on-surface-variant)]">
           El documento que pide la Inspección de Trabajo: jornadas de cada día con sus horas de entrada y salida, las
-          correcciones con su motivo y los totales del mes o de las fechas que elijas. El PDF trae espacio para firmas.
+          correcciones con su motivo, los totales del mes o de las fechas que elijas y las horas de más o de menos de
+          cada semana. El PDF trae espacio para firmas.
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

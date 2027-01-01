@@ -10,6 +10,14 @@ SaaS multi-tenant modular para gestión de cocinas profesionales con API-first a
 
 ---
 
+## 2027-01-01: Horas de más y de menos por semanas
+
+- Registro de jornada e Informes de jornada comparan cada semana, de lunes a domingo, con las horas pactadas. El saldo del mes suma esas semanas y descuenta las que no llegan. Una semana partida cuenta en el mes en que termina.
+- Antes se repartían las horas semanales entre los días naturales del mes, y el resultado no coincidía con la cuenta por semanas.
+- El PDF lista las semanas y el Excel lleva una hoja **Semanas**. Las hojas de horas ya aprobadas no cambian. Sin migración.
+
+---
+
 ## 2026-12-31: Corregir el contador de platos desde el inventario
 
 - Al apuntar un plato elaborado, si lo contado (en este almacén y en los demás estos días) no coincide con su contador, se pregunta si se quiere corregir. La cifra se puede cambiar antes de confirmar y queda en el historial como Recuento. Sin migración.

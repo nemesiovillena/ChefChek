@@ -316,11 +316,22 @@ export interface MonthTotals {
   breakMinutes: number;
   /** Null cuando la persona no tiene horas pactadas. */
   expectedMinutes: number | null;
+  /** Saldo de las semanas que terminan en el mes: negativo si faltaron horas. */
   overtimeMinutes: number | null;
   daysWorked: number;
   incidenceCount: number;
   /** Días de ausencia aprobada; media jornada cuenta 0,5. */
   absenceDays: number;
+}
+
+/** Una semana de lunes a domingo comparada con las horas pactadas. */
+export interface WeekBalance {
+  from: string;
+  to: string;
+  workedMinutes: number;
+  /** Null cuando la persona no tiene horas pactadas. */
+  expectedMinutes: number | null;
+  balanceMinutes: number | null;
 }
 
 /** Día cubierto por una ausencia aprobada (vacaciones, baja, permiso…). */
@@ -362,6 +373,8 @@ export interface MonthState {
   timezone: string;
   days: Workday[];
   absences: WorkdayAbsence[];
+  /** Semanas ya terminadas cuyo domingo cae en el mes. */
+  weeks: WeekBalance[];
   totals: MonthTotals;
   pendingAdjustments: number;
   approved: ApprovedTimesheet | null;

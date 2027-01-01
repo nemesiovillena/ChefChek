@@ -94,6 +94,12 @@ export function formatMinutes(total: number): string {
   return minutes === 0 ? `${hours} h` : `${hours} h ${String(minutes).padStart(2, '0')} min`;
 }
 
+/** 558 -> "9 h 18 min de más", -51 -> "51 min de menos". */
+export function formatBalance(minutes: number): string {
+  if (minutes === 0) return 'Justo lo pactado';
+  return `${formatMinutes(Math.abs(minutes))} ${minutes > 0 ? 'de más' : 'de menos'}`;
+}
+
 /** Horas semanales pactadas de una ficha: null -> "Sin pactar". */
 export const formatWeeklyHours = (hours: number | null, unit = ' h') =>
   hours === null ? 'Sin pactar' : `${hours}${unit}`;

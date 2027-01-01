@@ -38,6 +38,7 @@ Todo está en el menú **Personal**. Para una inspección, ver [check-in-guia-in
 *Personal → Registro de jornada*.
 
 - Cada persona ve sus jornadas del mes. Si olvidó un fichaje, **solicita la corrección** con su motivo; un responsable la aprueba o rechaza.
+- **Saldo del mes**: cada semana, de lunes a domingo, se compara con las horas pactadas. Lo que falta en una semana se descuenta de lo que sobra en otra. Una semana partida entre dos meses cuenta entera en el mes en que termina, y la semana en curso no cuenta hasta que acaba.
 - Un fichaje nunca se modifica ni se borra: la corrección se añade aparte y todo queda en el informe.
 - **Hojas de horas**: gerencia aprueba el mes de cada persona y esta da su conformidad.
 - **Fichajes a revisar**: en *Fichar*, gerencia ve los que necesitan comprobación (enviados tarde, sin clave verificada, fuera de zona).

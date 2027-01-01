@@ -1,9 +1,6 @@
 import type { Workday } from "./workday-calculator";
-import { VacationDayType } from "@prisma/client";
+import type { WeekBalance } from "./weekly-balance";
 import { WorkdayAbsence, monthTotals } from "./workdays.service";
-
-const absence = (date: string, halfDay = false) =>
-  ({ date, halfDay }) as WorkdayAbsence;
 
 const day = (workedMinutes: number) =>
   ({
@@ -13,49 +10,45 @@ const day = (workedMinutes: number) =>
     open: false,
   }) as unknown as Workday;
 
+const week = (worked: number, expected: number | null): WeekBalance => ({
+  from: "",
+  to: "",
+  workedMinutes: worked,
+  expectedMinutes: expected,
+  balanceMinutes: expected === null ? null : worked - expected,
+});
+
 describe("monthTotals", () => {
-  it("calcula jornada pactada y exceso con horas pactadas", () => {
-    // 35 h/semana en un periodo de 28 días = 140 h.
-    const totals = monthTotals([day(150 * 60)], 35, 28);
-    expect(totals.expectedMinutes).toBe(140 * 60);
-    expect(totals.overtimeMinutes).toBe(10 * 60);
+  it("las semanas flojas descuentan de las que se pasan", () => {
+    const totals = monthTotals([day(10910)], 40, [
+      week(2466, 2400),
+      week(2971, 2400),
+      week(2349, 2400),
+      week(2372, 2400),
+    ]);
+    expect(totals.workedMinutes).toBe(10910);
+    expect(totals.expectedMinutes).toBe(9600);
+    // 1:06 + 9:31 - 0:51 - 0:28 = 9:18
+    expect(totals.overtimeMinutes).toBe(9 * 60 + 18);
   });
 
-  it("sin horas pactadas no inventa jornada ni exceso", () => {
-    const totals = monthTotals([day(150 * 60)], null, 28);
+  it("el saldo del mes puede ser negativo", () => {
+    const totals = monthTotals([day(2000)], 40, [week(2000, 2400)]);
+    expect(totals.overtimeMinutes).toBe(-400);
+  });
+
+  it("sin horas pactadas no inventa jornada ni saldo", () => {
+    const totals = monthTotals([day(150 * 60)], null, [week(150 * 60, null)]);
     expect(totals.workedMinutes).toBe(150 * 60);
     expect(totals.expectedMinutes).toBeNull();
     expect(totals.overtimeMinutes).toBeNull();
   });
 
-  it("cada día de ausencia descuenta 1/7 de la semana con días naturales", () => {
-    // 35 h × 28/7 = 140 h; 7 días naturales de vacaciones = 35 h menos.
-    const absences = Array.from({ length: 7 }, (_, i) =>
-      absence(`2026-02-0${i + 1}`),
-    );
-    const totals = monthTotals([day(100 * 60)], 35, 28, absences);
-    expect(totals.absenceDays).toBe(7);
-    expect(totals.expectedMinutes).toBe(105 * 60);
-    expect(totals.overtimeMinutes).toBe(0);
-  });
-
-  it("con días laborables, cada día descuenta 1/5 y media jornada la mitad", () => {
-    const totals = monthTotals(
-      [],
-      40,
-      28,
-      [absence("2026-02-02"), absence("2026-02-03", true)],
-      VacationDayType.WORKING,
-    );
-    expect(totals.absenceDays).toBe(1.5);
-    expect(totals.expectedMinutes).toBe(160 * 60 - 12 * 60);
-  });
-
-  it("la jornada pactada nunca baja de cero", () => {
-    const absences = Array.from({ length: 10 }, (_, i) =>
-      absence(`2026-02-${10 + i}`),
-    );
-    const totals = monthTotals([], 40, 7, absences, VacationDayType.WORKING);
-    expect(totals.expectedMinutes).toBe(0);
+  it("media jornada de ausencia cuenta medio día", () => {
+    const absences = [
+      { date: "2026-02-02", halfDay: false },
+      { date: "2026-02-03", halfDay: true },
+    ] as WorkdayAbsence[];
+    expect(monthTotals([], 40, [], absences).absenceDays).toBe(1.5);
   });
 });

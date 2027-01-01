@@ -42,6 +42,15 @@ const hhmm = (minutes: number | null) =>
     ? "Sin pactar"
     : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 
+/** 558 -> "+9:18", -51 -> "-0:51" */
+const signedHhmm = (minutes: number | null) => {
+  if (minutes === null) {
+    return "Sin pactar";
+  }
+  const sign = minutes > 0 ? "+" : minutes < 0 ? "-" : "";
+  return `${sign}${hhmm(Math.abs(minutes))}`;
+};
+
 type ReportDay = WorkdayReport["days"][number];
 type ReportAbsence = WorkdayReport["absences"][number];
 
@@ -164,8 +173,8 @@ export class ReportExportService {
       "Periodo",
       "Días trabajados",
       "Horas trabajadas",
-      "Horas pactadas",
-      "Exceso estimado",
+      "Horas pactadas de sus semanas",
+      "Horas de más o de menos",
       "Días con incidencia",
       "Días de ausencia",
       "Hoja aprobada",
@@ -179,7 +188,7 @@ export class ReportExportService {
         report.totals.daysWorked,
         hhmm(report.totals.workedMinutes),
         hhmm(report.totals.expectedMinutes),
-        hhmm(report.totals.overtimeMinutes),
+        signedHhmm(report.totals.overtimeMinutes),
         report.totals.incidenceCount,
         report.totals.absenceDays,
         report.approval
@@ -191,6 +200,29 @@ export class ReportExportService {
       ]);
     }
     summary.columns.forEach((column) => (column.width = 22));
+
+    const weekly = workbook.addWorksheet("Semanas");
+    weekly.addRow([
+      "Empleado",
+      "Lunes",
+      "Domingo",
+      "Horas trabajadas",
+      "Horas pactadas",
+      "Horas de más o de menos",
+    ]).font = { bold: true };
+    for (const report of reports) {
+      for (const week of report.weeks) {
+        weekly.addRow([
+          report.employee.name,
+          dayLabel(week.from),
+          dayLabel(week.to),
+          hhmm(week.workedMinutes),
+          hhmm(week.expectedMinutes),
+          signedHhmm(week.balanceMinutes),
+        ]);
+      }
+    }
+    weekly.columns.forEach((column) => (column.width = 24));
 
     const corrections = workbook.addWorksheet("Correcciones");
     corrections.addRow([
@@ -284,6 +316,44 @@ export class ReportExportService {
     }
     doc.end();
     return done;
+  }
+
+  /** Horas de más o de menos de cada semana y su suma. */
+  private renderWeeks(
+    doc: PDFKit.PDFDocument,
+    report: WorkdayReport,
+    ensure: (height: number) => void,
+  ) {
+    doc.moveDown(0.6);
+    // Título, explicación y total, más una línea por semana.
+    ensure(50 + report.weeks.length * 12);
+    doc.font(PDF_FONT.bold).text("Horas por semanas, de lunes a domingo");
+    doc.font(PDF_FONT.regular);
+    if (report.weeks.length === 0) {
+      doc.text(`Ninguna semana completa con horas ${report.period.ofThe}.`);
+      return;
+    }
+    for (const week of report.weeks) {
+      const range = `Del ${dayLabel(week.from)} al ${dayLabel(week.to)}`;
+      doc.text(
+        week.expectedMinutes === null
+          ? `${range}: ${hhmm(week.workedMinutes)} trabajadas`
+          : `${range}: ${hhmm(week.workedMinutes)} trabajadas de ${hhmm(week.expectedMinutes)} pactadas (${signedHhmm(week.balanceMinutes)})`,
+      );
+    }
+    doc
+      .font(PDF_FONT.bold)
+      .text(`Horas de más o de menos ${report.period.ofThe}: `, {
+        continued: true,
+      })
+      .font(PDF_FONT.regular)
+      .text(signedHhmm(report.totals.overtimeMinutes));
+    doc
+      .fontSize(8)
+      .text(
+        "Una semana partida entre dos meses cuenta en el mes en que termina.",
+      )
+      .fontSize(9);
   }
 
   private renderReport(doc: PDFKit.PDFDocument, report: WorkdayReport) {
@@ -410,10 +480,6 @@ export class ReportExportService {
     ensure(60);
     field("Días trabajados", String(report.totals.daysWorked));
     field("Total de horas trabajadas", hhmm(report.totals.workedMinutes));
-    field(
-      `Horas pactadas ${report.period.ofThe} / exceso estimado`,
-      `${hhmm(report.totals.expectedMinutes)} / ${hhmm(report.totals.overtimeMinutes)}`,
-    );
     if (report.totals.absenceDays > 0) {
       field(
         "Días de ausencia (vacaciones, bajas y permisos)",
@@ -426,6 +492,8 @@ export class ReportExportService {
         String(report.totals.incidenceCount),
       );
     }
+
+    this.renderWeeks(doc, report, ensure);
 
     if (report.corrections.length > 0) {
       doc.moveDown(0.6);
