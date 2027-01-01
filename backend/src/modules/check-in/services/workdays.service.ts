@@ -17,7 +17,8 @@ import {
   Workday,
   calculateWorkdays,
 } from "./workday-calculator";
-import { WeekBalance, weeklyBalances, weeksEndingIn } from "./weekly-balance";
+import { WeekBalance, weeklyBalances, wholeWeeksRange } from "./weekly-balance";
+import { shiftWorkMinutes } from "../../turnos/services/shift-time.util";
 import {
   absenceDates,
   parseDate,
@@ -56,7 +57,7 @@ export interface MonthTotals {
   workedMinutes: number;
   breakMinutes: number;
   /**
-   * Horas pactadas de las semanas que terminan en el periodo.
+   * Horas pactadas de las semanas del periodo, ya terminadas.
    * Null = horas sin pactar.
    */
   expectedMinutes: number | null;
@@ -103,13 +104,14 @@ export class WorkdaysService {
     from: string,
     to: string,
     now: Date = new Date(),
+    maxDays = MAX_RANGE_DAYS,
   ) {
     const fromMs = Date.parse(`${from}T00:00:00Z`);
     const toMs = Date.parse(`${to}T00:00:00Z`);
     if (Number.isNaN(fromMs) || Number.isNaN(toMs) || toMs < fromMs) {
       throw new BadRequestException("Rango de fechas no válido.");
     }
-    if ((toMs - fromMs) / DAY_MS > MAX_RANGE_DAYS) {
+    if ((toMs - fromMs) / DAY_MS > maxDays) {
       throw new BadRequestException("El rango máximo es de 100 días.");
     }
 
@@ -311,7 +313,7 @@ export class WorkdaysService {
 
   /**
    * Jornadas y totales entre dos fechas locales (ambas incluidas), con el
-   * saldo de cada semana que termina en ellas.
+   * saldo de cada semana.
    */
   async getPeriod(
     tenantId: string,
@@ -320,44 +322,58 @@ export class WorkdaysService {
     to: string,
     now: Date = new Date(),
   ) {
-    const result = await this.getWorkdays(tenantId, employeeId, from, to, now);
-    const today = localDay(now, result.timezone);
-    // La primera semana puede empezar antes del periodo: se leen esos días aparte.
-    const firstMonday = weeksEndingIn(from, to, today)[0]?.from;
-    const previous =
-      firstMonday && firstMonday < from
-        ? await this.getWorkdays(
-            tenantId,
-            employeeId,
-            firstMonday,
-            new Date(Date.parse(`${from}T00:00:00Z`) - DAY_MS)
-              .toISOString()
-              .slice(0, 10),
-            now,
-          )
-        : null;
+    // Se leen semanas enteras: en una semana partida, lo pactado de este lado
+    // depende de lo planificado en el otro.
+    const range = wholeWeeksRange(from, to);
+    const [result, shifts] = await Promise.all([
+      this.getWorkdays(
+        tenantId,
+        employeeId,
+        range.from,
+        range.to,
+        now,
+        MAX_RANGE_DAYS + 12,
+      ),
+      this.prisma.shift.findMany({
+        where: {
+          tenantId,
+          employeeId,
+          date: { gte: parseDate(range.from), lte: parseDate(range.to) },
+        },
+        select: {
+          date: true,
+          startTime: true,
+          endTime: true,
+          breakMinutes: true,
+        },
+      }),
+    ]);
     const weeks = weeklyBalances(
-      [...(previous?.days ?? []), ...result.days],
-      [...(previous?.absences ?? []), ...result.absences],
+      result.days,
+      result.absences,
+      shifts.map((shift) => ({
+        date: shift.date.toISOString().slice(0, 10),
+        minutes: shiftWorkMinutes(shift),
+      })),
       {
         from,
         to,
-        today,
+        today: localDay(now, result.timezone),
         weeklyHours: result.employee.weeklyHours,
         vacationDayType: result.vacationDayType,
         hiredOn: result.employee.hiredOn,
         terminatedOn: result.employee.terminatedOn,
       },
     );
+    const inPeriod = ({ date }: { date: string }) => date >= from && date <= to;
+    const days = result.days.filter(inPeriod);
+    const absences = result.absences.filter(inPeriod);
     return {
       ...result,
+      days,
+      absences,
       weeks,
-      totals: monthTotals(
-        result.days,
-        result.employee.weeklyHours,
-        weeks,
-        result.absences,
-      ),
+      totals: monthTotals(days, result.employee.weeklyHours, weeks, absences),
     };
   }
 }

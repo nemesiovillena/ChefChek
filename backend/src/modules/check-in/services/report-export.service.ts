@@ -173,7 +173,7 @@ export class ReportExportService {
       "Periodo",
       "Días trabajados",
       "Horas trabajadas",
-      "Horas pactadas de sus semanas",
+      "Horas pactadas",
       "Horas de más o de menos",
       "Días con incidencia",
       "Días de ausencia",
@@ -204,8 +204,8 @@ export class ReportExportService {
     const weekly = workbook.addWorksheet("Semanas");
     weekly.addRow([
       "Empleado",
-      "Lunes",
-      "Domingo",
+      "Desde",
+      "Hasta",
       "Horas trabajadas",
       "Horas pactadas",
       "Horas de más o de menos",
@@ -327,10 +327,10 @@ export class ReportExportService {
     doc.moveDown(0.6);
     // Título, explicación y total, más una línea por semana.
     ensure(50 + report.weeks.length * 12);
-    doc.font(PDF_FONT.bold).text("Horas por semanas, de lunes a domingo");
+    doc.font(PDF_FONT.bold).text("Horas por semanas");
     doc.font(PDF_FONT.regular);
     if (report.weeks.length === 0) {
-      doc.text(`Ninguna semana completa con horas ${report.period.ofThe}.`);
+      doc.text(`Ninguna semana terminada con horas ${report.period.ofThe}.`);
       return;
     }
     for (const week of report.weeks) {
@@ -351,7 +351,7 @@ export class ReportExportService {
     doc
       .fontSize(8)
       .text(
-        "Una semana partida entre dos meses cuenta en el mes en que termina.",
+        "De una semana partida solo cuentan los días de este periodo. Sus horas pactadas se reparten según los turnos planificados.",
       )
       .fontSize(9);
   }

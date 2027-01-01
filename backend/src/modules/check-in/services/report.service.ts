@@ -73,7 +73,7 @@ export interface WorkdayReport {
   days: Awaited<ReturnType<WorkdaysService["getMonth"]>>["days"];
   /** Días con ausencia aprobada (vacaciones, bajas, permisos). */
   absences: WorkdayAbsence[];
-  /** Semanas que terminan en el periodo, con sus horas de más o de menos. */
+  /** Semanas del periodo, con sus horas de más o de menos. */
   weeks: WeekBalance[];
   totals: MonthTotals;
   /** Correcciones que afectan a fichajes del periodo, con su decisión. */
